@@ -1974,10 +1974,11 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
 
 
 (async function initMeetingSection() {
+  const sectionEl = document.getElementById('meeting');
   const statusEl  = document.getElementById('meetingStatusMsg');
   const daysEl    = document.getElementById('meetingDays');
   const previewEl = document.getElementById('meetingPreview');
-  if (!statusEl || !daysEl) return;
+  if (!sectionEl || !statusEl || !daysEl) return;
 
   function getWeekRange(offset) {
     const now = new Date();
@@ -2182,23 +2183,33 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
   }
 
   let swipeStart = null;
-  daysEl.addEventListener('pointerdown', event => {
+  let swipeHandled = false;
+  sectionEl.addEventListener('pointerdown', event => {
+    swipeHandled = false;
     if (event.pointerType !== 'touch') return;
     swipeStart = event.isPrimary
       ? { id: event.pointerId, x: event.clientX, y: event.clientY }
       : null;
   });
-  daysEl.addEventListener('pointercancel', event => {
+  sectionEl.addEventListener('pointercancel', event => {
     if (event.pointerId === swipeStart?.id) swipeStart = null;
   });
-  daysEl.addEventListener('pointerup', event => {
+  sectionEl.addEventListener('pointerup', event => {
     if (event.pointerId !== swipeStart?.id) return;
     const dx = event.clientX - swipeStart.x;
     const dy = event.clientY - swipeStart.y;
     swipeStart = null;
     if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    swipeHandled = true;
     moveWeek(dx < 0 ? 'next' : 'prev');
   });
+  // 스와이프 끝에서 브라우저가 보내는 클릭이 상세나 플래너를 열지 않도록 한다.
+  sectionEl.addEventListener('click', event => {
+    if (!swipeHandled || event.detail === 0) return;
+    swipeHandled = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true });
 
   function updateNav() {
     const { start, end } = getWeekRange(weekOffset);

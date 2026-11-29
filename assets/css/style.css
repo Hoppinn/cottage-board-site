@@ -8104,8 +8104,9 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   }
 }
 @media (prefers-reduced-motion: reduce){.meeting-status-msg.is-glow{animation:none;}}
-.meeting-days{display:flex;gap:6px;flex-wrap:wrap;touch-action:pan-y pinch-zoom;}
-.meeting-swipe-hint{display:none;margin:8px 0 0;text-align:center;color:var(--text-info);font-size:13px;}
+#meeting{touch-action:pan-y pinch-zoom;}
+.meeting-days{display:flex;gap:6px;flex-wrap:wrap;}
+.meeting-swipe-hint{display:none;margin:10px 0 0;text-align:center;color:var(--text-info);font-size:13px;}
 @media (any-pointer:coarse){
   .meeting-swipe-hint{display:block;}
 }
