@@ -266,8 +266,13 @@
           </div>
         </div>
         <p class="home-section-desc">게임평과 사진이 포함된 최근 플레이가 표시됩니다.</p>
-        <div class="recent-play-body" id="recentPlayBody">
-          <!-- JS 데이터 연동 예정 -->
+        <div class="rp-carousel">
+          <div class="recent-play-body" id="recentPlayBody" role="region" aria-label="최근 플레이 기록"></div>
+          <div class="rp-carousel-controls" id="recentPlayControls" hidden>
+            <button class="rp-carousel-arrow" id="recentPlayPrev" type="button" aria-label="더 최근 플레이" aria-controls="recentPlayBody">‹</button>
+            <span class="rp-carousel-hint">옆으로 밀어 다른 기록 보기</span>
+            <button class="rp-carousel-arrow" id="recentPlayNext" type="button" aria-label="이전 플레이" aria-controls="recentPlayBody">›</button>
+          </div>
         </div>
       </div>
     </section>
