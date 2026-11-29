@@ -1517,19 +1517,31 @@ async function initRecentPlay() {
 }
 const refreshRecentPlayNavigation = (() => {
   const body = document.getElementById('recentPlayBody');
+  const controls = document.getElementById('recentPlayControls');
+  const position = document.getElementById('recentPlayPosition');
   const prev = document.getElementById('recentPlayPrev');
   const next = document.getElementById('recentPlayNext');
-  if (!body || !prev || !next) return () => {};
+  if (!body || !controls || !position || !prev || !next) return () => {};
 
-  function updateArrows() {
+  function cardStep() {
+    const [first, second] = body.children;
+    return second ? second.offsetLeft - first.offsetLeft : 0;
+  }
+
+  function updateNavigation() {
+    const step = cardStep();
+    if (!step) return;
+    const count = body.children.length;
+    const current = Math.min(count, Math.max(1, Math.round(body.scrollLeft / step) + 1));
+    const label = `${current} / ${count}`;
+    if (position.textContent !== label) position.textContent = label;
     prev.disabled = body.scrollLeft <= 1;
     next.disabled = body.scrollWidth - body.clientWidth - body.scrollLeft <= 1;
   }
 
   function moveCard(direction) {
-    const [first, second] = body.children;
-    if (!second) return;
-    const step = second.offsetLeft - first.offsetLeft;
+    const step = cardStep();
+    if (!step) return;
     const target = Math.round(body.scrollLeft / step) + direction;
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     body.scrollTo({ left: target * step, behavior });
@@ -1537,13 +1549,13 @@ const refreshRecentPlayNavigation = (() => {
 
   prev.addEventListener('click', () => moveCard(-1));
   next.addEventListener('click', () => moveCard(1));
-  body.addEventListener('scroll', updateArrows, { passive: true });
-  new ResizeObserver(updateArrows).observe(body);
+  body.addEventListener('scroll', updateNavigation, { passive: true });
+  new ResizeObserver(updateNavigation).observe(body);
 
   return () => {
-    prev.hidden = next.hidden = body.children.length < 2;
+    controls.hidden = body.children.length < 2;
     body.scrollLeft = 0;
-    updateArrows();
+    updateNavigation();
   };
 })();
 
