@@ -8104,7 +8104,12 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   }
 }
 @media (prefers-reduced-motion: reduce){.meeting-status-msg.is-glow{animation:none;}}
+#meeting{touch-action:pan-y pinch-zoom;}
 .meeting-days{display:flex;gap:6px;flex-wrap:wrap;}
+.meeting-swipe-hint{display:none;margin:10px 0 0;text-align:center;color:var(--text-info);font-size:13px;}
+@media (any-pointer:coarse){
+  .meeting-swipe-hint{display:block;}
+}
 .meeting-day-chip{
   display:flex;flex-direction:column;align-items:center;
   gap:2px;

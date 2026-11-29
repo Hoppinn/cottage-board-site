@@ -1974,10 +1974,11 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
 
 
 (async function initMeetingSection() {
+  const sectionEl = document.getElementById('meeting');
   const statusEl  = document.getElementById('meetingStatusMsg');
   const daysEl    = document.getElementById('meetingDays');
   const previewEl = document.getElementById('meetingPreview');
-  if (!statusEl || !daysEl) return;
+  if (!sectionEl || !statusEl || !daysEl) return;
 
   function getWeekRange(offset) {
     const now = new Date();
@@ -2169,10 +2170,46 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
 
   // 주 네비게이션 상태 및 UI
   let weekOffset = 0;
+  let weekLoad = 0;
   let selectedDate = null; // loadWeek()가 재호출돼도(조건 변경 등) 사용자가 고른 탭 유지. weekOffset 바뀌면 dateKeys에 없어져 자동 재계산됨.
   const navEl = document.createElement('div');
   navEl.className = 'meeting-week-nav';
   daysEl.parentNode.insertBefore(navEl, daysEl);
+
+  function moveWeek(direction) {
+    weekOffset += direction === 'next' ? 1 : -1;
+    window.CottageDB?.trackEvent('home_meeting_week_nav', { direction, offset: weekOffset });
+    void loadWeek();
+  }
+
+  let swipeStart = null;
+  let swipeHandled = false;
+  sectionEl.addEventListener('pointerdown', event => {
+    swipeHandled = false;
+    if (event.pointerType !== 'touch') return;
+    swipeStart = event.isPrimary
+      ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+      : null;
+  });
+  sectionEl.addEventListener('pointercancel', event => {
+    if (event.pointerId === swipeStart?.id) swipeStart = null;
+  });
+  sectionEl.addEventListener('pointerup', event => {
+    if (event.pointerId !== swipeStart?.id) return;
+    const dx = event.clientX - swipeStart.x;
+    const dy = event.clientY - swipeStart.y;
+    swipeStart = null;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    swipeHandled = true;
+    moveWeek(dx < 0 ? 'next' : 'prev');
+  });
+  // 스와이프 끝에서 브라우저가 보내는 클릭이 상세나 플래너를 열지 않도록 한다.
+  sectionEl.addEventListener('click', event => {
+    if (!swipeHandled || event.detail === 0) return;
+    swipeHandled = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true });
 
   function updateNav() {
     const { start, end } = getWeekRange(weekOffset);
@@ -2185,16 +2222,12 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
       <button class="mwn-btn" type="button" data-dir="next">다음주 ▶</button>
     `;
     navEl.querySelectorAll('.mwn-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const dir = btn.dataset.dir;
-        weekOffset += dir === 'next' ? 1 : -1;
-        window.CottageDB?.trackEvent('home_meeting_week_nav', { direction: dir, offset: weekOffset });
-        loadWeek();
-      });
+      btn.addEventListener('click', () => moveWeek(btn.dataset.dir));
     });
   }
 
   async function loadWeek() {
+    const load = ++weekLoad;
     updateNav();
     const { start, end, monDate } = getWeekRange(weekOffset);
     const todayStr = toDateStr(new Date());
@@ -2208,6 +2241,7 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
         window.CottageDB?.getMeetingVotes(start, end) ?? [],
         window.CottageDB?.getMeetingVoteGames(start, end) ?? [],
       ]);
+      if (load !== weekLoad) return;
       if (!votes) { statusEl.textContent = getMeetingStatusMsg(0, weekOffset); statusEl.classList.toggle('is-glow', isGlowworthyMeetingCount(0, weekOffset)); return; }
 
       // [DEV] localhost ?dev=N — 메모리 더미 주입 (이번주만)
@@ -2315,6 +2349,7 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
       );
       focusMeetingPreviewFromBoard();
     } catch (err) {
+      if (load !== weekLoad) return;
       console.error('[홈 이번주 모임 미리보기]', err);
       statusEl.textContent = '🎲 이번주, 함께할 사람을 기다려요';
     }
