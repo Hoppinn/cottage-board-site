@@ -1518,29 +1518,18 @@ async function initRecentPlay() {
 const refreshRecentPlayNavigation = (() => {
   const body = document.getElementById('recentPlayBody');
   const controls = document.getElementById('recentPlayControls');
-  const position = document.getElementById('recentPlayPosition');
   const prev = document.getElementById('recentPlayPrev');
   const next = document.getElementById('recentPlayNext');
-  if (!body || !controls || !position || !prev || !next) return () => {};
-
-  function cardStep() {
-    const [first, second] = body.children;
-    return second ? second.offsetLeft - first.offsetLeft : 0;
-  }
+  if (!body || !controls || !prev || !next) return () => {};
 
   function updateNavigation() {
-    const step = cardStep();
-    if (!step) return;
-    const count = body.children.length;
-    const current = Math.min(count, Math.max(1, Math.round(body.scrollLeft / step) + 1));
-    const label = `${current} / ${count}`;
-    if (position.textContent !== label) position.textContent = label;
     prev.disabled = body.scrollLeft <= 1;
     next.disabled = body.scrollWidth - body.clientWidth - body.scrollLeft <= 1;
   }
 
   function moveCard(direction) {
-    const step = cardStep();
+    const [first, second] = body.children;
+    const step = second ? second.offsetLeft - first.offsetLeft : 0;
     if (!step) return;
     const target = Math.round(body.scrollLeft / step) + direction;
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
