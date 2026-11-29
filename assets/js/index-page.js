@@ -1320,9 +1320,12 @@ function toDateStr(d) {
    # RECENT PLAY SECTION
 ========================= */
 
+let recentPlayLoad = 0;
+
 async function initRecentPlay() {
   const body = document.getElementById('recentPlayBody');
   if (!body) return;
+  const load = ++recentPlayLoad;
 
   function rpGameName(id) {
     if (!id) return '알 수 없는 게임';
@@ -1356,14 +1359,17 @@ async function initRecentPlay() {
       window.CottageDB?.getAllPlayRecordsForHub(50),
       window.CottageDB?.getAllProfiles?.() || Promise.resolve([]),
     ]);
+    if (load !== recentPlayLoad) return;
     if (!records || records.length === 0) {
       body.innerHTML = '<p class="rp-empty">아직 기록된 플레이가 없어요.</p>';
+      refreshRecentPlayNavigation();
       return;
     }
 
     // 기록 본문 후기뿐 아니라 나중에 그 기록에 매인 게임평도 후보 판정에 포함한다.
     // 후보를 고른 뒤 한 건만 조회하면 "사진 기록 → 사후 게임평 첨부" 순서가 누락된다.
     const allLinkedComments = await window.CottageDB?.getRecordComments?.(records.map(rec => rec.id)) || [];
+    if (load !== recentPlayLoad) return;
     const linkedCommentsByRecord = new Map();
     for (const comment of allLinkedComments) {
       if (!comment.record_id || !comment.comment_text?.trim()) continue;
@@ -1372,16 +1378,8 @@ async function initRecentPlay() {
       linkedCommentsByRecord.get(key).push(comment);
     }
     const hasReview = rec => !!rec.review_text?.trim() || linkedCommentsByRecord.has(String(rec.id));
-    const r = records.find(rec => hasReview(rec) && rec.photo_url?.trim()) || records[0];
-    const name  = rpGameName(r.game_id);
-    const thumb = rpThumb(r.game_id);
-    const date  = rpDate(r.played_at, r.created_at);
-    const gameKey = window.getGameKeyById?.(r.game_id) || r.game_id;
-
-    // (P1) 이 기록에 매인 남의 게임평(game_comments.record_id) — 한 기록에 여러 명이 각자
-    // 게임평을 남길 수 있는데, 종전엔 r.review_text(기록 작성자 1인분)만 보여줘서 몇 명이
-    // 썼든 항상 1개만 떴다(2026-08-10 버그 리포트). game-reviews.js buildSessionBody와 같은 소스.
-    const linkedComments = linkedCommentsByRecord.get(String(r.id)) || [];
+    const recentRecords = records.filter(rec => hasReview(rec) && rec.photo_url?.trim()).slice(0, 10);
+    if (recentRecords.length === 0) recentRecords.push(records[0]);
 
     // 참여자 이름 → user_id 해석용 맵 (전체 프로필 기준 + 기록에서 보강).
     // ⚠️ profiles엔 id 컬럼이 없고 kakao 키는 user_id — game-reviews의 p.id 프로필맵은 빈 맵이었음.
@@ -1400,68 +1398,78 @@ async function initRecentPlay() {
       if (p.public_nickname) _addUniqueNick(p.public_nickname, p.user_id);
     }
     for (const rec of records) { if (rec.user_id && rec.nickname) _addUniqueNick(rec.nickname, rec.user_id); }
-    // 이 기록이 내 것(또는 오너)인지 — 사진 삭제 권한
+    const esc = window.escH;
     const _me = window.getKakaoUser?.();
-    const _canManagePhoto = !!(_me && ((r.user_id && String(r.user_id) === String(_me.id)) || (!r.user_id && r.nickname && r.nickname === (_me.nickname || _me.kakaoNickname)))) || window.isOwner?.() || false;
+    const isOwner = window.isOwner?.() || false;
+    body.innerHTML = recentRecords.map(r => {
+      const name = rpGameName(r.game_id);
+      const thumb = rpThumb(r.game_id);
+      const date = rpDate(r.played_at, r.created_at);
+      const gameKey = window.getGameKeyById?.(r.game_id) || r.game_id;
+      const linkedComments = linkedCommentsByRecord.get(String(r.id)) || [];
+      // 이 기록이 내 것(또는 오너)인지 — 사진 삭제 권한
+      const _canManagePhoto = !!(_me && ((r.user_id && String(r.user_id) === String(_me.id)) || (!r.user_id && r.nickname && r.nickname === (_me.nickname || _me.kakaoNickname)))) || isOwner;
 
-    const thumbHtml = thumb
-      ? `<img class="pr-rec-thumb${gameKey ? ' pr-rec-thumb--link' : ''}" src="${thumb}" alt="" loading="lazy" onerror="this.style.display='none'">`
-      : '';
+      const thumbHtml = thumb
+        ? `<img class="pr-rec-thumb${gameKey ? ' pr-rec-thumb--link' : ''}"${gameKey ? ` data-game-key="${esc(gameKey)}"` : ''} src="${esc(thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+        : '';
 
-    const countTag = r.player_count
-      ? `<span class="pr-rec-tag pr-tag-count"><span class="pr-tag-icon">👥</span> ${r.player_count}명</span>`
-      : '';
-    const nameTags = window.buildPlayPeopleHtml?.(r, { esc: window.escH }) || '';
-    const playerHtml = (countTag || nameTags)
-      ? `<div class="pr-player-header">${countTag}${nameTags}</div>`
-      : '';
+      const countTag = r.player_count
+        ? `<span class="pr-rec-tag pr-tag-count"><span class="pr-tag-icon">👥</span> ${r.player_count}명</span>`
+        : '';
+      const nameTags = window.buildPlayPeopleHtml?.(r, { esc }) || '';
+      const playerHtml = (countTag || nameTags)
+        ? `<div class="pr-player-header">${countTag}${nameTags}</div>`
+        : '';
 
-    const timeParts = [
-      r.play_time_min ? `<span class="play-record-meta-time">${r.play_time_min}분</span>` : '',
-      window.formatPlayScore?.(r.score_note) || '',
-    ].filter(Boolean);
-    const metaHtml = timeParts.length
-      ? `<div class="pr-rec-meta"><span class="pr-rec-dateline play-record-meta-muted">${timeParts.join(' · ')}</span></div>`
-      : '';
+      const timeParts = [
+        r.play_time_min ? `<span class="play-record-meta-time">${r.play_time_min}분</span>` : '',
+        esc(window.formatPlayScore?.(r.score_note)),
+      ].filter(Boolean);
+      const metaHtml = timeParts.length
+        ? `<div class="pr-rec-meta"><span class="pr-rec-dateline play-record-meta-muted">${timeParts.join(' · ')}</span></div>`
+        : '';
 
-    const reviewHtml = r.review_text
-      ? `<p class="pr-rec-review">${r.nickname ? `<span class="pr-rec-reviewer"${r.user_id ? ` data-user-id="${r.user_id}" data-identity-user-id="${r.user_id}"` : ''}>${r.nickname}</span> ` : ''}${r.review_text}</p>`
-      : '';
-    // 기록 작성자 본인 후기와 같은 형식으로 뒤에 잇는다 — game-reviews.js buildSessionBody와 동일 패턴.
-    const linkedHtml = linkedComments.map(c =>
-      `<p class="pr-rec-review pr-rec-review--linked">${c.nickname ? `<span class="pr-rec-reviewer"${c.user_id ? ` data-user-id="${c.user_id}" data-identity-user-id="${c.user_id}"` : ''}>${c.nickname}</span> ` : ''}${c.comment_text}</p>`
-    ).join('');
+      const reviewHtml = r.review_text
+        ? `<p class="pr-rec-review">${r.nickname ? `<span class="pr-rec-reviewer"${r.user_id ? ` data-user-id="${esc(r.user_id)}" data-identity-user-id="${esc(r.user_id)}"` : ''}>${esc(r.nickname)}</span> ` : ''}${esc(r.review_text)}</p>`
+        : '';
+      // 기록 작성자 본인 후기와 같은 형식으로 뒤에 잇는다 — game-reviews.js buildSessionBody와 동일 패턴.
+      const linkedHtml = linkedComments.map(c =>
+        `<p class="pr-rec-review pr-rec-review--linked">${c.nickname ? `<span class="pr-rec-reviewer"${c.user_id ? ` data-user-id="${esc(c.user_id)}" data-identity-user-id="${esc(c.user_id)}"` : ''}>${esc(c.nickname)}</span> ` : ''}${esc(c.comment_text)}</p>`
+      ).join('');
 
-    const photoUrls = window.parsePhotoUrls?.(r.photo_url) || [];
-    const photoHtml = photoUrls.length
-      ? (window.buildPhotoHtml?.(photoUrls, r.id, false) || '')
-      : '';
+      const photoUrls = window.parsePhotoUrls?.(r.photo_url) || [];
+      const photoHtml = photoUrls.length
+        ? (window.buildPhotoHtml?.(photoUrls, r.id, false) || '')
+        : '';
 
-    body.innerHTML = `
-      <div class="rp-rich-card">
-        <div class="rp-rich-date">${date}</div>
-        <div class="pr-rec-row pr-rec-row--game" data-id="${r.id}" data-record='${JSON.stringify({ gameId: r.game_id || '', mine: _canManagePhoto })}'>
-          <div class="pr-rec-row-top">
-            ${thumbHtml}
-            <div class="pr-rec-main">
-              <span class="pr-rec-game">${name}</span>
-              ${playerHtml}
-              ${metaHtml}
-              ${reviewHtml}${linkedHtml}
+      return `
+        <div class="rp-rich-card">
+          <div class="rp-rich-date">${date}</div>
+          <div class="pr-rec-row pr-rec-row--game" data-id="${esc(r.id)}" data-record="${esc(JSON.stringify({ gameId: r.game_id || '', mine: _canManagePhoto }))}">
+            <div class="pr-rec-row-top">
+              ${thumbHtml}
+              <div class="pr-rec-main">
+                <span class="pr-rec-game">${esc(name)}</span>
+                ${playerHtml}
+                ${metaHtml}
+                ${reviewHtml}${linkedHtml}
+              </div>
             </div>
+            ${photoHtml}
           </div>
-          ${photoHtml}
-        </div>
-      </div>`;
+        </div>`;
+    }).join('');
+    refreshRecentPlayNavigation();
 
-    // 게임 썸네일 → 게임시트 (게임-리뷰 허브와 동일 진입점). ※게임명·인원 텍스트는 클릭 대상 아님.
-    if (gameKey) {
-      const thumbEl = body.querySelector('.pr-rec-thumb');
-      if (thumbEl) {
-        thumbEl.style.cursor = 'pointer';
-        thumbEl.addEventListener('click', e => { e.stopPropagation(); window.ensureGameSheet?.(); window.openGameRecordSheet?.(gameKey); });
-      }
-    }
+    // 게임 썸네일 → 게임시트
+    body.querySelectorAll('.pr-rec-thumb[data-game-key]').forEach(thumb => {
+      thumb.addEventListener('click', e => {
+        e.stopPropagation();
+        window.ensureGameSheet?.();
+        window.openGameRecordSheet?.(thumb.dataset.gameKey);
+      });
+    });
 
     // 참여자 이름 → 해당 회원 읽기전용 보드 (기록에서 user_id가 해석되는 이름만 클릭 가능)
     body.querySelectorAll('.pr-tag-who[data-nick]').forEach(span => {
@@ -1501,10 +1509,44 @@ async function initRecentPlay() {
     });
     void window.CottageAchievements?.hydrateIdentityIcons?.(body);
   } catch (err) {
+    if (load !== recentPlayLoad) return;
     console.error('[홈 최근기록 패널]', err);
     body.innerHTML = '<p class="rp-empty">불러오기 실패</p>';
+    refreshRecentPlayNavigation();
   }
 }
+const refreshRecentPlayNavigation = (() => {
+  const body = document.getElementById('recentPlayBody');
+  const prev = document.getElementById('recentPlayPrev');
+  const next = document.getElementById('recentPlayNext');
+  if (!body || !prev || !next) return () => {};
+
+  function updateArrows() {
+    prev.disabled = body.scrollLeft <= 1;
+    next.disabled = body.scrollWidth - body.clientWidth - body.scrollLeft <= 1;
+  }
+
+  function moveCard(direction) {
+    const [first, second] = body.children;
+    if (!second) return;
+    const step = second.offsetLeft - first.offsetLeft;
+    const target = Math.round(body.scrollLeft / step) + direction;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    body.scrollTo({ left: target * step, behavior });
+  }
+
+  prev.addEventListener('click', () => moveCard(-1));
+  next.addEventListener('click', () => moveCard(1));
+  body.addEventListener('scroll', updateArrows, { passive: true });
+  new ResizeObserver(updateArrows).observe(body);
+
+  return () => {
+    prev.hidden = next.hidden = body.children.length < 2;
+    body.scrollLeft = 0;
+    updateArrows();
+  };
+})();
+
 initRecentPlay();
 // 기록 추가/수정/삭제 후 재조회 — 같은 창에서 직접 호출된 경우(window 이벤트)와
 // record 모달이 iframe으로 열린 경우(message) 둘 다 온다. 아래 initRecordModal의

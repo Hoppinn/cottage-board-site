@@ -8024,7 +8024,27 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .home-section-cta:hover{text-decoration:underline;}
 
 /* 최근 플레이 */
-.recent-play-body{min-height:40px;}
+.rp-carousel{display:flex;align-items:center;gap:8px;}
+.recent-play-body{
+  display:flex;flex:1;min-width:0;min-height:40px;gap:8px;
+  overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;
+}
+.recent-play-body::-webkit-scrollbar{display:none;}
+.recent-play-body > .rp-empty,.recent-play-body > .rp-rich-card{flex:0 0 100%;min-width:0;box-sizing:border-box;}
+.recent-play-body > .rp-rich-card{scroll-snap-align:start;overflow-wrap:anywhere;}
+.rp-carousel-arrow{display:none;}
+@media (max-width:719px){
+  .recent-play-body > .rp-rich-card:not(:last-child){flex-basis:calc(100% - 28px);}
+}
+@media (min-width:720px){
+  .rp-carousel-arrow:not([hidden]){
+    display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;
+    border:1px solid var(--border);border-radius:50%;background:var(--bg);
+    color:var(--green);font:inherit;font-size:24px;line-height:1;cursor:pointer;
+  }
+  .rp-carousel-arrow:not([hidden]):hover:enabled{background:var(--bg-soft);}
+  .rp-carousel-arrow:not([hidden]):disabled{opacity:.4;cursor:default;}
+}
 .rp-list{display:flex;flex-direction:column;gap:8px;}
 .rp-card{
   padding:12px 14px;
