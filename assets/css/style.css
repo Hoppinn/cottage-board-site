@@ -8032,7 +8032,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .recent-play-body > .rp-empty,.recent-play-body > .rp-rich-card{flex:0 0 100%;min-width:0;box-sizing:border-box;}
 .recent-play-body > .rp-rich-card{scroll-snap-align:start;overflow-wrap:anywhere;}
 .rp-carousel-controls:not([hidden]){
-  display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;
+  display:flex;align-items:center;justify-content:center;gap:8px;padding-bottom:10px;
 }
 .rp-carousel-arrow{
   display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;
@@ -8043,6 +8043,12 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .rp-carousel-arrow:disabled{opacity:.4;cursor:default;}
 .rp-carousel-position{
   min-width:44px;text-align:center;color:var(--text-info);font-size:13px;font-variant-numeric:tabular-nums;
+}
+@media (max-width:719.98px){
+  .rp-carousel:has(> .recent-play-body > .rp-rich-card){
+    border:1px solid var(--border);border-radius:10px;background:var(--bg);
+  }
+  .recent-play-body > .rp-rich-card{border:0;background:transparent;}
 }
 @media (min-width:720px){
   .rp-carousel{display:flex;align-items:center;gap:8px;}
