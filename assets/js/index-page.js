@@ -1975,10 +1975,30 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
 
 (async function initMeetingSection() {
   const sectionEl = document.getElementById('meeting');
-  const statusEl  = document.getElementById('meetingStatusMsg');
-  const daysEl    = document.getElementById('meetingDays');
-  const previewEl = document.getElementById('meetingPreview');
-  if (!sectionEl || !statusEl || !daysEl) return;
+  const viewport = sectionEl?.querySelector('.meeting-week-viewport');
+  const track = viewport?.querySelector('.meeting-week-track');
+  let activePanel = track?.firstElementChild;
+  if (!activePanel) return;
+
+  const panelIds = {
+    meetingStatus: '.meeting-status',
+    meetingStatusMsg: '.meeting-status-msg',
+    meetingDays: '.meeting-days',
+    meetingPreview: '.meeting-week-preview',
+    mpeGoPlanner: '.meeting-preview-empty .mpe-link',
+  };
+  function setPanelActive(panel, active) {
+    panel.inert = !active;
+    for (const [id, selector] of Object.entries(panelIds)) {
+      const element = panel.querySelector(selector);
+      if (!element) continue;
+      if (active) element.id = id;
+      else element.removeAttribute('id');
+    }
+  }
+
+  const panelTemplate = activePanel.cloneNode(true);
+  setPanelActive(panelTemplate, false);
 
   function getWeekRange(offset) {
     const now = new Date();
@@ -2042,19 +2062,20 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     return window.CottageDB?.sumPartySize?.(votes) ?? (votes ? votes.length : 0);
   }
 
-  function renderPreview(dateStr, dayVotes, dayGames) {
-    if (!previewEl) return;
+  function renderPreview(previewEl, dateStr, dayVotes, dayGames) {
     // 지난 날짜는 등록 진입을 렌더하지 않는다 — 플래너 iframe이 `ds >= 오늘`에서
     // 조용히 버려(club-schedule.html) 눌러도 모달조차 안 떴다. 보기는 그대로 허용.
     const isPastDate = dateStr < toDateStr(new Date());
     if (!dayVotes.length) {
       previewEl.innerHTML = `<div class="meeting-preview-empty">
         <div class="mpe-msg">${isPastDate ? '이날은 모임이 없었어요' : '아직 모임이 없어요'}</div>
-        ${isPastDate ? '' : `<button class="mpe-link" type="button" id="mpeGoPlanner">+ 플래너에서 등록하기</button>`}
+        ${isPastDate ? '' : `<button class="mpe-link" type="button">+ 플래너에서 등록하기</button>`}
       </div>`;
-      document.getElementById('mpeGoPlanner')?.addEventListener('click', () => {
-        window.__openPlannerFor?.(dateStr);
-      });
+      const planner = previewEl.querySelector('.mpe-link');
+      if (planner) {
+        if (!previewEl.closest('[inert]')) planner.id = 'mpeGoPlanner';
+        planner.addEventListener('click', () => window.__openPlannerFor?.(dateStr));
+      }
       return;
     }
     const _me     = window.getKakaoUser?.();
@@ -2071,7 +2092,9 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
       ${window.buildBarsInCard(dayVotes, dayGames, myVote, true)}
       ${actionsHtml}
     </div>`;
-    void window.CottageAchievements?.hydrateIdentityIcons?.(previewEl);
+    if (!previewEl.closest('[inert]')) {
+      void window.CottageAchievements?.hydrateIdentityIcons?.(previewEl);
+    }
 
     async function openMeetingDetail() {
       window.CottageDB?.trackEvent('home_meeting_preview_card_click');
@@ -2168,42 +2191,311 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     previewEl.querySelector('.meeting-preview-card')?.addEventListener('click', openMeetingDetail);
   }
 
-  // 주 네비게이션 상태 및 UI
   let weekOffset = 0;
   let weekLoad = 0;
-  let selectedDate = null; // loadWeek()가 재호출돼도(조건 변경 등) 사용자가 고른 탭 유지. weekOffset 바뀌면 dateKeys에 없어져 자동 재계산됨.
-  const navEl = document.createElement('div');
-  navEl.className = 'meeting-week-nav';
-  daysEl.parentNode.insertBefore(navEl, daysEl);
+  let neighbor = null;
+  let swipe = null;
+  let swipeHandled = false;
+  let settling = false;
+  let refreshPending = false;
+  let queuedSteps = 0;
+  const weekCache = new Map();
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  function moveWeek(direction) {
-    weekOffset += direction === 'next' ? 1 : -1;
-    window.CottageDB?.trackEvent('home_meeting_week_nav', { direction, offset: weekOffset });
-    void loadWeek();
+  async function fetchWeek(offset, { start, end, monDate }) {
+    let [votes, voteGames] = await Promise.all([
+      window.CottageDB?.getMeetingVotes(start, end) ?? [],
+      window.CottageDB?.getMeetingVoteGames(start, end) ?? [],
+    ]);
+    votes ??= [];
+    voteGames ??= [];
+
+    // [DEV] localhost ?dev=N — 메모리 더미 주입 (이번주만)
+    const _devN = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+      ? parseInt(new URLSearchParams(location.search).get('dev') || '0') : 0;
+    if (_devN >= 2 && offset === 0) {
+      const tgt = new Date(monDate);
+      tgt.setDate(monDate.getDate() + 1); // 이번주 화요일 고정
+      const tgtStr = toDateStr(tgt);
+      const NAMES = ['더미1','더미2','더미3','더미4','더미5','더미6','더미7'];
+      const TIMES = [[10,15],[9,12],[12,17],[14,19],[16,21],[18,23],[9,23]];
+      const WANT  = [
+        { name: '아르낙',     id: null },
+        { name: '윙스팬',     id: null },
+        { name: '에버델',     id: null },
+        { name: null,        id: '227935' },
+        { name: '글룸헤이븐', id: null },
+        { name: '브라스',     id: null },
+        { name: '파운더스',   id: null },
+      ];
+      const LEARN = ['글룸헤이븐','루트','추산도','퀄라나리','팬데믹','윙스팬','아크노바'];
+      for (let _i = 0; _i < Math.min(_devN - 1, NAMES.length); _i++) {
+        const uid = `dev_u${_i + 2}`;
+        votes = [...votes, { vote_date: tgtStr, user_id: uid, nickname: NAMES[_i], time_start: TIMES[_i][0], time_end: TIMES[_i][1] }];
+        const w0 = WANT[_i], w1 = WANT[_i + 1];
+        voteGames = [...voteGames,
+          { vote_date: tgtStr, user_id: uid, list_type: 'want',  game_id: w0.id,  custom_name: w0.name },
+          ...(LEARN[_i] ? [{ vote_date: tgtStr, user_id: uid, list_type: 'learn', game_id: null, custom_name: LEARN[_i] }] : []),
+          ...(w1        ? [{ vote_date: tgtStr, user_id: uid, list_type: 'want',  game_id: w1.id, custom_name: w1.name }]  : []),
+        ];
+      }
+    }
+
+    return { votes, voteGames, monDate };
   }
 
-  let swipeStart = null;
-  let swipeHandled = false;
+  function getWeekData(offset) {
+    const range = getWeekRange(offset);
+    const cached = weekCache.get(offset);
+    if (cached?.start === range.start && Date.now() - cached.fetchedAt < 30_000) return cached.request;
+    const request = fetchWeek(offset, range);
+    weekCache.set(offset, { start: range.start, fetchedAt: Date.now(), request });
+    void request.catch(() => {
+      if (weekCache.get(offset)?.request === request) weekCache.delete(offset);
+    });
+    return request;
+  }
+
+  function prefetchNearbyWeeks() {
+    for (const offset of weekCache.keys()) {
+      if (Math.abs(offset - weekOffset) > 1) weekCache.delete(offset);
+    }
+    getWeekData(weekOffset - 1);
+    getWeekData(weekOffset + 1);
+  }
+
+  function renderNav(panel, offset) {
+    const { start, end } = getWeekRange(offset);
+    const s = start.slice(5).replace('-', '/');
+    const e = end.slice(5).replace('-', '/');
+    const nav = panel.querySelector('.meeting-week-nav');
+    nav.innerHTML = `
+      <button class="mwn-btn" type="button" data-dir="prev">◀ 이전주</button>
+      <span class="mwn-label">${s} ~ ${e} · ${_weekSuffix(offset)}</span>
+      <button class="mwn-btn" type="button" data-dir="next">다음주 ▶</button>
+    `;
+    nav.querySelector('[data-dir="prev"]').addEventListener('click', () => void moveWeek(-1));
+    nav.querySelector('[data-dir="next"]').addEventListener('click', () => void moveWeek(1));
+  }
+
+  function renderWeek(panel, offset, { votes, voteGames, monDate }, selectedDate = null) {
+    const statusEl = panel.querySelector('.meeting-status-msg');
+    const daysEl = panel.querySelector('.meeting-days');
+    const previewEl = panel.querySelector('.meeting-week-preview');
+    const todayStr = toDateStr(new Date());
+    const byDate = {};
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monDate);
+      d.setDate(monDate.getDate() + i);
+      byDate[toDateStr(d)] = [];
+    }
+    // 날짜별 vote 행을 그대로 담는다 — 인원은 sumPartySize(동반 인원 포함)로 세므로 Set(user_id)로 접지 않는다
+    votes.forEach(v => { if (byDate[v.vote_date]) byDate[v.vote_date].push(v); });
+
+    // 이번주 인원 = 등록자 + 동반 인원 (유저별 최대치 합산 — 공용 헬퍼가 규칙의 단일 출처)
+    const weekPeople = window.CottageDB?.sumWeeklyPartySize?.(votes)
+      ?? new Set(votes.map(v => String(v.user_id))).size;
+    // 실제 "모임"은 같은 날 2명 이상이 모여야 성사된다(2026-08-02 사용자 지적) — 요일이
+    // 갈려 있으면(월 1명+수 1명=총 2명) 총원은 2여도 아무 날도 안 뭉쳐 모임이 아니다.
+    // 요일칩 인원수(mdc-count)와 같은 sumPartySize를 하루 단위로 재사용해 최댓값을 구한다.
+    const maxDayCount = Math.max(0, ...Object.values(byDate).map(partyCount));
+    statusEl.textContent = getMeetingStatusMsg(weekPeople, offset, maxDayCount);
+    statusEl.classList.toggle('is-glow', isGlowworthyMeetingCount(weekPeople, offset));
+
+    const dateKeys = Object.keys(byDate).sort();
+
+    // 초기 선택(또는 이전 선택이 이번주 범위 밖이 됐을 때만 재계산): 오늘 이후 vote 있는 가장 빠른 날 → 없으면 오늘 이후 첫 날
+    if (selectedDate == null || !dateKeys.includes(selectedDate)) {
+      selectedDate = dateKeys.find(d => d >= todayStr && byDate[d].length > 0)
+        || dateKeys.find(d => d >= todayStr)
+        || dateKeys[0];
+    }
+
+    // 다가오는 가장 빠른 일정 — 클릭으로 바뀌는 is-selected와 별개로 고정. 사용자가 다른 요일을 눌러도
+    // 이 칩의 강조는 그대로 남아야 "가장 빠른 일정"이라는 의미가 유지된다.
+    const earliestVoteDate = dateKeys.find(d => d >= todayStr && byDate[d].length > 0) || null;
+
+    function renderChips() {
+      daysEl.innerHTML = dateKeys.map((ds, i) => {
+        const cnt = partyCount(byDate[ds]);
+        const hasVote  = cnt > 0;
+        const isPast   = ds < todayStr;
+        const isSelected = ds === selectedDate;
+        const isEarliest = ds === earliestVoteDate;
+        let cls = 'meeting-day-chip';
+        if (hasVote)    cls += ' has-vote';
+        if (isPast)     cls += ' is-past';
+        if (isSelected) cls += ' is-selected';
+        if (isEarliest) cls += ' is-earliest';
+        return `<div class="${cls}" data-date="${ds}">
+          <span class="mdc-day">${DAY_LABELS[i]}</span>
+          <span class="mdc-count">${hasVote ? cnt + '명' : '-'}</span>
+        </div>`;
+      }).join('');
+
+      daysEl.querySelectorAll('.meeting-day-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          window.CottageDB?.trackEvent('home_meeting_date_preview_click');
+          selectedDate = chip.dataset.date;
+          daysEl.querySelectorAll('.meeting-day-chip').forEach(c =>
+            c.classList.toggle('is-selected', c.dataset.date === selectedDate)
+          );
+          renderPreview(
+            previewEl,
+            selectedDate,
+            votes.filter(v => v.vote_date === selectedDate),
+            voteGames.filter(g => g.vote_date === selectedDate),
+          );
+        });
+      });
+    }
+
+    renderChips();
+    renderPreview(
+      previewEl,
+      selectedDate,
+      votes.filter(v => v.vote_date === selectedDate),
+      voteGames.filter(g => g.vote_date === selectedDate),
+    );
+  }
+
+  function showWeekError(panel, err) {
+    console.error('[홈 이번주 모임 미리보기]', err);
+    panel.querySelector('.meeting-status-msg').textContent = '모임을 불러오지 못했어요';
+  }
+
+  function showNeighbor(step) {
+    if (neighbor?.step === step) return neighbor;
+    neighbor?.panel.remove();
+    const offset = weekOffset + step;
+    const panel = panelTemplate.cloneNode(true);
+    panel.dataset.side = step > 0 ? 'next' : 'prev';
+    renderNav(panel, offset);
+    track.append(panel);
+    const ready = getWeekData(offset)
+      .then(data => renderWeek(panel, offset, data))
+      .catch(err => showWeekError(panel, err));
+    neighbor = { step, panel, ready };
+    return neighbor;
+  }
+
+  async function animateSlide(target, destination = null) {
+    if (reducedMotion.matches) {
+      track.style.transform = target;
+      return;
+    }
+
+    const timing = { duration: 220, easing: 'ease-out', fill: 'forwards' };
+    const movement = track.animate([
+      { transform: track.style.transform || 'translateX(0px)' },
+      { transform: target },
+    ], timing);
+    const height = destination && viewport.animate([
+      { height: `${viewport.offsetHeight}px` },
+      { height: `${destination.offsetHeight}px` },
+    ], timing);
+    try {
+      await movement.finished;
+      track.style.transform = target;
+    } finally {
+      movement.cancel();
+      height?.cancel();
+    }
+  }
+
+  function finishSlide() {
+    neighbor?.panel.remove();
+    neighbor = null;
+    track.style.transform = '';
+    settling = false;
+    if (refreshPending) {
+      refreshPending = false;
+      void reloadWeek();
+    }
+    if (queuedSteps) {
+      const step = Math.sign(queuedSteps);
+      queuedSteps -= step;
+      void moveWeek(step);
+    }
+  }
+
+  async function moveWeek(step) {
+    if (settling) {
+      queuedSteps += step;
+      return;
+    }
+    settling = true;
+    const { panel, ready } = showNeighbor(step);
+    const focusDirection = activePanel.contains(document.activeElement)
+      ? document.activeElement.dataset.dir : null;
+    try {
+      await ready;
+      await animateSlide(`translateX(${-step * 100}%)`, panel);
+      activePanel.remove();
+      delete panel.dataset.side;
+      activePanel = panel;
+      setPanelActive(panel, true);
+      neighbor = null;
+      weekOffset += step;
+      if (focusDirection) panel.querySelector(`[data-dir="${focusDirection}"]`)?.focus({ preventScroll: true });
+      void window.CottageAchievements?.hydrateIdentityIcons?.(panel.querySelector('.meeting-week-preview'));
+      window.CottageDB?.trackEvent('home_meeting_week_nav', {
+        direction: step > 0 ? 'next' : 'prev', offset: weekOffset,
+      });
+      prefetchNearbyWeeks();
+    } finally {
+      finishSlide();
+    }
+  }
+
+  async function returnToCurrentWeek() {
+    settling = true;
+    try {
+      await animateSlide('translateX(0px)');
+    } finally {
+      finishSlide();
+    }
+  }
+
   sectionEl.addEventListener('pointerdown', event => {
     swipeHandled = false;
-    if (event.pointerType !== 'touch') return;
-    swipeStart = event.isPrimary
-      ? { id: event.pointerId, x: event.clientX, y: event.clientY }
-      : null;
+    if (event.pointerType !== 'touch' || settling) return;
+    if (!event.isPrimary) {
+      if (swipe?.dragging) void returnToCurrentWeek();
+      swipe = null;
+      return;
+    }
+    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
   });
-  sectionEl.addEventListener('pointercancel', event => {
-    if (event.pointerId === swipeStart?.id) swipeStart = null;
+
+  sectionEl.addEventListener('pointermove', event => {
+    if (event.pointerId !== swipe?.id) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    if (!swipe.dragging && (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.5)) return;
+    swipe.dragging = true;
+    showNeighbor(dx <= 0 ? 1 : -1);
+    const width = track.clientWidth;
+    track.style.transform = `translateX(${Math.max(-width, Math.min(width, dx))}px)`;
   });
-  sectionEl.addEventListener('pointerup', event => {
-    if (event.pointerId !== swipeStart?.id) return;
-    const dx = event.clientX - swipeStart.x;
-    const dy = event.clientY - swipeStart.y;
-    swipeStart = null;
-    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+
+  function endSwipe(event) {
+    if (event.pointerId !== swipe?.id) return;
+    const dx = event.clientX - swipe.x;
+    const wasDragging = swipe.dragging;
+    swipe = null;
+    if (!wasDragging) return;
     swipeHandled = true;
-    moveWeek(dx < 0 ? 'next' : 'prev');
-  });
-  // 스와이프 끝에서 브라우저가 보내는 클릭이 상세나 플래너를 열지 않도록 한다.
+    if (event.type === 'pointerup' && Math.abs(dx) >= 40) {
+      void moveWeek(dx < 0 ? 1 : -1);
+    } else {
+      void returnToCurrentWeek();
+    }
+  }
+  sectionEl.addEventListener('pointerup', endSwipe);
+  sectionEl.addEventListener('pointercancel', endSwipe);
+
+  // 스와이프 끝의 터치 클릭이 상세나 플래너를 열지 않도록 한다.
   sectionEl.addEventListener('click', event => {
     if (!swipeHandled || event.detail === 0) return;
     swipeHandled = false;
@@ -2211,150 +2503,36 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     event.stopPropagation();
   }, { capture: true });
 
-  function updateNav() {
-    const { start, end } = getWeekRange(weekOffset);
-    const s = start.slice(5).replace('-', '/');
-    const e = end.slice(5).replace('-', '/');
-    const suffix = _weekSuffix(weekOffset);
-    navEl.innerHTML = `
-      <button class="mwn-btn" type="button" data-dir="prev">◀ 이전주</button>
-      <span class="mwn-label">${s} ~ ${e} · ${suffix}</span>
-      <button class="mwn-btn" type="button" data-dir="next">다음주 ▶</button>
-    `;
-    navEl.querySelectorAll('.mwn-btn').forEach(btn => {
-      btn.addEventListener('click', () => moveWeek(btn.dataset.dir));
-    });
-  }
-
-  async function loadWeek() {
+  async function reloadWeek() {
+    if (settling || swipe?.dragging) {
+      refreshPending = true;
+      return;
+    }
     const load = ++weekLoad;
-    updateNav();
-    const { start, end, monDate } = getWeekRange(weekOffset);
-    const todayStr = toDateStr(new Date());
-
-    statusEl.textContent = '불러오는 중...';
-    daysEl.innerHTML = '';
-    if (previewEl) previewEl.innerHTML = '';
-
+    const panel = activePanel;
+    const offset = weekOffset;
+    weekCache.clear();
     try {
-      let [votes, voteGames] = await Promise.all([
-        window.CottageDB?.getMeetingVotes(start, end) ?? [],
-        window.CottageDB?.getMeetingVoteGames(start, end) ?? [],
-      ]);
+      const data = await getWeekData(offset);
       if (load !== weekLoad) return;
-      if (!votes) { statusEl.textContent = getMeetingStatusMsg(0, weekOffset); statusEl.classList.toggle('is-glow', isGlowworthyMeetingCount(0, weekOffset)); return; }
-
-      // [DEV] localhost ?dev=N — 메모리 더미 주입 (이번주만)
-      const _devN = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
-        ? parseInt(new URLSearchParams(location.search).get('dev') || '0') : 0;
-      if (_devN >= 2 && weekOffset === 0) {
-        const tgt = new Date(monDate);
-        tgt.setDate(monDate.getDate() + 1); // 이번주 화요일 고정
-        const tgtStr = toDateStr(tgt);
-        const NAMES = ['더미1','더미2','더미3','더미4','더미5','더미6','더미7'];
-        const TIMES = [[10,15],[9,12],[12,17],[14,19],[16,21],[18,23],[9,23]];
-        const WANT  = [
-          { name: '아르낙',     id: null },
-          { name: '윙스팬',     id: null },
-          { name: '에버델',     id: null },
-          { name: null,        id: '227935' },
-          { name: '글룸헤이븐', id: null },
-          { name: '브라스',     id: null },
-          { name: '파운더스',   id: null },
-        ];
-        const LEARN = ['글룸헤이븐','루트','추산도','퀄라나리','팬데믹','윙스팬','아크노바'];
-        for (let _i = 0; _i < Math.min(_devN - 1, NAMES.length); _i++) {
-          const uid = `dev_u${_i + 2}`;
-          votes = [...votes, { vote_date: tgtStr, user_id: uid, nickname: NAMES[_i], time_start: TIMES[_i][0], time_end: TIMES[_i][1] }];
-          const w0 = WANT[_i], w1 = WANT[_i + 1];
-          voteGames = [...voteGames,
-            { vote_date: tgtStr, user_id: uid, list_type: 'want',  game_id: w0.id,  custom_name: w0.name },
-            ...(LEARN[_i] ? [{ vote_date: tgtStr, user_id: uid, list_type: 'learn', game_id: null, custom_name: LEARN[_i] }] : []),
-            ...(w1        ? [{ vote_date: tgtStr, user_id: uid, list_type: 'want',  game_id: w1.id, custom_name: w1.name }]  : []),
-          ];
-        }
+      if (panel !== activePanel) {
+        void reloadWeek();
+        return;
       }
-
-      const byDate = {};
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(monDate);
-        d.setDate(monDate.getDate() + i);
-        byDate[toDateStr(d)] = [];
+      if (settling || swipe?.dragging) {
+        refreshPending = true;
+        return;
       }
-      // 날짜별 vote 행을 그대로 담는다 — 인원은 sumPartySize(동반 인원 포함)로 세므로 Set(user_id)로 접지 않는다
-      votes.forEach(v => { if (byDate[v.vote_date]) byDate[v.vote_date].push(v); });
-
-      // 이번주 인원 = 등록자 + 동반 인원 (유저별 최대치 합산 — 공용 헬퍼가 규칙의 단일 출처)
-      const weekPeople = window.CottageDB?.sumWeeklyPartySize?.(votes)
-        ?? new Set(votes.map(v => String(v.user_id))).size;
-      // 실제 "모임"은 같은 날 2명 이상이 모여야 성사된다(2026-08-02 사용자 지적) — 요일이
-      // 갈려 있으면(월 1명+수 1명=총 2명) 총원은 2여도 아무 날도 안 뭉쳐 모임이 아니다.
-      // 요일칩 인원수(mdc-count)와 같은 sumPartySize를 하루 단위로 재사용해 최댓값을 구한다.
-      const maxDayCount = Math.max(0, ...Object.values(byDate).map(partyCount));
-      statusEl.textContent = getMeetingStatusMsg(weekPeople, weekOffset, maxDayCount);
-      statusEl.classList.toggle('is-glow', isGlowworthyMeetingCount(weekPeople, weekOffset));
-
-      const dateKeys = Object.keys(byDate).sort();
-
-      // 초기 선택(또는 이전 선택이 이번주 범위 밖이 됐을 때만 재계산): 오늘 이후 vote 있는 가장 빠른 날 → 없으면 오늘 이후 첫 날
-      if (selectedDate == null || !dateKeys.includes(selectedDate)) {
-        selectedDate = dateKeys.find(d => d >= todayStr && byDate[d].length > 0)
-          || dateKeys.find(d => d >= todayStr)
-          || dateKeys[0];
-      }
-
-      // 다가오는 가장 빠른 일정 — 클릭으로 바뀌는 is-selected와 별개로 고정. 사용자가 다른 요일을 눌러도
-      // 이 칩의 강조는 그대로 남아야 "가장 빠른 일정"이라는 의미가 유지된다.
-      const earliestVoteDate = dateKeys.find(d => d >= todayStr && byDate[d].length > 0) || null;
-
-      function renderChips() {
-        daysEl.innerHTML = dateKeys.map((ds, i) => {
-          const cnt = partyCount(byDate[ds]);
-          const hasVote  = cnt > 0;
-          const isPast   = ds < todayStr;
-          const isSelected = ds === selectedDate;
-          const isEarliest = ds === earliestVoteDate;
-          let cls = 'meeting-day-chip';
-          if (hasVote)    cls += ' has-vote';
-          if (isPast)     cls += ' is-past';
-          if (isSelected) cls += ' is-selected';
-          if (isEarliest) cls += ' is-earliest';
-          return `<div class="${cls}" data-date="${ds}">
-            <span class="mdc-day">${DAY_LABELS[i]}</span>
-            <span class="mdc-count">${hasVote ? cnt + '명' : '-'}</span>
-          </div>`;
-        }).join('');
-
-        daysEl.querySelectorAll('.meeting-day-chip').forEach(chip => {
-          chip.addEventListener('click', () => {
-            window.CottageDB?.trackEvent('home_meeting_date_preview_click');
-            selectedDate = chip.dataset.date;
-            daysEl.querySelectorAll('.meeting-day-chip').forEach(c =>
-              c.classList.toggle('is-selected', c.dataset.date === selectedDate)
-            );
-            renderPreview(
-              selectedDate,
-              votes.filter(v => v.vote_date === selectedDate),
-              voteGames.filter(g => g.vote_date === selectedDate),
-            );
-          });
-        });
-      }
-
-      renderChips();
-      renderPreview(
-        selectedDate,
-        votes.filter(v => v.vote_date === selectedDate),
-        voteGames.filter(g => g.vote_date === selectedDate),
-      );
+      const selectedDate = panel.querySelector('.meeting-day-chip.is-selected')?.dataset.date;
+      renderWeek(panel, offset, data, selectedDate);
+      prefetchNearbyWeeks();
       focusMeetingPreviewFromBoard();
     } catch (err) {
-      if (load !== weekLoad) return;
-      console.error('[홈 이번주 모임 미리보기]', err);
-      statusEl.textContent = '🎲 이번주, 함께할 사람을 기다려요';
+      if (load === weekLoad && panel === activePanel) showWeekError(panel, err);
     }
   }
 
-  _meetingReload = loadWeek;
-  await loadWeek();
+  renderNav(activePanel, weekOffset);
+  _meetingReload = reloadWeek;
+  await reloadWeek();
 })();
