@@ -419,9 +419,10 @@
         </div>
         <div>
           <label class="pr-field-label"><input type="checkbox" id="prGroupCheck" checked> 모임 기록으로 남기기</label>
-          <div class="pr-autocomplete-wrap" id="prGroupWrap">
-            <input type="text" id="prGroup" aria-label="모임명" placeholder="모임명 선택 또는 입력" autocomplete="off">
-            <div class="pr-autocomplete-list" id="prGroupAcList"></div>
+          <div id="prGroupWrap">
+            <input type="text" id="prGroup" aria-label="모임명" placeholder="모임명 직접 입력" autocomplete="off">
+            <button type="button" class="play-field-choice-trigger" id="prGroupButton" aria-expanded="false" aria-controls="prGroupChoices">모임 선택</button>
+            <div class="play-field-choice-list" id="prGroupChoices" hidden></div>
           </div>
         </div>
       </div>
@@ -443,8 +444,12 @@
     // The group query is set by a link from a specific meeting context.
     const contextGroup = new URLSearchParams(location.search).get('group')?.trim() || '';
     groupInput.value = contextGroup;
-    groupCheck.addEventListener('change', () => { groupWrap.hidden = !groupCheck.checked; });
-    attachAc(groupInput, () => _prGroups || [], null, document.getElementById('prGroupAcList'));
+    const groupChoice = window.bindMeetingChoices(groupInput, document.getElementById('prGroupButton'),
+      document.getElementById('prGroupChoices'), () => _prGroups || []);
+    groupCheck.addEventListener('change', () => {
+      groupWrap.hidden = !groupCheck.checked;
+      if (!groupCheck.checked) groupChoice.close();
+    });
 
     addRow(false);
 

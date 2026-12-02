@@ -160,6 +160,11 @@ async function main() {
     await page.locator('#prGroupCheck').uncheck();
     assert.equal(await page.locator('#prGroup').isVisible(),false);
     await page.locator('#prGroupCheck').check();
+    const groupButton = page.getByRole('button',{name:'모임 선택',exact:true});
+    await groupButton.click();
+    await page.locator('#prGroupChoices').getByRole('button',{name:'코티지보드 동호회'}).click();
+    assert.equal(await page.locator('#prGroup').inputValue(),'코티지보드 동호회');
+    assert.equal(await page.locator('#prGroupChoices').isVisible(),false);
     await page.locator('.pr-game-name').fill('페야의늪');
     await page.locator('#prGroup').fill('테스트 모임');
     await page.locator('#prSaveBtn').click();
@@ -197,6 +202,9 @@ async function main() {
     await page.locator('#sheetPlayModal').waitFor();
     assert.equal(await page.locator('#sheetPlayModalGroupCheck').isChecked(),true);
     assert.equal(await page.locator('#sheetPlayModalGroupName').isVisible(),true);
+    await page.locator('#sheetPlayGroupButton').click();
+    await page.locator('#sheetPlayGroupNameList').getByRole('button',{name:'코티지보드 동호회'}).click();
+    assert.equal(await page.locator('#sheetPlayModalGroupName').inputValue(),'코티지보드 동호회');
     await page.locator('#sheetPlayModalGroupCheck').uncheck();
     assert.equal(await page.locator('#sheetPlayModalGroupName').isVisible(),false);
     await page.evaluate(()=>window.onClosePlayModal());
@@ -205,7 +213,14 @@ async function main() {
     await waitUntil(page,()=>document.querySelector('#sheetPhotoPlaySelect')?.options.length >= 3);
     assert.equal(await page.locator('#sheetPhotoPlaySelect').inputValue(),'');
     assert.equal(await page.locator('#sheetPhotoFileArea').isVisible(),false);
-    await page.locator('#sheetPhotoPlaySelect').selectOption('802');
+    const photoTarget = page.locator('#sheetPhotoPlaySelectButton');
+    await photoTarget.click();
+    const photoChoices = page.locator('#sheetPhotoPlaySelectOptions');
+    assert.equal(await photoTarget.getAttribute('aria-expanded'),'true');
+    assert.ok((await photoChoices.boundingBox()).y >= ((await photoTarget.boundingBox()).y + (await photoTarget.boundingBox()).height) - 1);
+    await photoChoices.getByRole('button',{name:/두 번째 기록자님 기록/}).click();
+    assert.equal(await photoChoices.isVisible(),false);
+    assert.equal(await page.locator('#sheetPhotoPlaySelect').inputValue(),'802');
     assert.equal(await page.locator('#sheetPhotoFileArea').isVisible(),true);
     console.log('PASS desktop home preview and game history, meeting default and multiple-photo target choice');
     await page.evaluate(()=>window.onClosePhotoModal());
@@ -216,7 +231,9 @@ async function main() {
     await waitUntil(page,()=>document.querySelector('#sheetCommentPlaySelect')?.options.length >= 3);
     const reviewForm = page.locator('#sheetCommentModal');
     assert.equal(await reviewForm.getByRole('button',{name:'이 기록에 추가'}).isDisabled(),true);
-    await reviewForm.locator('select').selectOption('802');
+    await reviewForm.locator('#sheetCommentPlaySelectButton').click();
+    await reviewForm.locator('#sheetCommentPlaySelectOptions').getByRole('button',{name:/두 번째 기록자님 기록/}).click();
+    assert.equal(await reviewForm.locator('select').inputValue(),'802');
     await reviewForm.getByRole('button',{name:'이 기록에 추가'}).click();
     await reviewForm.waitFor({state:'hidden'});
     assert.equal(comments.find(comment=>comment.id==='review-2').record_id,'802');

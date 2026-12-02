@@ -9915,7 +9915,6 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-record-contributions .pr-rec-photo-wrap { margin: 8px 0 12px; }
 .sheet-comment-link-btn { min-height: 28px; }
 #sheetPhotoFileArea[hidden] { display: none; }
-.record-photo-target { display: block; }
 .pr-meta-grid input[type="checkbox"] { width: auto; padding: 0; }
 .notif-inline-link.notif-record-link { display: block; white-space: normal; margin-top: 4px; }
 .notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
@@ -9941,3 +9940,36 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .sheet-record-option strong { font-size: 13px; font-weight: 600; }
 .sheet-record-option small { display: block; margin-top: 2px; color: var(--muted); }
 .sheet-my-record-item[data-sheet-record-id] { scroll-margin-top: 64px; }
+
+
+.play-field-label { display: block; margin-bottom: 4px; font-size: 13px; }
+.play-field-choice-trigger {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin: 4px 0 0;
+  padding: 6px 24px 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  position: relative;
+}
+.play-field-choice-trigger:not(:disabled)::after {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  content: '';
+}
+.play-field-choice-trigger[aria-expanded="true"]::after { transform: translateY(-25%) rotate(225deg); }
+.play-field-choice-trigger:not(:disabled) { cursor: pointer; }
+.play-field-choice-list { max-height: 160px; overflow-y: auto; }
+.play-field-choice-list [aria-current="true"] { color: var(--green); font-weight: 600; }

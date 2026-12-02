@@ -1012,15 +1012,43 @@ async function _getRecordContributionTargets(gameKey, user, recordId) {
 }
 
 function _recordContributionLabel(record) {
-  const date = window.CottageDB.playRecordSortDate(record) || '날짜 미상';
-  return [
-    date,
-    record.group_name,
-    record.nickname && `${record.nickname}님 기록`,
-    record.player_names,
-    record.play_time_min && `${record.play_time_min}분`,
-    window.formatPlayScore?.(record.score_note),
-  ].filter(Boolean).join(' · ');
+  const date = window.CottageDB.playRecordSortDate(record);
+  const day = date ? new Date(date).toLocaleDateString('ko-KR', {
+    month: 'long', day: 'numeric', timeZone: 'Asia/Seoul',
+  }) : '날짜 미상';
+  return [day, record.nickname && `${record.nickname}님 기록`, record.player_count && `${record.player_count}명`,
+    record.play_time_min && `${record.play_time_min}분`].filter(Boolean).join(' · ');
+}
+
+function _recordChoiceHtml(id, label) {
+  return `<div class="play-field-choices">
+    <span class="play-field-label">${label}</span>
+    <button class="play-field-choice-trigger" id="${id}Button" type="button" aria-expanded="false" aria-controls="${id}Options"></button>
+    <div class="play-field-choice-list" id="${id}Options" hidden></div>
+    <select id="${id}" hidden></select>
+  </div>`;
+}
+
+function _bindRecordChoice(modal, id) {
+  const select = modal.querySelector(`#${id}`);
+  const trigger = modal.querySelector(`#${id}Button`);
+  const list = modal.querySelector(`#${id}Options`);
+  const options = () => [...select.options].filter(option => !option.disabled && option.value);
+  const choice = window.bindBelowFieldChoices(trigger, list, () => options().map(option => ({
+    label: option.textContent, value: option.value, selected: option.selected,
+  })), value => {
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const sync = () => {
+    const label = select.selectedOptions[0]?.textContent || '플레이 기록을 골라 주세요';
+    trigger.textContent = label;
+    trigger.disabled = select.disabled || options().length < 2;
+    if (trigger.disabled) choice.close();
+    else if (!list.hidden) choice.refresh();
+  };
+  select.addEventListener('change', sync);
+  return { close: choice.close, sync };
 }
 
 function _fillRecordContributionSelect(select, records, allowGameOnly = false) {
@@ -2112,7 +2140,7 @@ function getOrCreateCommentModal() {
         <p class="sheet-comment-modal-title">게임평 남기기</p>
         <textarea class="sheet-comment-modal-input" id="sheetCommentModalInput" rows="4" placeholder="게임에 대한 평가를 남겨주세요"></textarea>
         <div class="sheet-comment-play-link" id="sheetCommentPlayLink" style="display:none;">
-          <select aria-label="연동할 플레이 기록" class="sheet-comment-play-select" id="sheetCommentPlaySelect" style="display:none;"></select>
+          ${_recordChoiceHtml('sheetCommentPlaySelect', '추가할 플레이 기록')}
         </div>
         <div class="sheet-comment-modal-actions">
           <button class="sheet-comment-form-cancel" onclick="onCloseCommentModal()">취소</button>
@@ -2124,6 +2152,7 @@ function getOrCreateCommentModal() {
   // 🚫 바깥 클릭으로 닫지 않는다 — 작성 중 실수로 바깥을 눌러 내용이 날아간다는 제보(2026-07-28).
   //    닫기는 "취소" 버튼(onCloseCommentModal)이나 등록 성공으로만.
   document.body.appendChild(modal);
+  modal._recordChoice = _bindRecordChoice(modal, 'sheetCommentPlaySelect');
   return modal;
 }
 
@@ -2252,9 +2281,10 @@ function onOpenCommentInput(btn) {
     input.readOnly = !!linkCommentId;
     submit.disabled = true;
     linkWrap.style.display = 'block';
-    linkSelect.style.display = 'block';
     linkSelect.disabled = true;
     linkSelect.replaceChildren(new Option('플레이 기록을 불러오는 중…', ''));
+    modal._recordChoice.close();
+    modal._recordChoice.sync();
     _openTrackedSheetModal(modal, 'game-comment');
     input.focus();
     const request = Symbol();
@@ -2289,12 +2319,14 @@ function onOpenCommentInput(btn) {
           : own ? '게임평 수정 저장' : '이 기록에 저장';
       }
       linkSelect.onchange = updateSubmit;
+      modal._recordChoice.sync();
       updateSubmit();
     } catch (error) {
       if (modal._targetRequest !== request) return;
       linkSelect.replaceChildren(new Option(error?.message === 'record_missing'
         ? '해당 플레이 기록을 찾을 수 없어요.'
         : '플레이 기록을 불러오지 못했어요.', ''));
+      modal._recordChoice.sync();
     }
   });
 }
@@ -2346,9 +2378,7 @@ function getOrCreatePhotoModal() {
   modal.innerHTML = `
     <div class="sheet-comment-modal-box">
       <p class="sheet-comment-modal-title">사진 추가</p>
-      <label class="record-photo-target">추가할 플레이 기록
-        <select class="sheet-comment-play-select" id="sheetPhotoPlaySelect"></select>
-      </label>
+      ${_recordChoiceHtml('sheetPhotoPlaySelect', '추가할 플레이 기록')}
       <div class="sheet-play-photo-row" id="sheetPhotoFileArea" hidden>
         <div class="sheet-play-photo-grid" id="sheetPhotoModalGrid"></div>
         <button class="sheet-comment-form-plain" id="sheetPhotoModalAddBtn" type="button">사진 고르기</button>
@@ -2367,6 +2397,7 @@ function getOrCreatePhotoModal() {
     modal.querySelector('#sheetPhotoModalSubmit').disabled = !ready;
   };
   modal.querySelector('select').onchange = update;
+  modal._recordChoice = _bindRecordChoice(modal, 'sheetPhotoPlaySelect');
   modal._updatePhotoControls = update;
   modal.querySelector('#sheetPhotoModalAddBtn').onclick = () => modal.querySelector('#sheetPhotoModalInput').click();
   modal.querySelector('#sheetPhotoModalInput').onchange = async event => {
@@ -2398,6 +2429,8 @@ function onOpenPhotoInput(btn) {
     newRecord.hidden = true;
     select.replaceChildren(new Option('플레이 기록을 불러오는 중…', ''));
     select.disabled = true;
+    modal._recordChoice.close();
+    modal._recordChoice.sync();
     modal._updatePhotoControls();
     _openTrackedSheetModal(modal, 'game-photo');
     const request = Symbol();
@@ -2415,12 +2448,14 @@ function onOpenPhotoInput(btn) {
         };
       }
       select.disabled = records.length <= 1;
+      modal._recordChoice.sync();
       modal._updatePhotoControls();
     } catch (error) {
       if (modal._targetRequest !== request) return;
       select.replaceChildren(new Option(error?.message === 'record_missing'
         ? '해당 플레이 기록을 찾을 수 없어요.'
         : '플레이 기록을 불러오지 못했어요.', ''));
+      modal._recordChoice.sync();
     }
   });
 }
@@ -2455,6 +2490,7 @@ async function onSubmitPhotoModal() {
   const grid = modal.querySelector('#sheetPhotoModalGrid');
   modal._savingPhotos = true;
   submit.disabled = input.disabled = choosePhoto.disabled = select.disabled = grid.inert = true;
+  modal._recordChoice.sync();
   notice.hidden = true;
   try {
     for (const file of photoFiles) {
@@ -2480,6 +2516,7 @@ async function onSubmitPhotoModal() {
     modal._savingPhotos = false;
     submit.disabled = input.disabled = choosePhoto.disabled = grid.inert = false;
     select.disabled = selectWasDisabled;
+    modal._recordChoice.sync();
   }
 }
 
@@ -2844,15 +2881,17 @@ function getOrCreatePlayModal() {
   _bindPlayModalEvents(modal);
   document.body.appendChild(modal);
   _initPlayModalNamesInput(modal);
-  if (window.CottageDB) {
-    window.CottageDB.getGroupNames().then(names => {
-      const dl = document.getElementById('sheetPlayGroupNameList');
-      if (dl) {
-        const groups = new Set(['코티지보드 동호회', ...names]);
-        dl.replaceChildren(...[...groups].map(name => new Option(name, name)));
-      }
-    });
-  }
+  let groups = ['코티지보드 동호회'];
+  modal._meetingChoice = window.bindMeetingChoices(
+    modal.querySelector('#sheetPlayModalGroupName'),
+    modal.querySelector('#sheetPlayGroupButton'),
+    modal.querySelector('#sheetPlayGroupNameList'),
+    () => groups,
+  );
+  window.CottageDB?.getGroupNames().then(names => {
+    groups = [...new Set([...groups, ...names])];
+    if (!modal.querySelector('#sheetPlayGroupNameList').hidden) modal._meetingChoice.refresh();
+  });
 
   return modal;
 }
@@ -2887,8 +2926,9 @@ function _buildPlayModalHtml() {
       </label>
       <div class="sheet-play-group-name-wrap" id="sheetPlayModalGroupNameWrap" style="display:none;">
         <input class="sheet-play-detail-input" id="sheetPlayModalGroupName"
-          type="text" placeholder="모임명 (예: 코티지동호회)" list="sheetPlayGroupNameList" maxlength="50" autocomplete="off">
-        <datalist id="sheetPlayGroupNameList"></datalist>
+          type="text" aria-label="모임명" placeholder="모임명 직접 입력" maxlength="50" autocomplete="off">
+        <button type="button" class="play-field-choice-trigger" id="sheetPlayGroupButton" aria-expanded="false" aria-controls="sheetPlayGroupNameList">모임 선택</button>
+        <div class="play-field-choice-list" id="sheetPlayGroupNameList" hidden></div>
       </div>
       <p class="sheet-play-modal-label" style="margin-top:8px;">💬 게임평 (선택)</p>
       <textarea class="sheet-play-detail-input" id="sheetPlayModalReview" rows="2" placeholder="이 게임 어떠셨나요?" maxlength="200" style="resize:none;"></textarea>
@@ -2920,7 +2960,10 @@ function _bindPlayModalEvents(modal) {
   });
   modal.querySelector('#sheetPlayModalGroupCheck').addEventListener('change', e => {
     document.getElementById('sheetPlayModalGroupNameWrap').style.display = e.target.checked ? 'block' : 'none';
-    if (!e.target.checked) document.getElementById('sheetPlayModalGroupName').value = '';
+    if (!e.target.checked) {
+      document.getElementById('sheetPlayModalGroupName').value = '';
+      modal._meetingChoice.close();
+    }
   });
   modal._photoFiles = [];
   modal.querySelector('#sheetPlayModalPhotoInput').addEventListener('change', async e => {
@@ -2978,6 +3021,7 @@ function onOpenPlayModal(gameKey) {
   if (groupCheck) { groupCheck.checked = true; }
   document.getElementById('sheetPlayModalGroupNameWrap').style.display = 'block';
   document.getElementById('sheetPlayModalGroupName').value = '';
+  modal._meetingChoice.close();
   const dateInput = document.getElementById('sheetPlayModalDate');
   if (dateInput) {
     // new Date().toISOString()은 UTC라 한국시간 오전 9시 전엔 "오늘"이 하루 전으로 나온다
@@ -3048,6 +3092,7 @@ function onOpenEditPlayModal(gameKey, recordId, playerCount, playerNames, playTi
   document.getElementById('sheetPlayModalScore').value = scoreNote || '';
 
   const groupCheck = document.getElementById('sheetPlayModalGroupCheck');
+  modal._meetingChoice.close();
   const groupNameInput = document.getElementById('sheetPlayModalGroupName');
   const groupWrap = document.getElementById('sheetPlayModalGroupNameWrap');
   if (groupName) {

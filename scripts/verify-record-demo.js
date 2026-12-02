@@ -101,6 +101,14 @@ async function main() {
     await page.getByRole('link', { name: '기록 남기기', exact: true }).click();
     await page.locator('#prGroupCheck').waitFor();
     assert.equal(await page.locator('#prGroupCheck').isChecked(), true);
+    const meetingButton = page.locator('#prGroupButton');
+    await meetingButton.click();
+    const meetingChoices = page.locator('#prGroupChoices');
+    assert.equal(await meetingButton.getAttribute('aria-expanded'), 'true');
+    const [buttonRect, listRect] = await Promise.all([meetingButton.boundingBox(), meetingChoices.boundingBox()]);
+    assert.ok(listRect.y >= buttonRect.y + buttonRect.height - 1);
+    await meetingChoices.getByRole('button', { name: '코티지보드 동호회' }).click();
+    assert.equal(await page.locator('#prGroup').inputValue(), '코티지보드 동호회');
     assert.equal(await page.evaluate(() => localStorage.getItem('kakao_user')), null);
     await page.goto(route + '?view=home#recent-play');
     const preview = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
