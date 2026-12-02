@@ -714,7 +714,12 @@
     if (res?.error) { alert('게임평 삭제에 실패했어요.'); return; }
     const k = String(p.dataset.recordId);
     if (_recordCommentsMap.has(k)) _recordCommentsMap.set(k, _recordCommentsMap.get(k).filter(c => String(c.id) !== String(p.dataset.commentId)));
+    const reviews = p.parentElement;
     p.remove();   // 그 줄만 제거 — 전체 재렌더 안 함
+    if (!reviews.querySelector('.pr-rec-review')) {
+      const action = reviews.querySelector('.record-review-open');
+      if (action) action.textContent = '첫 게임평 쓰기';
+    }
   }
   // 인라인 수정 — 게임평 텍스트를 그 자리에서 textarea로. 저장 시 updateComment 후 그 줄만 갱신.
   function _onEditLinkedReview(e) {
@@ -763,10 +768,16 @@
       if (String(row.dataset.id) !== k) return;
       const main = row.querySelector('.pr-focused-reviews') || row.querySelector('.pr-rec-main');
       if (!main) return;
-      if (comment.id && main.querySelector(`.pr-rec-review-del[data-comment-id="${escH(String(comment.id))}"]`)) return;  // 중복 방지
-      main.insertAdjacentHTML('beforeend', _linkedReviewHtml(comment, recordId, user));
-      _bindLinkedReview(main.lastElementChild);
-      void window.CottageAchievements?.hydrateIdentityIcons?.(main.lastElementChild);
+      if ([...main.querySelectorAll('.pr-rec-review--linked')].some(review => review.dataset.commentId === String(comment.id))) return;
+      const action = main.querySelector('.record-review-action');
+      const html = _linkedReviewHtml(comment, recordId, user);
+      if (action) action.insertAdjacentHTML('beforebegin', html);
+      else main.insertAdjacentHTML('beforeend', html);
+      const review = action ? action.previousElementSibling : main.lastElementChild;
+      const button = action?.querySelector('.record-review-open');
+      if (button) button.textContent = '나도 게임평 쓰기';
+      _bindLinkedReview(review);
+      void window.CottageAchievements?.hydrateIdentityIcons?.(review);
     });
   };
 
@@ -1669,7 +1680,9 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         );
         const reviewHtml = r.review_text ? `<p class="pr-rec-review">${r.nickname ? `<span class="pr-rec-reviewer"${r.user_id ? ` data-user-id="${r.user_id}" data-identity-user-id="${r.user_id}"` : ''}>${escH(r.nickname)}</span> ` : ''}${escH(r.review_text)}</p>` : '';
         // (014) 이 기록에 매인 남의 게임평 — 기록 주인 후기(review_text)와 같은 형식으로 뒤에 잇는다.
-        const linkedHtml = (_recordCommentsMap.get(String(r.id)) || []).map(c => _linkedReviewHtml(c, r.id, user)).join('');
+        const linkedComments = _recordCommentsMap.get(String(r.id)) || [];
+        const linkedHtml = linkedComments.map(c => _linkedReviewHtml(c, r.id, user)).join('');
+        const reviewAction = buildRecordReviewAction(r, linkedComments);
         const photoUrls = parsePhotoUrls(r.photo_url);
         const canDelPhoto = photoUrls.length && (isMine || window.isOwner?.());
         const photoHtml = buildPhotoHtml(photoUrls, r.id, canDelPhoto);
@@ -1702,13 +1715,12 @@ const toggle = hd?.querySelector('.pr-session-toggle');
             <div class="pr-rec-main">
               ${focused ? '' : `<span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>`}
               <div class="pr-rec-meta">${dateline}</div>
-              ${focused ? '' : reviewHtml + linkedHtml}
+              ${focused ? '' : reviewHtml + linkedHtml + reviewAction}
             </div>
             ${moreMenu ? `<div class="pr-rec-actions">${moreMenu}</div>` : ''}
           </div>
           ${photoHtml}
-          ${focused ? `<div class="pr-focused-reviews">${reviewHtml}${linkedHtml}</div>
-            <button type="button" class="sheet-comment-write-btn" data-game-id="${escH(gameKey || r.game_id)}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)">게임평 쓰기</button>` : ''}
+          ${focused ? `<div class="pr-focused-reviews">${reviewHtml}${linkedHtml}${reviewAction}</div>` : ''}
         </div>`;
       }).join('');
 

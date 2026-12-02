@@ -72,12 +72,34 @@ async function main() {
     await card.getByText(/테스트회원/).first().waitFor();
     assert.ok(await card.locator('.pr-rec-review').first().evaluate(el =>
       !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING)));
-    await card.locator('.pr-rec-thumb').click();
+    const originalRecords = await page.evaluate(() => window.CottageDB.getAllPlayRecordsForHub());
+    await page.locator('#recentPlayNext').click();
+    const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
+    const homeWrite = secondCard.getByRole('button', { name: '나도 게임평 쓰기' });
+    const homeInput = secondCard.getByRole('textbox', { name: '게임평' });
+    assert.equal(await homeInput.count(), 0);
+    await homeWrite.click();
+    await homeInput.fill('홈에서 두 번째 카드에 남긴 게임평');
+    await secondCard.getByRole('button', { name: '이 기록에 저장' }).click();
+    await secondCard.getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
+    assert.equal(await homeInput.count(), 0);
+    await page.waitForFunction(() => {
+      const carousel = document.querySelector('#recentPlayBody');
+      const cards = carousel.querySelectorAll('.rp-rich-card');
+      return carousel.scrollLeft >= cards[1].offsetLeft - cards[0].offsetLeft - 2;
+    });
+    await secondCard.locator('.pr-rec-thumb').click();
     await page.locator('.sheet-my-record-item').first().waitFor();
     const sections = page.locator('.sheet-social-group');
     assert.deepEqual(await sections.locator('[id^=sheetCommentsCount], [id^=sheetPhotosCount], [id^=sheetPlayWidget]').evaluateAll(els => els.map(el => el.id.split('-')[0])),
       ['sheetCommentsCount', 'sheetPhotosCount', 'sheetPlayWidget']);
-    assert.doesNotMatch(await sections.locator('[id^=sheetPlayWidget]').innerText(), /다른 전략|마지막 라운드/);
+    const recordsSection = sections.locator('[id^=sheetPlayWidget]');
+    assert.doesNotMatch(await recordsSection.innerText(), /다른 전략|마지막 라운드|두 번째 카드에 남긴 게임평/);
+    await recordsSection.getByRole('button', { name: '1건 더보기 ▾' }).click();
+    const secondRecord = recordsSection.locator('.sheet-my-record-item').nth(1);
+    await secondRecord.getByRole('link', { name: '이 판에 게임평 쓰기' }).click();
+    await page.waitForURL(/\?record=801/);
+    await page.getByRole('region', { name: '플레이 기록 상세' }).getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
     await page.goto(route);
     await page.getByRole('button', { name: '샘플 태그 알림' }).click();
     const alert = page.locator('.notif-card-title').filter({ hasText: /기록 2개 태그/ });
@@ -101,14 +123,61 @@ async function main() {
     assert.match(await photo.getAttribute('src'), /heavy_strategy\.webp$/);
     await photo.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => document.querySelector('.pr-focused-record img.pr-rec-photo')?.naturalWidth > 0);
-    const input = page.locator('#sheetCommentModalInput');
-    assert.equal(await input.isVisible(), false);
-    await detail.getByRole('button', { name: '게임평 쓰기' }).click();
-    await input.waitFor();
-    assert.equal(await page.locator('#sheetCommentModal').getAttribute('data-record-id'), '801');
+    const input = detail.getByRole('textbox', { name: '게임평' });
+    const write = detail.getByRole('button', { name: '나도 게임평 쓰기' });
+    assert.equal(await input.count(), 0);
+    await write.click();
+    assert.equal(await write.getAttribute('aria-expanded'), 'true');
+    await input.fill('태그 알림에서 확인한 판에 남긴 게임평');
+    assert.equal(await write.evaluate(button => getComputedStyle(button).borderTopWidth), '0px');
+    await page.evaluate(() => {
+      const db = window.CottageDB;
+      const insert = db.insertComment;
+      db.insertComment = () => {
+        db.insertComment = insert;
+        return Promise.resolve({ error: 'isolated test failure' });
+      };
+    });
+    const submit = detail.getByRole('button', { name: '이 기록에 저장' });
+    await submit.click();
+    await detail.getByRole('status').getByText('게임평을 저장하지 못했어요. 다시 시도해 주세요.').waitFor();
+    assert.equal(await input.inputValue(), '태그 알림에서 확인한 판에 남긴 게임평');
+    await submit.click();
+    const added = detail.getByText('태그 알림에서 확인한 판에 남긴 게임평');
+    await added.waitFor();
+    assert.equal(await input.count(), 0);
+    assert.ok(await added.evaluate(el =>
+      !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.record-review-open')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    const result = await page.evaluate(async () => ({
+      records: await window.CottageDB.getAllPlayRecordsForHub(),
+      reviews: await window.CottageDB.getRecordComments(['801', '802']),
+    }));
+    assert.deepEqual(result.records, originalRecords);
+    assert.deepEqual(result.reviews.map(review => String(review.record_id)), ['801', '801', '801']);
+    await page.reload();
+    await added.waitFor();
+
+    await page.evaluate(() => window.CottageDB.updateGamePlay('802', { review_text: '' }));
+    await page.goto(route + '?record=802');
+    const firstWrite = detail.getByRole('button', { name: '첫 게임평 쓰기' });
+    await firstWrite.click();
+    await input.fill('취소할 게임평');
+    await detail.getByRole('button', { name: '취소' }).click();
+    assert.equal(await input.count(), 0);
+    await firstWrite.click();
+    await input.fill('이 판의 첫 게임평');
+    await detail.getByRole('button', { name: '이 기록에 저장' }).click();
+    await detail.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
+    await write.waitFor();
+    assert.equal(await firstWrite.count(), 0);
+    await page.getByRole('link', { name: '← 전체 기록 보기' }).click();
+    const boardRow = page.locator('#prPanelRecords .pr-rec-row[data-id="802"]');
+    await boardRow.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
+    await boardRow.getByRole('button', { name: '나도 게임평 쓰기' }).click();
+    await boardRow.getByRole('textbox', { name: '게임평' }).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('kakao_user')), null);
     assert.deepEqual(blocked, []);
-    console.log('PASS mobile demo without Kakao login, including the second tagged record and restored home/game layouts');
+    console.log('PASS isolated mobile reviews on home and record detail, exact record links, and unchanged play records');
   } finally {
     await browser.close();
   }

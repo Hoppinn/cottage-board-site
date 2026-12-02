@@ -1,12 +1,12 @@
 # PROJECT_STATE — 코티지보드 현재 상태
 
-최종 갱신: 2026-11-20
+최종 갱신: 2026-12-03
 
 > 이 문서는 세션을 다시 시작할 수 있게 **열린 상태와 그 재개 맥락**만 보관한다. 완료한 변경·검증의 상세는 git commit, 계속 유효한 구조·데이터 계약은 도메인 문서가 정본이다. 완료 목록·커밋 목록·세션 회고는 여기서 제거한다.
 
 ## 0. 현재 상태
 
-- 진행 중인 구현·검증 작업 없음. 열린 후보와 보류 조건은 아래 NEXT·BACKLOG·DEFERRED 항목에서 확인한다.
+- 플레이 기록 개선은 [재작업 Plan](plans/play-record-contributions-plan.md)의 3단계 휴대폰 확인을 기다린다. 고정 미리보기의 카카오 로그인 복귀는 사용자가 확인했다.
 
 ## 1. NOW
 
@@ -52,6 +52,8 @@
 | 취향보드 Phase 2 | 성향 5축의 정책·표현이 미확정 | Phase 1 사용자 검토 후 재개 |
 
 ## 5. DEFERRED / TRIGGER (자동 착수 금지)
+
+- **플레이 기록 3단계 휴대폰 저장 확인** — 홈 최근 플레이나 판 상세에서 마지막 게임평 아래 쓰기 버튼을 누르고, 사용자가 승인한 판에 게임평을 저장한다. 같은 판의 게임평이 한 건 늘고 플레이 기록 수가 그대로면 확인 완료다. 운영 저장 대상 승인 뒤 검증하고, 4단계는 별도 승인 뒤 착수한다.
 
 - **Presentation entry contract 정리** — 현재는 정상 경로 보존을 위해 `modalStack=1` trusted legacy admission 및 structure/entry flag 결합을 리팩터링하지 않는다. route/embed/modalStack/wizard/iframe 플래그 변경이 다른 surface의 owner·presentation·geometry·close/back·active-view를 함께 바꾸거나, 같은 예외 분기·상이한 capability 판정·교차 surface 회귀가 추가로 실제 버그 원인이 될 때만 재개한다. 재개 시 renderer, presentation owner, functional-surface capability, entry mode, geometry, lifecycle owner, active-view/analytics owner, fallback을 독립 축으로 대조하고, trusted legacy admission과 explicit capability + renderer discovery를 공통 판단 표면으로 통합할지 검토한다.
 - **Active-view 페이지 분석 실사용 검증** — 구현 완료, 정적 검증 완료, 격리 브라우저 전송 검증 완료. 남은 완료조건은 실제 일반 사용자 계정의 운영 surface(대표 센터모달·바텀시트·iframe) 행동 뒤 `page_sessions` 및 관리자 페이지 `페이지` 분석 표시를 확인하는 것이다. 현재 차단 조건은 일반 사용자 테스트 계정 없음이며, 일반 사용자 테스트 계정 확보 또는 실제 일반 사용자 검증 가능 시 재개한다. 상세: [PLAN_active_view_tracking.md](PLAN_active_view_tracking.md).

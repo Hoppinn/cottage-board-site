@@ -1401,6 +1401,16 @@ async function initRecentPlay() {
     const esc = window.escH;
     const _me = window.getKakaoUser?.();
     const isOwner = window.isOwner?.() || false;
+    const center = body.getBoundingClientRect().left + body.clientWidth / 2;
+    const visibleCard = [...body.children].find(card => card.getBoundingClientRect().right > center);
+    const visibleRecordId = visibleCard?.querySelector('.pr-rec-row')?.dataset.id;
+    const activeElement = body.contains(document.activeElement) ? document.activeElement : null;
+    const activeAction = activeElement?.closest('.record-review-action');
+    const drafts = new Map([...body.querySelectorAll('.record-review-form')].map(form => {
+      const action = form.parentElement;
+      return [action.dataset.recordId, action];
+    }));
+
     body.innerHTML = recentRecords.map(r => {
       const name = rpGameName(r.game_id);
       const thumb = rpThumb(r.game_id);
@@ -1454,13 +1464,26 @@ async function initRecentPlay() {
                 ${playerHtml}
                 ${metaHtml}
                 ${reviewHtml}${linkedHtml}
+                ${buildRecordReviewAction(r, linkedComments)}
               </div>
             </div>
             ${photoHtml}
           </div>
         </div>`;
     }).join('');
-    refreshRecentPlayNavigation();
+    let restoreFocus;
+    body.querySelectorAll('.record-review-action').forEach(action => {
+      const draft = drafts.get(action.dataset.recordId);
+      if (draft) {
+        draft.querySelector('.record-review-open').textContent = action.querySelector('.record-review-open').textContent;
+        action.replaceWith(draft);
+      }
+      if (activeAction?.dataset.recordId === action.dataset.recordId) {
+        restoreFocus = draft ? activeElement : action.querySelector('.record-review-open');
+      }
+    });
+    refreshRecentPlayNavigation(visibleRecordId);
+    restoreFocus?.focus({ preventScroll: true });
 
     // 게임 썸네일 → 게임시트
     body.querySelectorAll('.pr-rec-thumb[data-game-key]').forEach(thumb => {
@@ -1541,9 +1564,11 @@ const refreshRecentPlayNavigation = (() => {
   body.addEventListener('scroll', updateNavigation, { passive: true });
   new ResizeObserver(updateNavigation).observe(body);
 
-  return () => {
+  return recordId => {
     controls.hidden = body.children.length < 2;
-    body.scrollLeft = 0;
+    const firstCard = body.firstElementChild;
+    const targetCard = recordId && [...body.children].find(card => card.querySelector('.pr-rec-row')?.dataset.id === recordId);
+    body.scrollLeft = targetCard ? targetCard.offsetLeft - firstCard.offsetLeft : 0;
     updateNavigation();
   };
 })();
