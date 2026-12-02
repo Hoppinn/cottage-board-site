@@ -8332,6 +8332,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-play-order{font-size:11px;color:var(--muted,#888);font-weight:400;}
 .pr-rec-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .pr-rec-review { position: relative; font-size: 13px; color: var(--text); margin: 8px 0 0; line-height: 1.6; white-space: pre-wrap; border-left: 3px solid var(--review-accent); padding-left: 10px; }
+.pr-rec-reviews > .pr-rec-review { word-break: keep-all; overflow-wrap: anywhere; }
 /* 한 기록에 게임평이 여러 개 쌓이면(뽁님 게임평 등, 014) 서로 뭉쳐 보이므로 간격을 넓혀 분리 */
 .pr-rec-review + .pr-rec-review { margin-top: 13px; }
 .pr-rec-review--managed { padding-right: 22px; }

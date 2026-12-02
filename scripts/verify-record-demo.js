@@ -22,6 +22,26 @@ async function render(url) {
   return { status, headers, body };
 }
 
+async function verifyReviewLayout(row, label) {
+  const layout = await row.evaluate(card => {
+    const rect = selector => {
+      const { left, top, width, bottom } = card.querySelector(selector).getBoundingClientRect();
+      return { left, top, width, bottom };
+    };
+    return {
+      header: rect('.pr-rec-row-top'),
+      review: rect('.pr-rec-review'),
+      write: rect('.record-review-open'),
+      photos: rect('.pr-rec-photo-wrap'),
+    };
+  });
+  const { header, review, write, photos } = layout;
+  assert.ok(Math.abs(review.width - photos.width) < 1,
+    `${label}: review width ${review.width}px, photo area width ${photos.width}px`);
+  assert.ok(Math.abs(review.left - photos.left) < 1 && Math.abs(write.left - review.left) < 1, label);
+  assert.ok(header.bottom <= review.top && review.bottom <= write.top && write.bottom <= photos.top, label);
+}
+
 async function main() {
   process.env.VERCEL_ENV = 'production';
   process.env.VERCEL_GIT_COMMIT_REF = 'cloud-preview';
@@ -41,7 +61,7 @@ async function main() {
   });
   try {
     const blocked = [];
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 380, height: 640 }, isMobile: true, hasTouch: true });
     const types = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png' };
     await context.route('**/*', async request => {
       const url = new URL(request.request().url());
@@ -70,8 +90,7 @@ async function main() {
     await card.locator('.pr-rec-review').first().waitFor();
     await card.locator('.pr-rec-photo').first().waitFor();
     await card.getByText(/테스트회원/).first().waitFor();
-    assert.ok(await card.locator('.pr-rec-review').first().evaluate(el =>
-      !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    await verifyReviewLayout(card, 'Home');
     const originalRecords = await page.evaluate(() => window.CottageDB.getAllPlayRecordsForHub());
     await page.locator('#recentPlayNext').click();
     const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
@@ -183,6 +202,7 @@ async function main() {
     await page.getByRole('link', { name: '← 전체 기록 보기' }).click();
     const boardRow = page.locator('#prPanelRecords .pr-rec-row[data-id="802"]');
     await boardRow.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
+    await verifyReviewLayout(boardRow, 'Record list');
     await boardRow.getByRole('button', { name: '나도 게임평 쓰기' }).click();
     await boardRow.getByRole('textbox', { name: '게임평' }).waitFor();
 

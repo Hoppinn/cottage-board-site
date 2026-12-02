@@ -1454,9 +1454,11 @@ async function initRecentPlay() {
                 <span class="pr-rec-game">${esc(name)}</span>
                 ${playerHtml}
                 ${metaHtml}
-                ${reviewHtml}${linkedHtml}
-                ${canWriteRecordReview(r, _me, profileNickMap) ? buildRecordReviewAction(r, linkedComments) : ''}
               </div>
+            </div>
+            <div class="pr-rec-reviews">
+              ${reviewHtml}${linkedHtml}
+              ${canWriteRecordReview(r, _me, profileNickMap) ? buildRecordReviewAction(r, linkedComments) : ''}
             </div>
             ${photoHtml}
           </div>
