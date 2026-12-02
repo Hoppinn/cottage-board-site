@@ -1464,7 +1464,7 @@ async function initRecentPlay() {
                 ${metaHtml}
               </div>
             </div>
-            <div class="pr-record-contributions">${photoHtml}${reviewHtml}${linkedHtml}${reviewAction}</div>
+            <div class="pr-record-contributions">${reviewHtml}${linkedHtml}${reviewAction}${photoHtml}</div>
           </div>
         </div>`;
     }).join('');

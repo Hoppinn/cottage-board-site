@@ -117,13 +117,27 @@ async function main() {
     assert.match(await title.getAttribute('href'), /record=801/);
     assert.equal(await preview.getByText('해당 기록 보기').count(), 0);
     assert.equal(await preview.locator('.pr-record-contributions').evaluate(el =>
-      el.querySelector('.pr-rec-photo').compareDocumentPosition(el.querySelector('.pr-rec-review')) & Node.DOCUMENT_POSITION_FOLLOWING), 4);
+      el.querySelector('.pr-rec-review').compareDocumentPosition(el.querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING), 4);
     await title.click();
     await page.waitForURL(/\/api\/record-demo\?record=801/);
     await page.goto(route + '?view=home#recent-play');
     await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
     const gameSheet = page.locator('#gameSheet');
-    await gameSheet.locator('.sheet-my-record-item').first().waitFor();
+    const playList = gameSheet.locator('[id^="sheetPlayWidget-"]');
+    await playList.locator('.sheet-my-record-item').first().waitFor();
+    assert.equal(await playList.locator('.pr-rec-review').count(), 0);
+    assert.equal(await gameSheet.evaluate(el => {
+      const reviews = el.querySelector('[id^="sheetCommentsList-"]');
+      const photos = el.querySelector('[id^="sheetPhotosArea-"]');
+      const plays = el.querySelector('[id^="sheetPlayWidget-"]');
+      return Boolean(
+        (reviews.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        (photos.compareDocumentPosition(plays) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+    }), true);
+    assert.ok(await gameSheet.locator('[id^="sheetCommentsList-"]').getByText('미리보기에서 쓴 게임평').count());
+    const playWriteLink = playList.locator('[data-sheet-record-id="801"] a.record-review-open');
+    assert.match(await playWriteLink.getAttribute('href'), /record=801/);
     const write = gameSheet.getByRole('button', { name: '게임평 쓰기', exact: true });
     await write.click();
     const picker = gameSheet.locator('#sheetRecordPicker');
@@ -133,11 +147,12 @@ async function main() {
     assert.equal(await page.locator('#sheetCommentModal').count(), 0);
     assert.equal(await picker.locator('select').count(), 0);
     await chooseFirst.click();
-    const chosen = gameSheet.locator('[data-sheet-record-id="801"]');
-    assert.equal(await chosen.evaluate(el => el === document.activeElement), true);
-    await chosen.locator('.pr-rec-photo').first().waitFor();
-    await chosen.getByText('미리보기에서 쓴 게임평').waitFor();
-    assert.equal(await chosen.locator('textarea').count(), 0);
+    await page.waitForURL(/\/api\/record-demo\?record=801/);
+    await focused.locator('.pr-rec-photo').first().waitFor();
+    await focused.getByText('미리보기에서 쓴 게임평').waitFor();
+    assert.equal(await focused.locator('textarea').count(), 0);
+    await page.goto(route + '?view=home#recent-play');
+    await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
     await write.click();
     await picker.getByRole('button', { name: '게임에만 남기기' }).click();
     await picker.getByRole('textbox', { name: '게임평', exact: true }).fill('게임 전체에 쓴 게임평');
@@ -151,9 +166,8 @@ async function main() {
     });
     await page.reload();
     await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
-    await chosen.waitFor({ state: 'attached' });
     await write.click();
-    await page.waitForFunction(() => document.activeElement?.dataset.sheetRecordId === '801');
+    await page.waitForURL(/\/api\/record-demo\?record=801/);
     assert.equal(await picker.isVisible(), false);
     assert.deepEqual(blocked, []);
     console.log('PASS preview gate, isolated sample identity, tagged record link, review persistence, photo attach, meeting default, and home/game screens');

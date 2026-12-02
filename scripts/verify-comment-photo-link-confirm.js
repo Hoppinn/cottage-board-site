@@ -198,6 +198,7 @@ async function main() {
     const gameSheet = page.locator('#gameSheet');
     await gameSheet.locator('.sheet-my-record-item').first().waitFor();
     assert.ok(await gameSheet.locator('.sheet-my-record-item .record-review-open').count() >= 2);
+    assert.equal(await gameSheet.locator('.sheet-my-record-item .pr-rec-review').count(), 0);
     await gameSheet.locator('.sheet-played-btn').click();
     await page.locator('#sheetPlayModal').waitFor();
     assert.equal(await page.locator('#sheetPlayModalGroupCheck').isChecked(),true);

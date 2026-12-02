@@ -2156,26 +2156,18 @@ function getOrCreateCommentModal() {
   return modal;
 }
 
-function showGameReviewRecord(gameKey, record) {
-  const id = String(record.id);
-  const widget = document.getElementById(`sheetPlayWidget-${gameKey}`);
-  const card = [...(widget?.querySelectorAll('[data-sheet-record-id]') || [])]
-    .find(item => item.dataset.sheetRecordId === id);
-  if (!card) {
-    const url = `${rootPath}pages/game/game-reviews.html?record=${encodeURIComponent(id)}#record=${encodeURIComponent(id)}`;
-    const link = document.createElement('a');
-    link.href = url;
-    (widget || document.body).append(link);
-    link.click();
-    link.remove();
-    return;
-  }
-  const rest = document.getElementById(`sheetAllRecords-${gameKey}-rest`);
-  if (rest?.contains(card) && rest.style.display === 'none') {
-    document.getElementById(`sheetAllRecords-${gameKey}-more`)?.click();
-  }
-  card.focus({ preventScroll: true });
-  card.scrollIntoView({ block: 'start' });
+function gameReviewRecordHref(recordId) {
+  const id = encodeURIComponent(recordId);
+  return `${rootPath}pages/game/game-reviews.html?record=${id}#record=${id}`;
+}
+
+function showGameReviewRecord(record) {
+  // Use the same navigation as a record link, including when the page is embedded.
+  const link = document.createElement('a');
+  link.href = gameReviewRecordHref(record.id);
+  document.body.append(link);
+  link.click();
+  link.remove();
 }
 
 function openGameReviewPicker(button, gameKey) {
@@ -2204,7 +2196,7 @@ function openGameReviewPicker(button, gameKey) {
       const choose = record => {
         picker.hidden = true;
         button.setAttribute('aria-expanded', 'false');
-        showGameReviewRecord(gameKey, record);
+        showGameReviewRecord(record);
       };
       if (records.length === 1) {
         picker.replaceChildren();
@@ -2260,7 +2252,7 @@ function onOpenCommentInput(btn) {
     openGameReviewPicker(btn, gameKey);
     return;
   }
-  const inline = recordId && btn.closest('.pr-rec-row, .sheet-my-record-item')?.querySelector('.record-review-open');
+  const inline = recordId && btn.closest('.pr-rec-row')?.querySelector('.record-review-open');
   if (inline) {
     onOpenRecordReview(inline);
     return;
@@ -2691,7 +2683,7 @@ function togglePlayRecords(listId) {
 // 플레이기록 아이템 렌더러 — R11c에서 initPlayWidget 내부 함수를 모듈 스코프로 추출.
 // 캡처하던 gameKey·currentUserIdForPlay·myRecordIds는 인자로 전달, escH는 자기 로컬로 이동.
 // (body의 template literal이 곧 HTML 출력이라, 출력 바이트 보존 위해 본문 들여쓰기는 원본 그대로 둔다.)
-function buildRecordItemHtml(r, gameKey, user, myRecordIds, comments) {
+function buildRecordItemHtml(r, gameKey, user, myRecordIds) {
   const currentUserIdForPlay = user?.id;
   const escH = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
     const isMine = (currentUserIdForPlay && r.user_id && String(r.user_id) === String(currentUserIdForPlay))
@@ -2707,15 +2699,10 @@ function buildRecordItemHtml(r, gameKey, user, myRecordIds, comments) {
     const _infoTag2 = _sheetPeopleMetaHtml(r, peopleHtml);
     const _scoreTag2 = _sheetPlayMetaHtml(r, escH);
     const hasDetail = r.player_count || peopleHtml || r.play_time_min || r.score_note;
-    const reviews = r.review_text?.trim()
-      ? [{ nickname: r.nickname, comment_text: r.review_text }, ...comments] : comments;
-    const reviewHtml = reviews.map(review =>
-      `<p class="pr-rec-review">${review.nickname ? `<span class="pr-rec-reviewer">${escH(review.nickname)}</span> ` : ''}${escH(review.comment_text)}</p>`
-    ).join('');
-    const reviewAction = buildRecordReviewAction(r, comments, user);
+    const reviewHref = escH(gameReviewRecordHref(r.id));
     const photos = window.buildPhotoHtml?.(window.parsePhotoUrls(r.photo_url), r.id, false) || '';
     const photoContext = photos ? `<div class="sheet-record-photos" data-game-id="${escH(r.game_id)}">${photos}</div>` : '';
-    return `<div class="sheet-my-record-item${isMine ? ' sheet-my-record-item--mine' : ''}" data-sheet-record-id="${escH(r.id)}" tabindex="-1">
+    return `<div class="sheet-my-record-item${isMine ? ' sheet-my-record-item--mine' : ''}" data-sheet-record-id="${escH(r.id)}">
       <div class="sheet-record-info">
         ${header ? `<span class="sheet-record-nickname">${header}</span>` : ""}
         ${hasDetail ? `<div class="sheet-play-info">
@@ -2734,9 +2721,9 @@ function buildRecordItemHtml(r, gameKey, user, myRecordIds, comments) {
         <button aria-label="플레이 기록 지우기" class="sheet-play-cancel-btn" onclick="onCancelPlayRecord('${gameKey}','${r.id}')" type="button">✕</button>` : ""}
       </div>
       ${photoContext}
-      <div class="sheet-record-reviews">${reviewHtml}${reviewAction}</div>
+      <div class="sheet-record-review-link"><a class="record-review-open" href="${reviewHref}">이 판에 게임평 쓰기</a></div>
       <div class="sheet-rec-more-actions">
-        <button class="sheet-rec-add-btn" data-game-id="${gameKey}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)" type="button">💬 게임평 추가</button>
+        <a class="sheet-rec-add-btn" href="${reviewHref}">💬 게임평 추가</a>
         <button class="sheet-rec-add-btn" data-game-id="${gameKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>
       </div>
     </div>`;
@@ -2762,14 +2749,7 @@ async function initPlayWidget(gameKey) {
     getMyPlayRecords(gameKey).map(r => String(r.id)).filter(Boolean)
   );
   const user = window.getKakaoUser?.();
-  const comments = await window.CottageDB.getRecordComments(allRecords.map(record => record.id));
   if (!widget.isConnected) return;
-  const commentsByRecord = new Map();
-  for (const comment of comments) {
-    const id = String(comment.record_id);
-    if (!commentsByRecord.has(id)) commentsByRecord.set(id, []);
-    commentsByRecord.get(id).push(comment);
-  }
   const participantNickMap = _buildSheetParticipantNickMap(profiles, allRecords);
 
   let html = "";
@@ -2791,7 +2771,7 @@ async function initPlayWidget(gameKey) {
 
   if (allRecords.length) {
     const [firstItem, ...restItems] = allRecords.map(record =>
-      buildRecordItemHtml(record, gameKey, user, myRecordIds, commentsByRecord.get(String(record.id)) || []));
+      buildRecordItemHtml(record, gameKey, user, myRecordIds));
     const restHtml = restItems.join('');
     const moreCount = allRecords.length - 1;
     html += `<div class="sheet-my-records-list" id="${listId}">
