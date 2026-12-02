@@ -11,3 +11,5 @@
 변경 대상은 `index-page.js`, `kakao-auth.js`, `game-reviews.js`, `game-sheet.js`, `supabase-client.js`와 관련 스타일·화면 문서다. 기존 DB·Storage 계약을 재사용한다. 코드 변경을 되돌려도 새로 첨부된 게임평과 사진은 기존 형식으로 남는다. 페야의늪 과거 3건의 운영 데이터 정리는 별도 작업이다.
 
 세 단계는 같은 세션에서 순서대로 구현하고 알림과 세 화면을 함께 검증했다. `node scripts/verify-comment-photo-link-confirm.js`는 외부 요청을 차단하고 테스트 데이터만 사용한다. 같은 날 두 판의 알림, 상세 화면의 읽기 순서, 게임평 저장 재시도, 홈 카드 위치 보존, 기존 단독 게임평의 연결, 다른 회원의 사진 추가와 충돌 재시도, 두 신규 기록 입력의 모임 기본값을 검증한다.
+
+Vercel 체험 링크는 `cloud-preview`의 `/api/record-demo`다. 샘플 태그 알림과 동일 날짜 두 판으로 카카오 로그인 없이 검증할 수 있다. `scripts/verify-record-demo.js`는 공개 페이지의 운영 배포 차단, 운영 로그인 저장소와의 분리, 게임평·사진 추가와 모임 기본값을 검사한다.

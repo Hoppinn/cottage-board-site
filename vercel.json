@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/record-demo.js": {
+      "includeFiles": "{index.html,pages/game/game-reviews.html,assets/js/kakao-auth.js,assets/js/day-detail.js,assets/js/member-analytics.js}"
+    }
+  },
   "headers": [
     {
       "source": "/(index.html)?",
