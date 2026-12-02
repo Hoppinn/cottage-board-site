@@ -41,7 +41,7 @@ async function main() {
   });
   try {
     const blocked = [];
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const types = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png' };
     await context.route('**/*', async request => {
       const url = new URL(request.request().url());
@@ -65,112 +65,44 @@ async function main() {
     const page = await context.newPage();
     page.setDefaultTimeout(7000);
     page.on('dialog', dialog => dialog.accept());
+    await page.goto(route + '?view=home#recent-play');
+    const card = page.locator('#recentPlayBody .pr-rec-row').first();
+    await card.locator('.pr-rec-review').first().waitFor();
+    await card.locator('.pr-rec-photo').first().waitFor();
+    await card.getByText(/테스트회원/).first().waitFor();
+    assert.ok(await card.locator('.pr-rec-review').first().evaluate(el =>
+      !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    await card.locator('.pr-rec-thumb').click();
+    await page.locator('.sheet-my-record-item').first().waitFor();
+    const sections = page.locator('.sheet-social-group');
+    assert.deepEqual(await sections.locator('[id^=sheetCommentsCount], [id^=sheetPhotosCount], [id^=sheetPlayWidget]').evaluateAll(els => els.map(el => el.id.split('-')[0])),
+      ['sheetCommentsCount', 'sheetPhotosCount', 'sheetPlayWidget']);
+    assert.doesNotMatch(await sections.locator('[id^=sheetPlayWidget]').innerText(), /다른 전략|마지막 라운드/);
     await page.goto(route);
-    const firstRecord = page.locator('.pr-rec-row[data-id="801"]');
-    const secondRecord = page.locator('.pr-rec-row[data-id="802"]');
-    await firstRecord.waitFor();
-    assert.equal(await firstRecord.locator('.pr-play-order').count(), 0);
-    assert.match(await secondRecord.locator('.pr-play-order').textContent(), /2번째 플레이/);
-    await page.getByRole('button', { name: '모임별', exact: true }).click();
-    assert.equal(await firstRecord.locator('.pr-play-order').count(), 0);
-    assert.match(await secondRecord.locator('.pr-play-order').textContent(), /2번째 플레이/);
     await page.getByRole('button', { name: '샘플 태그 알림' }).click();
-    const alerts = page.locator('.notif-record-list');
-    await alerts.locator('summary').click();
-    assert.equal(await alerts.locator('a').count(), 2);
-    await alerts.locator('a[href*="record=801"]').click();
-    await page.waitForURL(/\/api\/record-demo\?record=801/);
-    const focused = page.locator('.pr-focused-record');
-    await focused.getByRole('heading', { name: '페야의늪' }).waitFor();
-    await focused.locator('.pr-rec-photo').waitFor();
-    await focused.getByRole('button', { name: /나도 게임평 쓰기/ }).click();
-    const text = '미리보기에서 쓴 게임평';
-    await focused.getByRole('textbox', { name: '게임평', exact: true }).fill(text);
-    await focused.getByRole('button', { name: '이 기록에 저장' }).click();
-    await focused.locator('.pr-rec-review').filter({ hasText: text }).waitFor();
-    await page.reload();
-    await focused.locator('.pr-rec-review').filter({ hasText: text }).waitFor();
-    await focused.locator('.pr-rec-row .pr-rec-more-btn').click();
-    await focused.getByRole('button', { name: '📷 사진 추가' }).click();
-    await page.getByRole('button', { name: '사진 고르기' }).waitFor();
-    await page.locator('#sheetPhotoModalInput').setInputFiles({ name: 'demo.png', mimeType: 'image/png', buffer: png });
-    await page.locator('#sheetPhotoModalGrid img').waitFor();
-    await page.getByRole('button', { name: '이 기록에 사진 추가' }).click();
-    await page.locator('#sheetPhotoModal').waitFor({ state: 'hidden' });
-    await focused.locator('.pr-rec-photo').nth(1).waitFor();
-    await page.getByRole('link', { name: '기록 남기기', exact: true }).click();
-    await page.locator('#prGroupCheck').waitFor();
-    assert.equal(await page.locator('#prGroupCheck').isChecked(), true);
-    const meetingButton = page.locator('#prGroupButton');
-    await meetingButton.click();
-    const meetingChoices = page.locator('#prGroupChoices');
-    assert.equal(await meetingButton.getAttribute('aria-expanded'), 'true');
-    const [buttonRect, listRect] = await Promise.all([meetingButton.boundingBox(), meetingChoices.boundingBox()]);
-    assert.ok(listRect.y >= buttonRect.y + buttonRect.height - 1);
-    await meetingChoices.getByRole('button', { name: '코티지보드 동호회' }).click();
-    assert.equal(await page.locator('#prGroup').inputValue(), '코티지보드 동호회');
-    assert.equal(await page.evaluate(() => localStorage.getItem('kakao_user')), null);
-    await page.goto(route + '?view=home#recent-play');
-    const preview = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
-    await preview.waitFor();
-    const title = preview.getByRole('link', { name: '페야의늪 플레이 기록 보기' });
-    assert.match(await title.getAttribute('href'), /record=801/);
-    assert.equal(await preview.getByText('해당 기록 보기').count(), 0);
-    assert.equal(await preview.locator('.pr-record-contributions').evaluate(el =>
-      el.querySelector('.pr-rec-review').compareDocumentPosition(el.querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING), 4);
-    await title.click();
-    await page.waitForURL(/\/api\/record-demo\?record=801/);
-    await page.goto(route + '?view=home#recent-play');
-    await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
-    const gameSheet = page.locator('#gameSheet');
-    const playList = gameSheet.locator('[id^="sheetPlayWidget-"]');
-    await playList.locator('.sheet-my-record-item').first().waitFor();
-    assert.equal(await playList.locator('.pr-rec-review').count(), 0);
-    assert.equal(await gameSheet.evaluate(el => {
-      const reviews = el.querySelector('[id^="sheetCommentsList-"]');
-      const photos = el.querySelector('[id^="sheetPhotosArea-"]');
-      const plays = el.querySelector('[id^="sheetPlayWidget-"]');
-      return Boolean(
-        (reviews.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-        (photos.compareDocumentPosition(plays) & Node.DOCUMENT_POSITION_FOLLOWING)
-      );
-    }), true);
-    assert.ok(await gameSheet.locator('[id^="sheetCommentsList-"]').getByText('미리보기에서 쓴 게임평').count());
-    const playWriteLink = playList.locator('[data-sheet-record-id="801"] a.record-review-open');
-    assert.match(await playWriteLink.getAttribute('href'), /record=801/);
-    const write = gameSheet.getByRole('button', { name: '게임평 쓰기', exact: true });
-    await write.click();
-    const picker = gameSheet.locator('#sheetRecordPicker');
-    const chooseFirst = picker.getByRole('button', { name: /첫 번째 기록자님 기록/ });
-    await chooseFirst.waitFor();
-    assert.match(await chooseFirst.innerText(), /11월 28일/);
-    assert.equal(await page.locator('#sheetCommentModal').count(), 0);
-    assert.equal(await picker.locator('select').count(), 0);
-    await chooseFirst.click();
-    await page.waitForURL(/\/api\/record-demo\?record=801/);
-    await focused.locator('.pr-rec-photo').first().waitFor();
-    await focused.getByText('미리보기에서 쓴 게임평').waitFor();
-    assert.equal(await focused.locator('textarea').count(), 0);
-    await page.goto(route + '?view=home#recent-play');
-    await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
-    await write.click();
-    await picker.getByRole('button', { name: '게임에만 남기기' }).click();
-    await picker.getByRole('textbox', { name: '게임평', exact: true }).fill('게임 전체에 쓴 게임평');
-    await picker.getByRole('button', { name: '게임에만 저장' }).click();
-    await gameSheet.getByText('게임 전체에 쓴 게임평').waitFor();
-    await page.evaluate(() => {
-      const key = 'cottage_record_demo_data_v1';
-      const fixture = JSON.parse(sessionStorage.getItem(key));
-      fixture.game_play_records.find(record => record.id === 802).player_names = '두 번째 기록자';
-      sessionStorage.setItem(key, JSON.stringify(fixture));
+    const alert = page.locator('.notif-card-title').filter({ hasText: /기록 2개 태그/ });
+    await alert.waitFor();
+    await alert.locator('..').getByText(/게임평 쓰러 가기/).click();
+    const month = page.locator('.pr-session--bydate').first();
+    await month.waitFor();
+    if (!(await month.evaluate(el => el.classList.contains('is-open')))) await month.locator('.pr-session-toggle').click();
+    const day = month.locator('.pr-sub-session').first();
+    assert.match(await day.locator('.pr-sub-date').innerText(), /11[./월]\s*28/);
+    if (!(await day.evaluate(el => el.classList.contains('is-open')))) await day.locator('.pr-sub-toggle').click();
+    const record = day.locator('.pr-rec-row[data-id="802"]');
+    await day.locator('.pr-player-header').filter({ hasText: /두 번째 기록자.*테스트회원/ }).waitFor();
+    await record.getByText(/다른 전략을 써 봤어요/).waitFor();
+    await record.getByText(/45분/).waitFor();
+    const photo = record.locator('.pr-rec-photo');
+    await photo.waitFor();
+    await photo.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => {
+      const image = document.querySelector('.pr-rec-row[data-id="802"] img.pr-rec-photo');
+      return image?.naturalWidth > 0;
     });
-    await page.reload();
-    await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
-    await write.click();
-    await page.waitForURL(/\/api\/record-demo\?record=801/);
-    assert.equal(await picker.isVisible(), false);
+    assert.equal(await page.evaluate(() => localStorage.getItem('kakao_user')), null);
     assert.deepEqual(blocked, []);
-    console.log('PASS preview gate, isolated sample identity, tagged record link, review persistence, photo attach, meeting default, and home/game screens');
+    console.log('PASS mobile demo without Kakao login, including the three restored layouts');
   } finally {
     await browser.close();
   }

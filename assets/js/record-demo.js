@@ -3,12 +3,12 @@
   if (location.pathname !== route) return;
 
   const backend = 'https://record-demo.invalid';
-  const storageKey = 'cottage_record_demo_data_v1';
+  const storageKey = 'cottage_record_demo_data_v2';
   const user = { id: '501', nickname: '테스트회원' };
   const date = '2026-11-28';
   const game = '438442';
   const group = '코티지보드 동호회';
-  const photo = '/assets/images/shelf-locations/heavy_strategy.webp';
+  const photoDir = '/assets/images/shelf-locations';
 
   const tables = {
     game_play_records: [
@@ -16,14 +16,14 @@
         id: 801, game_id: game, user_id: '601', nickname: '첫 번째 기록자',
         player_count: 3, player_names: '첫 번째 기록자, 테스트회원, 샘플 참여자',
         played_at: date, created_at: date + 'T11:00:00Z', group_name: group,
-        play_time_min: 52, score_note: '91 / 87 / 80', photo_url: photo,
+        play_time_min: 52, score_note: '91 / 87 / 80', photo_url: photoDir + '/heavy_strategy.webp',
         review_text: '마지막 라운드까지 점수가 비슷해서 재미있었어요.',
       },
       {
         id: 802, game_id: game, user_id: '602', nickname: '두 번째 기록자',
         player_count: 2, player_names: '두 번째 기록자, 테스트회원',
         played_at: date, created_at: date + 'T15:00:00Z', group_name: group,
-        play_time_min: 45, score_note: '80 / 75', photo_url: photo,
+        play_time_min: 45, score_note: '80 / 75', photo_url: photoDir + '/two_player_best.webp',
         review_text: '두 번째 판에는 다른 전략을 써 봤어요.',
       },
     ],

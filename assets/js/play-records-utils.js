@@ -105,9 +105,11 @@
       lbOpts.onDelete = async delIdx => {
         const recId = row?.dataset.id;
         if (!recId || !window.CottageDB) return;
-        const res = await window.CottageDB.removePlayRecordPhoto(recId, urls[delIdx]);
+        const rem = urls.filter((_, i) => i !== delIdx);
+        const newUrl = rem.length === 0 ? null : rem.length === 1 ? rem[0] : JSON.stringify(rem);
+        const res = await window.CottageDB.updateGamePlay(recId, { photo_url: newUrl });
         if (res?.error) { console.error('[openRecordLightbox] 사진 삭제', res.error); alert('사진 삭제에 실패했습니다.'); return; }
-        opts?.onAfterDelete?.(recId, res.photoUrl);
+        opts?.onAfterDelete?.(recId, newUrl);
       };
     }
     openLightbox(urls, startIdx, lbOpts);
@@ -251,56 +253,6 @@
     if (t.includes(q)) return true;
     if (/^[ㄱ-ㅎ]+$/.test(q)) return toInitials(target).includes(q);
     return false;
-  }
-
-  function bindBelowFieldChoices(trigger, list, getItems, onChoose) {
-    function close() {
-      list.hidden = true;
-      trigger.setAttribute('aria-expanded', 'false');
-    }
-
-    function refresh() {
-      list.replaceChildren();
-      for (const item of getItems()) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'sheet-record-option';
-        button.textContent = item.label;
-        if (item.selected) button.setAttribute('aria-current', 'true');
-        button.onclick = () => {
-          onChoose(item.value);
-          close();
-          if (!trigger.disabled) trigger.focus({ preventScroll: true });
-        };
-        list.append(button);
-      }
-    }
-
-    trigger.onclick = () => {
-      if (!list.hidden) return close();
-      refresh();
-      if (!list.childElementCount) return;
-      list.hidden = false;
-      trigger.setAttribute('aria-expanded', 'true');
-    };
-
-    list.parentElement.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || list.hidden) return;
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-      trigger.focus({ preventScroll: true });
-    });
-    return { close, refresh };
-  }
-
-  function bindMeetingChoices(input, trigger, list, getGroups) {
-    return bindBelowFieldChoices(trigger, list, () => getGroups().map(name => ({
-      value: name, label: name, selected: input.value.trim() === name,
-    })), name => {
-      input.value = name;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
   }
 
   // 공용 자동완성 드롭다운
@@ -580,8 +532,6 @@
   window.openLightbox = openLightbox;
   window.toInitials = toInitials;
   window.hangulMatch = hangulMatch;
-  window.bindBelowFieldChoices = bindBelowFieldChoices;
-  window.bindMeetingChoices = bindMeetingChoices;
   window.attachAc = attachAc;
   window.initTagInput = initTagInput;
   window.buildPhotoItemAdder = buildPhotoItemAdder;

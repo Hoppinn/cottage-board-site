@@ -165,9 +165,7 @@
     // embed 모드에선 띄우지 않는다(모달 안에 「돌아가기」가 뜨면 갈 곳이 없다).
     if (!embedded && !document.body.classList.contains('embed-mode')) window.renderCrossBackLink?.();
     const hashParams = new URLSearchParams(location.hash.slice(1));
-    const recordLink = params.get('record') || hashParams.get('record') || '';
-    focusedRecordId = /^\d+$/.test(recordLink) ? recordLink : '';
-    const startInput = !focusedRecordId && (params.get('tab') === 'input' || hashParams.get('tab') === 'input');
+    const startInput = params.get('tab') === 'input' || hashParams.get('tab') === 'input';
     // ① embed는 홈의 프리로드(사용자가 연 적 없음)라 제외 — 열릴 땐 ③으로 잡힌다
     if (startInput && !embedded) trackRecordStart();
 
@@ -418,11 +416,10 @@
           <input type="date" id="prDate" value="${todayKst()}">
         </div>
         <div>
-          <label class="pr-field-label"><input type="checkbox" id="prGroupCheck" checked> 모임 기록으로 남기기</label>
-          <div id="prGroupWrap">
-            <input type="text" id="prGroup" aria-label="모임명" placeholder="모임명 직접 입력" autocomplete="off">
-            <button type="button" class="play-field-choice-trigger" id="prGroupButton" aria-expanded="false" aria-controls="prGroupChoices">모임 선택</button>
-            <div class="play-field-choice-list" id="prGroupChoices" hidden></div>
+          <label class="pr-field-label">그룹명 (선택)</label>
+          <div class="pr-autocomplete-wrap">
+            <input type="text" id="prGroup" placeholder="동호회명 등" autocomplete="off">
+            <div class="pr-autocomplete-list" id="prGroupAcList"></div>
           </div>
         </div>
       </div>
@@ -438,18 +435,7 @@
     const resetRows = () => { rowIdx = 0; addRow(false); };
 
     // 그룹명 자동완성
-    const groupInput = document.getElementById('prGroup');
-    const groupCheck = document.getElementById('prGroupCheck');
-    const groupWrap = document.getElementById('prGroupWrap');
-    // The group query is set by a link from a specific meeting context.
-    const contextGroup = new URLSearchParams(location.search).get('group')?.trim() || '';
-    groupInput.value = contextGroup;
-    const groupChoice = window.bindMeetingChoices(groupInput, document.getElementById('prGroupButton'),
-      document.getElementById('prGroupChoices'), () => _prGroups || []);
-    groupCheck.addEventListener('change', () => {
-      groupWrap.hidden = !groupCheck.checked;
-      if (!groupCheck.checked) groupChoice.close();
-    });
+    attachAc(document.getElementById('prGroup'), () => _prGroups || [], null, document.getElementById('prGroupAcList'));
 
     addRow(false);
 
@@ -464,9 +450,7 @@
   async function _submitInputRows(user, resetRows) {
     if (window.CottageDB?.isUserBanned?.()) { showToast('⛔ 이용이 제한된 계정입니다.'); return; }
     const dateVal = document.getElementById('prDate').value || todayKst();
-    const groupInput = document.getElementById('prGroup');
-    const isMeeting = document.getElementById('prGroupCheck').checked;
-    const groupVal = isMeeting ? groupInput.value.trim() : '';
+    const groupVal = document.getElementById('prGroup').value.trim();
     const rows = document.querySelectorAll('#prGameRows .pr-game-row');
 
     const entries = [];
@@ -510,11 +494,6 @@
     }
 
     if (!entries.length) { alert('게임을 하나 이상 입력해주세요.'); return; }
-    if (isMeeting && !groupVal) {
-      alert('모임명을 선택하거나 입력해 주세요.');
-      groupInput.focus();
-      return;
-    }
 
     const btn = document.getElementById('prSaveBtn');
     btn.disabled = true; btn.textContent = '저장 중...';
@@ -584,7 +563,6 @@
   let recordsLoaded = false;
   let recordsData = null;
   let currentView = 'date';
-  let focusedRecordId = '';
   // 회원 전체의 현재 닉네임·본명 → userId. loadRecords에서 1회 채운다(renderRecords는 7곳에서 불리는
   // 동기 재렌더라 그 안에서 조회하면 안 됨). 참여자 태그 클릭 진입점이 이 맵을 쓴다.
   let _profileNickMap = new Map();
@@ -614,9 +592,7 @@
 
     try {
       const [_recs, _profiles] = await Promise.all([
-        focusedRecordId
-          ? window.CottageDB.getPlayRecordById(focusedRecordId).then(record => record ? [record] : [])
-          : window.CottageDB.getAllPlayRecordsForHub(),
+        window.CottageDB.getAllPlayRecordsForHub(),
         window.CottageDB?.getAllProfiles?.() || Promise.resolve([]),
       ]);
       recordsData = _recs;
@@ -665,10 +641,7 @@
       renderRecords(recordsData);
     } catch (err) {
       console.error(err);
-      recordsLoaded = false;
-      document.getElementById('prPanelRecords').innerHTML = focusedRecordId
-        ? '<a href="?tab=records">← 전체 기록 보기</a><p class="pr-empty">플레이 기록을 불러오지 못했어요.</p>'
-        : '<p class="pr-empty">불러오기 실패</p>';
+      document.getElementById('prPanelRecords').innerHTML = '<p class="pr-empty">불러오기 실패</p>';
     }
   }
 
@@ -723,11 +696,7 @@
     if (res?.error) { alert('게임평 삭제에 실패했어요.'); return; }
     const k = String(p.dataset.recordId);
     if (_recordCommentsMap.has(k)) _recordCommentsMap.set(k, _recordCommentsMap.get(k).filter(c => String(c.id) !== String(p.dataset.commentId)));
-    const action = p.parentElement?.querySelector('.record-review-action');
-    const record = recordsData?.find(entry => String(entry.id) === k);
-    p.remove();
-    if (action && record) action.outerHTML = window.buildRecordReviewAction?.(
-      record, _recordCommentsMap.get(k) || [], window.getKakaoUser?.()) || '';
+    p.remove();   // 그 줄만 제거 — 전체 재렌더 안 함
   }
   // 인라인 수정 — 게임평 텍스트를 그 자리에서 textarea로. 저장 시 updateComment 후 그 줄만 갱신.
   function _onEditLinkedReview(e) {
@@ -758,8 +727,6 @@
       if (textSpan) textSpan.textContent = nt;
       const arr = _recordCommentsMap.get(String(recordId));
       if (arr) { const c = arr.find(x => String(x.id) === String(commentId)); if (c) c.comment_text = nt; }
-      const action = p.parentElement?.querySelector('.record-review-action');
-      if (action?.dataset.commentId === commentId) action.dataset.reviewText = nt;
       done();
     });
   }
@@ -776,17 +743,12 @@
     const user = window.getKakaoUser?.();
     panel.querySelectorAll('.pr-rec-row').forEach(row => {
       if (String(row.dataset.id) !== k) return;
-      const main = row.querySelector('.pr-record-contributions');
+      const main = row.querySelector('.pr-rec-main');
       if (!main) return;
-      if ([...main.querySelectorAll('[data-comment-id]')].some(el => el.dataset.commentId === String(comment.id))) return;
-      const action = main.querySelector('.record-review-action');
-      if (action) action.insertAdjacentHTML('beforebegin', _linkedReviewHtml(comment, recordId, user));
-      else main.insertAdjacentHTML('beforeend', _linkedReviewHtml(comment, recordId, user));
-      const review = action ? action.previousElementSibling : main.lastElementChild;
-      _bindLinkedReview(review);
-      void window.CottageAchievements?.hydrateIdentityIcons?.(review);
-      const record = recordsData?.find(r => String(r.id) === k);
-      if (action && record) action.outerHTML = window.buildRecordReviewAction?.(record, _recordCommentsMap.get(k), user) || '';
+      if (comment.id && main.querySelector(`.pr-rec-review-del[data-comment-id="${escH(String(comment.id))}"]`)) return;  // 중복 방지
+      main.insertAdjacentHTML('beforeend', _linkedReviewHtml(comment, recordId, user));
+      _bindLinkedReview(main.lastElementChild);
+      void window.CottageAchievements?.hydrateIdentityIcons?.(main.lastElementChild);
     });
   };
 
@@ -1038,27 +1000,19 @@
       }
     }
 
-    const toggleHtml = focusedRecordId ? '<a class="pr-record-back" href="?tab=records">← 전체 기록 보기</a>' : `<div class="pr-view-toggle">
+    const toggleHtml = `<div class="pr-view-toggle">
       <button class="pr-vt-btn ${currentView === 'date' ? 'is-active' : ''}" data-view="date">날짜별</button>
       <button class="pr-vt-btn ${currentView === 'group' ? 'is-active' : ''}" data-view="group">모임별</button>
       <button class="pr-vt-btn ${currentView === 'game' ? 'is-active' : ''}" data-view="game">게임별</button>
     </div>`;
 
     if (!data?.length) {
-      const message = focusedRecordId ? '해당 플레이 기록을 찾을 수 없어요.' : '아직 기록이 없어요.';
-      panel.innerHTML = toggleHtml + `<p class="pr-empty">${message}</p>`;
+      panel.innerHTML = toggleHtml + '<p class="pr-empty">아직 기록이 없어요.</p>';
       bindToggle(panel);
       return;
     }
 
-    const focusedRecord = focusedRecordId ? data[0] : null;
-    const contentHtml = focusedRecord
-      ? `<section class="pr-focused-record" aria-label="플레이 기록 상세">
-        <h2>${escH(getGameName(focusedRecord.game_id))}</h2>
-        <p>${escH(formatKstDateWithDay(window.CottageDB.playRecordSortDate(focusedRecord)))}</p>
-        ${buildSessionBody(data, user, new Map(), focusedRecord.group_name || '모임 미선택', true)}
-      </section>`
-      : currentView === 'date'
+    const contentHtml = currentView === 'date'
       ? renderDateView(data, user)
       : currentView === 'group'
         ? renderGroupView(data, user)
@@ -1341,9 +1295,13 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         const delUrl = btn.dataset.url;
         const idx = recordsData.findIndex(r => String(r.id) === String(recId));
         if (idx === -1) return;
-        const res = await window.CottageDB?.removePlayRecordPhoto(recId, delUrl);
-        if (res?.success) {
-          recordsData[idx].photo_url = res.photoUrl;
+        const remaining = parsePhotoUrls(recordsData[idx].photo_url).filter(u => u !== delUrl);
+        let newPhotoUrl = null;
+        if (remaining.length === 1) newPhotoUrl = remaining[0];
+        else if (remaining.length > 1) newPhotoUrl = JSON.stringify(remaining);
+        const res = await window.CottageDB?.updateGamePlay(recId, { photo_url: newPhotoUrl });
+        if (!res?.error) {
+          recordsData[idx].photo_url = newPhotoUrl;
           const { _openSess, _openSub, _openMonth, _sy } = _saveViewState(panel);
           renderRecords(recordsData);
           _restoreViewState(panel, _openSess, _openSub, _sy, _openMonth);
@@ -1416,22 +1374,23 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     });
   }
 
-  function playSequenceByRecord(records) {
-    const sortDate = window.CottageDB.playRecordSortDate;
-    const totals = new Map();
-    const sequence = new Map();
-    // Preserve chronological entry order within each play date.
-    for (const record of _byEntryOrderAsc(records).sort((a, b) => sortDate(a).localeCompare(sortDate(b)))) {
-      if (!record.game_id) continue;
-      const number = (totals.get(record.game_id) || 0) + 1;
-      totals.set(record.game_id, number);
-      sequence.set(record.id, number);
-    }
-    return sequence;
-  }
-
   function renderGroupView(data, user) {
-    const _orderMap = playSequenceByRecord(data);
+    // 전체 기록 기준 game_id별 날짜순 누적 플레이 순서 계산
+    const _orderMap = new Map();
+    {
+      const _cnt = {};
+      [...data]
+        .sort((a, b) => {
+          const da = a.played_at || (a.created_at || '').slice(0, 10);
+          const db = b.played_at || (b.created_at || '').slice(0, 10);
+          return da < db ? -1 : da > db ? 1 : 0;
+        })
+        .forEach(r => {
+          if (!r.game_id) return;
+          _cnt[r.game_id] = (_cnt[r.game_id] || 0) + 1;
+          _orderMap.set(r.id, _cnt[r.game_id]);
+        });
+    }
     // group_name → ym → date → records[]
     const groups = new Map();
     for (const r of data) {
@@ -1529,7 +1488,22 @@ const toggle = hd?.querySelector('.pr-session-toggle');
   }
 
   function renderDateView(data, user) {
-    const _orderMap = playSequenceByRecord(data);
+    // 전체 기록 기준 game_id별 날짜순 누적 플레이 순서 계산
+    const _orderMap = new Map();
+    {
+      const _cnt = {};
+      [...data]
+        .sort((a, b) => {
+          const da = a.played_at || (a.created_at || '').slice(0, 10);
+          const db = b.played_at || (b.created_at || '').slice(0, 10);
+          return da < db ? -1 : da > db ? 1 : 0;
+        })
+        .forEach(r => {
+          if (!r.game_id) return;
+          _cnt[r.game_id] = (_cnt[r.game_id] || 0) + 1;
+          _orderMap.set(r.id, _cnt[r.game_id]);
+        });
+    }
 
     // year/month → date → group_name → records[]
     const months = new Map();
@@ -1635,7 +1609,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     return html;
   }
 
-  function buildSessionBody(recs, user, orderMap = new Map(), moimLabel = '', focused = false) {
+  function buildSessionBody(recs, user, orderMap = new Map(), moimLabel = '') {
     // 이 날+이 모임 전체 캡션 — 게임별 행 메뉴가 아니라 날짜·모임 헤더(.pr-moim-header/.pr-sub-hd)의
     // ⋯ 메뉴에 심는다(2026-07-27 역할분리). 행마다의 캡션은 아래 각 행에서 [r] 하나로 따로 만든다.
     const _dayCaption = window.escAttr(window.buildRecordCaption?.(recs, getGameName) || '');
@@ -1665,9 +1639,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         );
         const reviewHtml = r.review_text ? `<p class="pr-rec-review">${r.nickname ? `<span class="pr-rec-reviewer"${r.user_id ? ` data-user-id="${r.user_id}" data-identity-user-id="${r.user_id}"` : ''}>${escH(r.nickname)}</span> ` : ''}${escH(r.review_text)}</p>` : '';
         // (014) 이 기록에 매인 남의 게임평 — 기록 주인 후기(review_text)와 같은 형식으로 뒤에 잇는다.
-        const comments = _recordCommentsMap.get(String(r.id)) || [];
-        const linkedHtml = comments.map(c => _linkedReviewHtml(c, r.id, user)).join('');
-        const reviewAction = window.buildRecordReviewAction?.(r, comments, user) || '';
+        const linkedHtml = (_recordCommentsMap.get(String(r.id)) || []).map(c => _linkedReviewHtml(c, r.id, user)).join('');
         const photoUrls = parsePhotoUrls(r.photo_url);
         const canDelPhoto = photoUrls.length && (isMine || window.isOwner?.());
         const photoHtml = buildPhotoHtml(photoUrls, r.id, canDelPhoto);
@@ -1685,25 +1657,26 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         // 한번에 바꾸는 이 편집은 못 하게 한다. 게임평 텍스트만 다루는 가벼운 모더레이션은 게임 시트 쪽에 둔다.
         const showEdit = isMine;
         const editItems = showEdit ? `<button class="pr-rec-edit" data-id="${r.id}" type="button">✏️ 수정</button><button class="pr-rec-del" data-id="${r.id}" type="button">✕ 삭제</button>` : '';
-        const gameKeyAttr = escH(gameKey);
-        const likeItems = gameKeyAttr ? `<button class="pr-rec-add-action pr-rec-like-action" data-game-id="${gameKeyAttr}" onclick="onPrMenuLike(this)" type="button">👍 좋아요</button><button class="pr-rec-add-action pr-rec-curious-action" data-game-id="${gameKeyAttr}" onclick="onPrMenuCurious(this)" type="button">🤔 궁금해요</button>` : '';
-        const addItems = gameKeyAttr ? `<button class="pr-rec-add-action" data-game-id="${gameKeyAttr}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)" type="button">💬 게임평 추가</button><button class="pr-rec-add-action" data-game-id="${gameKeyAttr}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>` : '';
+        const _safeGKey = gameKey ? String(gameKey).replace(/'/g,"\\'") : '';
+        const likeItems = _safeGKey ? `<button class="pr-rec-add-action pr-rec-like-action" data-game-id="${_safeGKey}" onclick="onPrMenuLike(this)" type="button">👍 좋아요</button><button class="pr-rec-add-action pr-rec-curious-action" data-game-id="${_safeGKey}" onclick="onPrMenuCurious(this)" type="button">🤔 궁금해요</button>` : '';
+        const addItems = _safeGKey ? `<button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)" type="button">💬 게임평 추가</button><button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>` : '';
         // 캡션 복사는 로그인·소유 여부를 안 본다 — 회원이 아니어도 필요하면 쓰라는 결정(2026-07-22).
         // 그래서 다른 항목이 하나도 없어도 ⋯ 메뉴 자체는 뜬다.
         // 게임별 캡션은 이 기록 하나만(2026-07-27) — 하루 전체 캡션은 날짜·모임 헤더 ⋯로 옮겼다.
         const _gameCaption = window.escAttr(window.buildRecordCaption?.([r], getGameName) || '');
         const captionItem = _gameCaption ? `<button class="pr-rec-caption-action" data-caption="${_gameCaption}" type="button">📋 캡션 복사</button>` : '';
         const moreMenu = (likeItems || addItems || editItems || captionItem) ? `<div class="pr-rec-more"><button class="pr-rec-more-btn" type="button" title="더보기">···</button><div class="pr-rec-more-menu">${likeItems}${addItems}${editItems}${captionItem}</div></div>` : '';
-        return `<div class="pr-rec-row pr-rec-row--game" data-id="${r.id}" data-record="${escH(JSON.stringify({gameId: r.game_id||'', nick: r.nickname||'', names: r.player_names||'', count: r.player_count||'', time: r.play_time_min||'', score: r.score_note||'', review: r.review_text||'', group: r.group_name||'', date: r.played_at||'', photo: r.photo_url||'', mine: !!showEdit}))}">
+        return `<div class="pr-rec-row pr-rec-row--game" data-id="${r.id}" data-record='${JSON.stringify({gameId: r.game_id||'', nick: r.nickname||'', names: r.player_names||'', count: r.player_count||'', time: r.play_time_min||'', score: r.score_note||'', review: r.review_text||'', group: r.group_name||'', date: r.played_at||'', photo: r.photo_url||'', mine: !!showEdit})}'>
           <div class="pr-rec-row-top">
             ${thumbHtml}
             <div class="pr-rec-main">
-              ${focused ? '' : `<span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>`}
+              <span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>
               <div class="pr-rec-meta">${dateline}</div>
+              ${reviewHtml}${linkedHtml}
             </div>
             ${moreMenu ? `<div class="pr-rec-actions">${moreMenu}</div>` : ''}
           </div>
-          <div class="pr-record-contributions">${photoHtml}${reviewHtml}${linkedHtml}${reviewAction}</div>
+          ${photoHtml}
         </div>`;
       }).join('');
 
@@ -1718,7 +1691,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     if (moimLabel) {
       const _inner = _sections.map(s => `<div class="pr-moim-section">${s}</div>`).join('');
       // 날짜별 탭: 이 카드가 곧 「그 날짜 + 그 모임」이므로 헤더의 ⋯가 그 범위 캡션을 담당한다.
-      const _moimCaptionMenu = !focused && _dayCaption ? `<div class="pr-rec-more pr-hd-caption-menu"><button class="pr-rec-more-btn" type="button" title="더보기">···</button><div class="pr-rec-more-menu"><button class="pr-rec-caption-action" data-caption="${_dayCaption}" type="button">📋 캡션 복사</button></div></div>` : '';
+      const _moimCaptionMenu = _dayCaption ? `<div class="pr-rec-more pr-hd-caption-menu"><button class="pr-rec-more-btn" type="button" title="더보기">···</button><div class="pr-rec-more-menu"><button class="pr-rec-caption-action" data-caption="${_dayCaption}" type="button">📋 캡션 복사</button></div></div>` : '';
       return `<div class="pr-group-card pr-group-card--moim"><div class="pr-moim-header"><span class="pr-moim-header-label">${escH(moimLabel)}</span>${_moimCaptionMenu}</div>${_inner}</div>`;
     }
     return _sections.map(s => `<div class="pr-group-card">${s}</div>`).join('');
