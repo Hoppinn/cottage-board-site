@@ -1,89 +1,238 @@
-// "체크 안 하고 등록 → 연동하기" 확인창이 실제로 하는 DB 작업(연동 시 review_text/photo_url
-// 갱신 + 원본 게임평 삭제)을 실DB로 왕복 검증한다. 모달 클릭 자체는 game-sheet.js의 기존
-// _openJoinConfirm과 동일한 패턴(순수 DOM 이벤트 바인딩)이라 여기선 그 결과로 이어지는
-// CottageDB 호출 시퀀스만 재현·확인한다(2026-07-31 신규 회원 확인창과 같은 검증 범위).
-//
-//   node scripts/verify-comment-photo-link-confirm.js
-const fs = require('fs');
-const path = require('path');
-
-const store = new Map();
-global.localStorage = {
-  getItem: k => (store.has(k) ? store.get(k) : null),
-  setItem: (k, v) => store.set(k, String(v)),
-  removeItem: k => store.delete(k),
-  key: i => [...store.keys()][i] ?? null,
-  get length() { return store.size; },
-};
-const noopEl = () => ({ style: {}, classList: { add(){}, remove(){}, contains: () => false }, appendChild(){}, setAttribute(){}, addEventListener(){}, remove(){} });
-global.document = { readyState: 'complete', addEventListener(){}, removeEventListener(){}, createElement: noopEl, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: noopEl(), documentElement: noopEl(), referrer: '' };
-global.navigator = { userAgent: 'node-verify', sendBeacon: () => false };
-global.window = global;
-global.location = window.location = { hostname: 'localhost', href: 'http://localhost/', pathname: '/', search: '', origin: 'http://localhost' };
-global.addEventListener = () => {};
-global.removeEventListener = () => {};
-global.supabase = require('../node_modules/@supabase/supabase-js');
-
-const src = f => fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', f), 'utf8');
-eval(src('supabase-config.js'));
-eval(src('supabase-client.js'));
-const db = window.CottageDB;
-
-const UID = '4916417947';
-const NICK = '검증용';
-const TEST_GAME_ID = '13'; // 카탄(BGG 13) — 실존 게임, 표시용일 뿐 FK 제약 없음
-const TEST_GROUP = '__검증용_연동확인__';
-let recId = null, commentId = null;
-
-let fail = 0;
-const ok = (name, cond, extra = '') => {
-  console.log((cond ? '  PASS ' : '  FAIL ') + name + (extra ? ` — ${extra}` : ''));
-  if (!cond) fail++;
-};
-
-(async () => {
-  try {
-    console.log('① 사전 정리(이전 실패로 남은 테스트 행 제거)');
-    const before = await db.getGamePlayRecords(TEST_GAME_ID, 50);
-    for (const r of (before || [])) {
-      if (r.group_name === TEST_GROUP) await db.deleteGamePlay(r.id);
-    }
-
-    console.log('\n② 기존 플레이 기록 1건 준비 (체크 안 하고 등록했다고 가정할 대상)');
-    const created = await db.recordGamePlay(TEST_GAME_ID, 2, '검증용,친구', null, null, NICK, UID, TEST_GROUP, '2099-01-01', null, null);
-    ok('기록 생성', !!created?.id, JSON.stringify(created));
-    recId = created?.id;
-    if (!recId) throw new Error('기록 생성 실패 — 이후 단계 중단');
-
-    console.log('\n③ 게임평 흐름 — 쓰기 전 확인창에서 "연동하기" 선택 시퀀스 재현(2026-07-31 재설계: 이제 독립 게임평을 먼저 만들지 않고 바로 합친다)');
-    const NEW_REVIEW = '__검증용_연동된_게임평__';
-    const cUpd = await db.updateGamePlay(recId, { review_text: NEW_REVIEW });
-    ok('[연동하기] 클릭 → insertComment 없이 곧바로 기록에 review_text 반영', !cUpd?.error, JSON.stringify(cUpd));
-
-    const afterComment = await db.getGamePlayRecords(TEST_GAME_ID, 50);
-    const recAfterComment = (afterComment || []).find(r => r.id === recId);
-    ok('🎯 기록에 review_text가 실제로 반영됨(재조회)', recAfterComment?.review_text === NEW_REVIEW, recAfterComment?.review_text);
-
-    console.log('\n④ 사진 흐름 — "체크 안 하고 등록" 후 확인창에서 "연동하기" 선택 시퀀스 재현');
-    const FAKE_PHOTO_URL = 'https://example.invalid/test-photo.jpg';
-    const pUpd = await db.updateGamePlay(recId, { photo_url: FAKE_PHOTO_URL });
-    ok('[연동하기] 클릭 → 기록에 photo_url 병합 반영', !pUpd?.error, JSON.stringify(pUpd));
-    const afterPhoto = await db.getGamePlayRecords(TEST_GAME_ID, 50);
-    const recAfterPhoto = (afterPhoto || []).find(r => r.id === recId);
-    ok('🎯 기록에 photo_url이 실제로 반영됨(재조회, 유령 기록 생성 없이 기존 기록 갱신)', recAfterPhoto?.photo_url === FAKE_PHOTO_URL, recAfterPhoto?.photo_url);
-
-    console.log('\n⑤ 유령 기록(별도 새 play_records)이 생기지 않았는지 — 이 그룹명으로 여전히 1건뿐이어야 함');
-    const finalRows = (await db.getGamePlayRecords(TEST_GAME_ID, 50) || []).filter(r => r.group_name === TEST_GROUP);
-    ok('🎯 기록이 여전히 1건뿐(중복/유령 기록 없음)', finalRows.length === 1, `${finalRows.length}건`);
-
-  } finally {
-    console.log('\n🧹 정리');
-    if (commentId) { const d = await db.deleteComment(commentId); console.log('  댓글 삭제:', !d?.error); }
-    if (recId) { const d = await db.deleteGamePlay(recId); console.log('  기록 삭제:', !d?.error); }
-    const remain = (await db.getGamePlayRecords(TEST_GAME_ID, 50) || []).filter(r => r.group_name === TEST_GROUP);
-    console.log('  정리 후 잔여 테스트 기록:', remain.length, '건(0이어야 함)');
+// Run the real record pages against isolated REST and Storage fixtures.
+// All non-fixture network requests are blocked by the browser context.
+// Run from the repository with node scripts/verify-comment-photo-link-confirm.js.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const root = path.resolve(__dirname, '..');
+const home = 'http://localhost/';
+const hub = home + 'pages/game/game-reviews.html';
+const profile = {user_id:'501',nickname:'테스트회원',real_name:'테스트회원'};
+const user = {id:'501',nickname:profile.nickname};
+const oldPhoto = '/test-record-photo.png';
+const rows = [
+  { id: 801, game_id:'438442', user_id:'600', nickname:'기록자', player_names:'기록자, 테스트회원',
+    player_count:2, play_time_min:52, score_note:'91 / 87', group_name:'코티지보드 동호회',
+    review_text:'기록자의 기존 게임평', photo_url:oldPhoto, played_at:'2026-11-28', created_at:'2026-11-28T13:00:00Z' },
+  { id: 802, game_id:'438442', user_id:'601', nickname:'두 번째 기록자', player_names:'두 번째 기록자, 테스트회원',
+    player_count:2, play_time_min:45, score_note:'80 / 75', group_name:'코티지보드 동호회',
+    review_text:'두 번째 판 리뷰', photo_url:oldPhoto, played_at:'2026-11-28', created_at:'2026-11-28T15:00:00Z' },
+  { id: 803, game_id:'438442', user_id:'602', nickname:'다른 사람', player_names:'다른 사람',
+    player_count:1, review_text:null, photo_url:null, played_at:'2026-10-28', created_at:'2026-10-28T15:00:00Z' },
+];
+const comments = [
+  {id:'review-1', game_key:'페야의늪', record_id:'801', user_id:'611', nickname:'참여자', comment_text:'다른 참여자가 먼저 남긴 게임평', created_at:'2026-11-29T10:00:00Z'},
+  {id:'review-2', game_key:'페야의늪', record_id:null, user_id:'501', nickname:'테스트회원', comment_text:'예전에 따로 작성한 게임평', created_at:'2026-11-29T10:00:00Z'},
+];
+const uploads = [];
+let forceConflict = false, rejectReview = false, photoPatches = 0;
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF6sAAAAASUVORK5CYII=','base64');
+const media = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'};
+function filtered(table, url) {
+  let result = table;
+  for (const [field, filter] of url.searchParams) {
+    if (filter.startsWith('eq.')) result = result.filter(row => String(row[field]) === filter.slice(3));
+    if (filter.startsWith('neq.')) result = result.filter(row => String(row[field]) !== filter.slice(4));
+    if (filter === 'is.null') result = result.filter(row => row[field] == null);
+    if (filter.startsWith('in.(')) result = result.filter(row => filter.slice(4,-1).split(',').includes(String(row[field])));
   }
-
-  console.log(fail === 0 ? '\n=== ALL PASS ===' : `\n=== ${fail} FAILED ===`);
-  process.exit(fail === 0 ? 0 : 1);
-})();
+  if (url.searchParams.has('limit')) result = result.slice(0, Number(url.searchParams.get('limit')));
+  return result;
+}
+async function routeEverything(route) {
+  const request = route.request(), url = new URL(request.url()), method = request.method();
+  if (url.hostname === 'localhost') {
+    if (url.pathname === oldPhoto) return route.fulfill({ status:200,contentType:'image/png',body:png });
+    let pathname = decodeURIComponent(url.pathname);
+    if (pathname === '/') pathname = '/index.html';
+    const file = path.resolve(root, '.' + pathname);
+    if (file.startsWith(root + '/') && fs.existsSync(file) && fs.statSync(file).isFile()) {
+      return route.fulfill({ status:200,contentType:media[path.extname(file)] || 'application/octet-stream',body:fs.readFileSync(file) });
+    }
+    return route.fulfill({status:404,body:''});
+  }
+  if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('@supabase/supabase-js'))
+    return route.fulfill({ status:200,contentType:'text/javascript',body:fs.readFileSync(root+'/node_modules/@supabase/supabase-js/dist/umd/supabase.js') });
+  if (url.hostname === 'cf.geekdo-images.com') return route.fulfill({status:200,contentType:'image/png',body:png});
+  if (!url.hostname.endsWith('.supabase.co')) return route.abort();
+  const headers = {'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*','content-type':'application/json','content-range':'0-0/1'};
+  if (method === 'OPTIONS') return route.fulfill({status:204,headers});
+  const send = (body,status=200)=>route.fulfill({status,headers,body:JSON.stringify(body)});
+  if (url.pathname.includes('/storage/v1/object/public/')) return route.fulfill({status:200,contentType:'image/png',body:png});
+  if (url.pathname.includes('/storage/v1/object/play-photos/')) {
+    uploads.push(url.pathname);
+    return send({ Key:url.pathname.split('/object/')[1] });
+  }
+  const name = url.pathname.split('/').at(-1);
+  const table = name === 'game_play_records' ? rows : name === 'game_comments' ? comments : name === 'profiles'
+    ? [profile, {user_id:'600',nickname:'기록자'},{user_id:'601',nickname:'두 번째 기록자'}] : [];
+  if (method === 'HEAD') return route.fulfill({status:200,headers});
+  if (method === 'GET') return send(filtered(table, url));
+  if (method === 'POST' && name === 'game_comments') {
+    if (rejectReview) return send({message:'fixture write failed'},500);
+    const comment = {...request.postDataJSON(),id:'review-'+(comments.length+1),created_at:'2026-12-01T10:00:00Z'};
+    comments.push(comment); return send([comment],201);
+  }
+  if (method === 'POST' && name === 'game_play_records') {
+    const record = {...request.postDataJSON(),id:900+rows.length};
+    rows.push(record); return send([record],201);
+  }
+  if (method === 'PATCH' && table.length) {
+    const payload = request.postDataJSON();
+    if (name === 'game_play_records' && Object.keys(payload).join(',') === 'photo_url') {
+      photoPatches++;
+      if (forceConflict) {
+        forceConflict = false;
+        rows[0].photo_url = JSON.stringify([oldPhoto, '/concurrent-photo.png']);
+      }
+    }
+    const matched = filtered(table, url);
+    matched.forEach(row => Object.assign(row,payload));
+    return send(matched);
+  }
+  return send([]);
+}
+async function waitUntil(page, fn, arg) { await page.waitForFunction(fn,arg,{timeout:8000}); }
+async function main() {
+  const systemChromium = '/usr/bin/chromium';
+  const executablePath = process.env.COTTAGE_CHROMIUM_PATH ||
+    (fs.existsSync(systemChromium) ? systemChromium : undefined);
+  const browser = await chromium.launch({ executablePath, headless: true });
+  try {
+    const context = await browser.newContext({viewport:{width:390,height:844}});
+    await context.route('**/*', routeEverything);
+    await context.addInitScript(value => localStorage.setItem('kakao_user', JSON.stringify(value)), user);
+    const page = await context.newPage();
+    page.setDefaultTimeout(8500);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('dialog', dialog => dialog.accept());
+    await page.goto(hub+'?record=801#record=801',{waitUntil:'domcontentloaded'});
+    const card = page.locator('.pr-focused-record');
+    await card.waitFor();
+    assert.equal(await card.locator('.pr-rec-row').count(),1);
+    assert.match(await card.innerText(), /페야의늪[\s\S]*52분[\s\S]*91 \/ 87점[\s\S]*기록자의 기존 게임평[\s\S]*다른 참여자가 먼저 남긴 게임평[\s\S]*나도 게임평 쓰기/);
+    assert.equal(await card.locator('textarea').count(),0);
+    assert.equal(await card.locator('.pr-focused-contributions').evaluate(el => el.querySelector('.pr-rec-photo').compareDocumentPosition(el.querySelector('.pr-rec-review')) & Node.DOCUMENT_POSITION_FOLLOWING),4);
+    assert.equal(await card.locator('.pr-focused-contributions').evaluate(el => el.scrollWidth <= el.clientWidth + 2),true);
+    const originalCount = rows.length;
+    await card.getByRole('button',{name:/나도 게임평 쓰기/}).click();
+    await card.getByRole('textbox',{name:'게임평',exact:true}).fill('테스트 게임평 "유지"');
+    rejectReview = true;
+    await card.getByRole('button',{name:'이 기록에 저장'}).click();
+    await card.getByRole('status').filter({hasText:'다시 시도'}).waitFor();
+    assert.equal(await card.getByRole('textbox',{name:'게임평',exact:true}).inputValue(),'테스트 게임평 "유지"');
+    rejectReview = false;
+    await card.getByRole('button',{name:'이 기록에 저장'}).click();
+    await card.getByText('테스트 게임평 "유지"').waitFor();
+    assert.equal(comments.at(-1).record_id,'801');
+    assert.equal(rows.length,originalCount);
+    await card.getByRole('button',{name:'내 게임평 수정'}).click();
+    assert.equal(await card.getByRole('textbox',{name:'게임평',exact:true}).inputValue(),'테스트 게임평 "유지"');
+    await card.getByRole('button',{name:'취소'}).click();
+    assert.equal(await card.getByRole('button',{name:'📷 사진 추가'}).isVisible(),false);
+    await card.locator('.pr-rec-row .pr-rec-more-btn').click();
+    await card.getByRole('button',{name:'📷 사진 추가'}).click();
+    await waitUntil(page,()=>document.querySelector('#sheetPhotoPlaySelect')?.value==='801');
+    assert.match(await page.locator('#sheetPhotoPlaySelect option:checked').innerText(),/기록자님 기록/);
+    await page.locator('#sheetPhotoModalInput').setInputFiles({name:'photo.png',mimeType:'image/png',buffer:png});
+    await page.locator('#sheetPhotoModalGrid img').waitFor();
+    forceConflict = true;
+    await page.getByRole('button',{name:'이 기록에 사진 추가'}).click();
+    await page.locator('#sheetPhotoModal').waitFor({state:'hidden'});
+    assert.equal(photoPatches,2);
+    assert.equal(JSON.parse(rows[0].photo_url).length,3);
+    assert.ok(rows[0].photo_url.includes('concurrent-photo.png'));
+    assert.equal(rows.length,originalCount);
+    assert.equal(uploads.length,1);
+    console.log('PASS mobile exact record, full reading order, review failure/retry/edit action, photo menu and concurrent merge');
+    await page.goto(hub+'#record=802',{waitUntil:'domcontentloaded'});
+    await page.locator('.pr-focused-record').getByText('두 번째 판 리뷰').waitFor();
+    assert.equal(await page.getByText('기록자의 기존 게임평').count(),0);
+    await page.goto(hub+'?record=9999',{waitUntil:'domcontentloaded'});
+    await page.getByText('해당 플레이 기록을 찾을 수 없어요.').waitFor();
+    console.log('PASS second round on same date, hash fallback, deleted-record state');
+    await page.goto(hub+'?tab=input',{waitUntil:'domcontentloaded'});
+    await page.locator('#prGroupCheck').waitFor();
+    assert.equal(await page.locator('#prGroupCheck').isChecked(),true);
+    assert.equal(await page.locator('#prGroup').isVisible(),true);
+    await page.locator('#prGroupCheck').uncheck();
+    assert.equal(await page.locator('#prGroup').isVisible(),false);
+    await page.locator('#prGroupCheck').check();
+    await page.locator('.pr-game-name').fill('페야의늪');
+    await page.locator('#prGroup').fill('테스트 모임');
+    await page.locator('#prSaveBtn').click();
+    await waitUntil(page,()=>document.querySelector('[data-tab="records"]').classList.contains('is-active'));
+    assert.equal(rows.at(-1).group_name,'테스트 모임');
+    console.log('PASS hub meeting default, personal switch, and meeting save');
+    await page.goto(home,{waitUntil:'domcontentloaded'});
+    const mobileRecent = page.locator('#recentPlayBody');
+    await mobileRecent.locator('.rp-rich-card').nth(1).waitFor();
+    const secondId = await mobileRecent.locator('.rp-rich-card').nth(1).locator('.pr-rec-row').getAttribute('data-id');
+    await mobileRecent.evaluate(el => {
+      const [first, second] = el.children;
+      el.scrollTo({ left: second.offsetLeft - first.offsetLeft, behavior:'instant' });
+    });
+    const second = mobileRecent.locator(`.pr-rec-row[data-id="${secondId}"]`);
+    await second.locator('.record-review-open').click();
+    await second.getByRole('textbox',{name:'게임평',exact:true}).fill('홈 카드에서 저장한 게임평');
+    await second.getByRole('button',{name:'이 기록에 저장'}).click();
+    await second.locator('.pr-rec-review').filter({ hasText: '홈 카드에서 저장한 게임평' }).waitFor();
+    assert.ok(await mobileRecent.evaluate(el => el.scrollLeft > 0));
+    console.log('PASS home review save preserves the visible carousel card');
+    await page.setViewportSize({width:1280,height:900});
+    await page.goto(home,{waitUntil:'domcontentloaded'});
+    const recent = page.locator('#recentPlayBody');
+    await recent.locator('.pr-rec-row[data-id="801"]').waitFor();
+    const preview = recent.locator('.pr-rec-row[data-id="801"]');
+    assert.match(await preview.getByRole('link',{name:/해당 기록 보기/}).getAttribute('href'),/record=801/);
+    assert.equal(await preview.getByRole('button',{name:/사진 추가/}).count(),0);
+    assert.match(await preview.innerText(),/(테스트 게임평 "유지"|홈 카드에서 저장한 게임평)[\s\S]*내 게임평 수정/);
+    await preview.locator('.pr-rec-thumb').click();
+    const gameSheet = page.locator('#gameSheet');
+    await gameSheet.locator('.sheet-my-record-item').first().waitFor();
+    assert.ok(await gameSheet.locator('.sheet-my-record-item .record-review-open').count() >= 2);
+    await gameSheet.locator('.sheet-played-btn').click();
+    await page.locator('#sheetPlayModal').waitFor();
+    assert.equal(await page.locator('#sheetPlayModalGroupCheck').isChecked(),true);
+    assert.equal(await page.locator('#sheetPlayModalGroupName').isVisible(),true);
+    await page.locator('#sheetPlayModalGroupCheck').uncheck();
+    assert.equal(await page.locator('#sheetPlayModalGroupName').isVisible(),false);
+    await page.evaluate(()=>window.onClosePlayModal());
+    await gameSheet.locator('#sheetPhotosArea-페야의늪').waitFor();
+    await gameSheet.locator('[onclick="onOpenPhotoInput(this)"]').first().click();
+    await waitUntil(page,()=>document.querySelector('#sheetPhotoPlaySelect')?.options.length >= 3);
+    assert.equal(await page.locator('#sheetPhotoPlaySelect').inputValue(),'');
+    assert.equal(await page.locator('#sheetPhotoFileArea').isVisible(),false);
+    await page.locator('#sheetPhotoPlaySelect').selectOption('802');
+    assert.equal(await page.locator('#sheetPhotoFileArea').isVisible(),true);
+    console.log('PASS desktop home preview and game history, meeting default and multiple-photo target choice');
+    await page.evaluate(()=>window.onClosePhotoModal());
+    const detached = gameSheet.locator('.sheet-comment-item').filter({hasText:'예전에 따로 작성한 게임평'});
+    const attachButton = detached.getByRole('button',{name:'플레이 기록에 추가'});
+    if (!await attachButton.isVisible()) await gameSheet.locator('[id^="sheetCommentsList-"] .sheet-list-more-btn').click();
+    await attachButton.click();
+    await waitUntil(page,()=>document.querySelector('#sheetCommentPlaySelect')?.options.length >= 3);
+    const reviewForm = page.locator('#sheetCommentModal');
+    assert.equal(await reviewForm.getByRole('button',{name:'이 기록에 추가'}).isDisabled(),true);
+    await reviewForm.locator('select').selectOption('802');
+    await reviewForm.getByRole('button',{name:'이 기록에 추가'}).click();
+    await reviewForm.waitFor({state:'hidden'});
+    assert.equal(comments.find(comment=>comment.id==='review-2').record_id,'802');
+    assert.equal(comments.filter(comment=>comment.comment_text==='예전에 따로 작성한 게임평').length,1);
+    console.log('PASS attaching an existing review preserves its original ID without duplicate rows');
+    await page.evaluate(()=>window.closeGameSheet());
+    await page.evaluate(()=>window.openProfilePanel('notif'));
+    const tagGroup = page.locator('.notif-record-list');
+    await tagGroup.locator('summary').click();
+    assert.equal(await tagGroup.locator('a').count(),2);
+    await tagGroup.locator('a[href*="record=802"]').click();
+    await page.locator('.pr-focused-record').getByText('두 번째 판 리뷰').waitFor();
+    assert.equal(await page.locator('.pr-focused-record textarea').count(),0);
+    console.log('PASS actual grouped notification action leads to the exact full record without opening the editor');
+    assert.deepEqual(errors, []);
+    console.log('PASS no unhandled page errors');
+  } finally {await browser.close();}
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

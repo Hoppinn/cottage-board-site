@@ -83,7 +83,9 @@ return data || [];
 | `recordGamePlay(...)` | 플레이 기록 저장. `player_names`가 입력된 경우에만 작성자의 당시 `nickname`이 exact token으로 없으면 끝에 보강한다. `null`은 참가자 없음이 아니라 이름 상세 미입력이며 그대로 저장한다. |
 | `deleteGamePlay(id)` | 플레이 기록 삭제 |
 | `updateGamePlay(id, fields)` | 플레이 기록 수정. **진짜 부분 갱신**이다 — `fields`에 안 넘긴 키는 안 건드린다. `{ photo_url }`만 넘기면 photo_url만 바뀐다(2026-07-31 수정 — 그 전엔 `group_name`/`played_at`을 안 넘겨도 항상 포함시켜 `null`로 덮어써서, 사진·후기만 추가하는 8곳 호출부가 매번 모임명·날짜를 지웠다). `player_names`를 포함한 전체 수정만 작성자의 당시 nickname exact token 누락을 보강하며 `null`은 유지한다. 성공 시 `record`/`play`/`balance` 업적 재체크(2026-07-15 추가 — 신규 등록만 체크하고 수정은 안 해서 사진 후추가 등으로 임계값을 채워도 다음 신규 등록 전까지 지급 안 되던 버그 수정) |
-| `getGamePlayRecords(gameId, limit)` | 게임 플레이 기록 조회. `gameId`는 단일 값 또는 배열 (배열 시 `.in()` 쿼리). SELECT에 `game_id` 포함(2026-07-31 추가 — 필터 조건이라 없어도 조회는 되지만, 반환 행을 `_getOthersSessions`처럼 다시 `game_id`로 써야 하는 호출부에선 `undefined`가 `recordGamePlay`에서 `NULL`이 돼 NOT NULL 위반으로 저장이 통째로 실패했다) |
+| `getGamePlayRecords(gameId, limit, { strict })` | 게임 ID 하나 또는 배열로 플레이 기록을 조회한다. 참여 기록 선택창은 `strict:true`로 조회 실패와 빈 목록을 구분한다. |
+| `getPlayRecordById(id)` | 기록 ID로 전체 판을 조회한다. 없는 기록은 `null`, 조회 실패는 예외를 반환한다. 알림과 최근 플레이의 판별 링크가 사용한다. |
+| `appendPlayRecordPhotos(id, urls)` / `removePlayRecordPhoto(id, url)` | 현재 `photo_url`의 값을 비교한 뒤 사진을 추가하거나 삭제한다. 다른 변경이 먼저 저장되었으면 최신 목록을 읽어 재시도한다. 성공 시 `{ success, photoUrl }`을 반환하고 홈·임베드에 변경 알림을 보낸다. |
 | `getGroupNames()` | 그룹명 목록 조회 |
 | `getPlayerNames()` | 참여자 이름 목록 조회 (조합+개별) |
 | `getAllPlayRecordsForHistory(limit)` | 모임별 기록 전체 조회 |
@@ -95,6 +97,7 @@ return data || [];
 | `getGameComments(gameKey)` | 게임 코멘트 조회. select에 `record_id` 포함(014) |
 | `getRecordComments(recordIds)` | (014) 특정 플레이기록들에 매인 게임평 조회. `record_id IN (...)` 배치. `buildSessionBody`가 화면 기록 id로 한 번에 로드해 기록 아래 렌더 |
 | `insertComment(gameKey, text, nickname, userId, recordId?)` | 코멘트 등록. `recordId` 있으면(⋯메뉴로 특정 기록에 게임평 첨부, 014) `game_comments.record_id`에 저장 → 그 기록 아래 표시. 연결 게임평 등록 성공 시 `cottage-record-changed`를 보내 홈 최근 플레이도 즉시 다시 고른다 |
+| `linkCommentToRecord(id, recordId, userId)` | 작성자의 독립 게임평을 선택한 판에 연결한다. 원본 글의 ID·본문·작성일은 그대로 사용하며, 이미 연결된 행은 다시 이동시키지 않는다. |
 | `deleteComment(id)` | 코멘트 삭제. 삭제 행의 `record_id`를 반환받아 연결 게임평이면 `cottage-record-changed` 전파 |
 | `updateComment(id, text)` | 코멘트 수정. 수정 행의 `record_id`를 반환받아 연결 게임평이면 `cottage-record-changed` 전파 |
 | `getGameLikeCount(gameId)` | 따봉 수 조회 |
@@ -121,7 +124,7 @@ return data || [];
 | ↳ **참여자 identity 해소** | 위 **Stable identity, public nickname, and historical participant contract**를 따른다. `getMyStats`·태그 알림·`getUserPlayedGames`·`getUserParticipationCount`·`getUserUniqueDayCount`는 historical token을 resolver로만 보조 해소하며, 기록 원문과 모임 참석 판정은 바꾸지 않는다. |
 | ↳ **`isNew` 판정 (2026-07-18 변경)** | `(지평선 이후) && !notif_read_keys.has(key)` — 지평선(`max(notifSeenAt, profiles.notif_seen_at)`)**과** 개별 읽음 키를 **함께** 본다. 이전엔 지평선만 봤음 |
 | ↳ **묶음 알림 4종과 묶는 축** | `new_intro`·`new_member`=유형 전체 / `voucher_granted`·`voucher_used`=유형+KST날짜 / **`tagged`=모임(`group_name`+날짜)**(2026-07-21 추가). 🚨 **`tagged`를 게임별로 묶지 말 것** — 실측에서 한 사람 16건 중 게임이 11종이라 거의 안 접힌다. 한 모임에서 게임 여러 개를 한 번에 기록하는 게 실제 패턴이라 **모임 축이어야 접힌다**(전체 91줄→44줄, 김기성 14→3). `new_intro`/`new_member`는 **신규+기존이 섞이면 신규만 센다**(기존 건은 묶음에서 빠짐) — 전부 기존일 때만 "최신 1건 기록용"으로 대체 표시 |
-| ↳ **묶음의 `count`와 목록 필드는 단위가 다르다** | `tagged`: `count`=**기록 수**, `gameIds`=**중복 제거된 게임**(한 모임에서 같은 게임을 여러 판 하면 8건/6종). `voucher_*`: `count`=건수, `names`=사람. **둘을 같은 수로 가정한 문구를 쓰지 말 것** — 화면에 「도미니언」이 3번 나열된 게 이 혼동이었다 |
+| ↳ **묶음의 `count`와 목록 필드는 단위가 다르다** | `tagged`: `count`=**기록 수**, `gameIds`=**중복 제거된 게임**(한 모임에서 같은 게임을 여러 판 하면 8건/6종), `records`=**판별 링크용** `{id, gameId, nickname, playerNames}[]`. `voucher_*`: `count`=건수, `names`=사람. **둘을 같은 수로 가정한 문구를 쓰지 말 것** — 화면에 「도미니언」이 3번 나열된 게 이 혼동이었다 |
 | ↳ **`key` / `keys`** | `key`는 `${type}:${소스행 id}`(예: `tagged:17`·`new_intro:42`). **묶음 알림만 `keys` 배열**을 추가로 가짐(구성원 전부를 한 번에 읽음 처리해야 하므로). 소비처는 `n.keys \|\| [n.key]`로 받을 것. ⚠️ 소스 select 7개가 **이미 전부 `id`를 조회**하고 있어 신규 쿼리는 없음 |
 | `addNotifReadKeys(userId, keys[])` | **개별** 알림 읽음 — `profiles.notif_read_keys`에 키 배열을 합집합으로 추가(중복 제거). `notif_seen_at`(지평선)은 **건드리지 않음**. 반환 `{error}`. 소비처: kakao-auth.js `_markOneNotifSeen`. **`notice:fee`/`notice:voucher`도 같은 배열에 저장**(전체공지·교환권공지 확인, 소스 행 id가 없는 정적 singleton 키라 위 `${type}:id` 규칙의 예외) |
 | `getNoticeAckKeys(userId)` | `profiles.notif_read_keys`를 그대로 반환 — `notice:fee`/`notice:voucher` 포함 여부 확인용(2026-07-30). `feeNoticeSeen`/`voucherNoticeSeen`이 localStorage(기기별)에만 있어 기기·브라우저를 바꾸면 재노출되던 문제를 `notif_seen_at`과 같은 방식(DB)으로 해소. 소비처: kakao-auth.js `_updateNotifBadge`(로그인 버튼 배지)·`openProfilePanel`(알림 서브시트) 둘 다 |
@@ -130,7 +133,6 @@ return data || [];
 | `insertGameReview(...)` | 게임 리뷰 등록 |
 | `deleteGameReview(id)` | 게임 리뷰 삭제 |
 | `banUser(userId)` / `unbanUser(userId)` | 차단/해제 |
-| ~~`deletePlayPhoto(recordId)`~~ | **없다 (2026-07-21 제거)** — 기록 사진 **개별** 삭제는 DB 함수가 아니라 `game-reviews.js`의 `.pr-rec-photo-del` 핸들러가 한다: `parsePhotoUrls`로 남은 URL을 다시 조립(1장이면 문자열·2장 이상이면 JSON 배열·0장이면 `null`)해 `updateGamePlay(id, { photo_url })`로 넘긴다. 옛 `deletePlayPhoto`는 `photo_url`을 통째로 `null`로 밀어 **그 기록의 사진을 전부 지우는** 함수였고 호출부가 0건이었다. 「사진 개별 삭제 불가」라는 버그 기재가 이 함수만 보고 쓰인 것이었다 |
 | `isUserBanned()` | 현재 유저 차단 여부 |
 | `getProfilePhoto(userId)` | profiles.photo_url 단일 조회 |
 | `getProfileSnapshot(userId)` | profiles.photo_url + nickname 단일 조회 (다기기 동기화용) |
@@ -286,20 +288,16 @@ window.escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 | `openGameSheet(gameKey, restoreScroll, fromKey, noAnim)` | 게임 정보시트 열기. **미보유 게임**(`gameData[gameKey]` 없음)이면 정보시트가 없으므로 `openGameRecordSheet(gameKey)`로 리다이렉트(gameKey가 비어있지 않은 문자열일 때만). DOM(gameSheet/gameSheetContent) 없으면 무반응. → 모든 openGameSheet 호출처가 미보유를 한 지점에서 처리하는 단일 진입점. **`restoreScroll`**: 시트 내부 스크롤을 이전 위치로(`closeGameSheet`/`openGameRecordSheet`가 `_savedSheetScrollTop`에 저장). **`noAnim`**(R10c 후속): `sheetUp`(아래에서 올라옴) 연출 생략 — 시트는 `display:none↔block`이라 켤 때마다 애니메이션이 재생되므로, **뒤로가기 복귀처럼 "원래 있던 시트로 돌아가는" 경우에만** true. 새로 여는 경로는 false(기본) 유지 |
 | `openGameRecordSheet(gameKey)` | 게임 기록시트(좋아요/궁금해요/게임평/사진/플레이기록). `game` 널이어도 제목·이미지·rating 폴백으로 렌더(미보유 지원). 미보유면 "← 게임 정보" 버튼 대신 `.sheet-unowned-badge`("🚫 미보유·게임정보 없음") 표시. 좋아요·게임평 등은 `_gameIds(gameKey)`(미보유는 슬러그 단건)로 조회 |
 | `_gameIds(gameKey)` | gameKey → `[gameKey]` 또는 `[gameKey, bggId]` 배열 반환. game_id가 gameKey와 BGG ID 두 가지로 저장될 수 있어 CottageDB 조회 시 배열로 전달하여 `.in()` 쿼리 처리 |
-| `_fetchGamePhotos(gameKey)` | 해당 게임 플레이 기록에서 사진 URL 목록 추출 |
-| `_getMyUnlinkedPlayRecords(gameKey)` | 게임평↔플레이기록 연동 공용 조회. `{all, unreviewed}` 반환 — all=내 기록 전체, unreviewed=후기(review_text) 없는 것만. `onOpenCommentInput`(작성 시 체크박스 연동)과 `onLinkCommentToPlay`(사후 연동) 양쪽이 공유 |
-| `onOpenCommentInput(btn)` | 게임평 작성 모달. **두 모드(014)**: ①`btn.dataset.recordId` **있으면**(기록 ⋯메뉴 진입) = **첨부 모드** — 연동 select를 아예 숨기고 `modal.dataset.recordId`만 세팅해, 저장 시 그 기록에 게임평을 매단다(누구 기록이든). ②record_id **없으면**(게임시트 「남기기」) = 기존 연동 select 모드: 내 후기없는 기록(value=id) + 남의 세션(`data-join`, `modal._joinSessions`, `data-rec-ids`), `all.length`→`modal._myRecordCountAtOpen` 캐시(넛지 판정). ⚠️ **①이 별도 모드인 이유**: 예전엔 record_id를 `_preselectLinkOption`으로 남 세션에 매칭해 「남 세션 참여」(=새 기록 생성)로 흘렀고, 그게 사용자가 거부한 「같은 게임 2번」 함정이었다. 첨부 모드는 그 경로를 타지 않는다 |
-| `_preselectLinkOption(linkCheck, linkSelect, recordId)` | ⋯메뉴 특정 기록에서 모달 진입 시 그 기록을 "연동" 기본값으로: select에서 value===recordId(내 기록) 또는 `data-join`+`data-rec-ids`에 recordId 포함(남 세션) 옵션을 찾아 체크박스 ON+선택. 게임평·사진 모달 공용 |
-| `onLinkCommentToPlay(btn)` | 기존 게임평(코멘트) → 내 플레이기록 사후 연동. 후기 없는 내 기록이 있으면 `getOrCreateCommentModal()`을 link-mode로 재사용(`modal.dataset.linkCommentId` 설정, 텍스트 readonly 프리필, 기록 select 강제 표시). 내 기록 없으면 `_getOthersSessions` 조회 → 있으면 `_openJoinConfirm`(확인창 → 즉시 참여, 원본 코멘트 이동), 없으면 game-reviews.html?tab=input 빈 입력 넛지 |
-| `onSubmitCommentModal()` | link-mode(`linkCommentId`)면 `updateGamePlay`+원본 `deleteComment`. select 연동 분기: `join:` 옵션이면 세션 필드 복사한 `recordGamePlay`(남 세션 참여), 내 기록 id면 `updateGamePlay(review_text)`, 미선택이면 **내 기록이 정확히 1개일 때만** 쓰기 전에 `_confirmLinkOrPlain`으로 확인(2026-07-31, 사후확인 방식에서 변경) — [연동하기]면 `insertComment` 없이 곧바로 그 기록에 `updateGamePlay(review_text)`, [취소]면 아무 것도 안 씀, [그냥 남기기]/그 외엔 `insertComment`. **`modal.dataset.recordId` 있으면(첨부 모드, 014)** 이 확인 없이 바로 `insertComment(..., recordId)` → 그 기록에 매인 게임평 → `refreshPlayRecordsBoard`로 게시판 반영, 넛지 건너뜀. 내 기록 0개면 남 세션 있을 때 `_openJoinConfirm`(방금 쓴 게임평 이동), 없으면 넛지 토스트 |
-| `_getOthersSessions(gameKey)` | 남의 세션에 내 후기/사진으로 참여: `getGamePlayRecords(_gameIds)`에서 내 기록 제외 + `group_name\|played_at\|player_count\|player_names` 키로 dedupe + 최신순 정렬. 각 세션에 `rec_ids`(그 세션 기록 id들, 프리셀렉트 매칭용) 포함. 그룹·날짜 둘 다 없는 기록은 세션으로 안 봄 |
-| `_openJoinConfirm(gameKey, sessions, reviewText, sourceCommentId?)` | 남의 세션에 내 후기로 참여(1안 = 확인창, 입력폼·페이지이동 없음). `#sheetJoinModal`(세션 정보+후기 미리보기, 세션 여러 개면 select) → [남기기] 시 세션 필드(게임·인원·참여자·그룹·날짜) 그대로 복사한 `recordGamePlay`로 내 새 기록 생성 → 모임별·게임별 뷰 모두 같은 세션에 nest. `sourceCommentId` 있으면 성공 후 `deleteComment`(후기 이동=중복 방지). 완료 후 `initSheetComments`/`Preview`/`initPlayWidget` 갱신 |
-| `_confirmLinkOrPlain(modalEl, record)` | (2026-07-31, 별도 팝업→같은 모달 내 전환으로 재설계) 체크박스 미체크로 등록하려는데 연동 대상(내 미연동 기록 **정확히 1건**)이 있으면 **쓰기 전에** 뜨는 확인. 새 오버레이를 안 띄우고 `modalEl`(호출한 게임평/사진 모달 그 자체) 안의 `.sheet-comment-modal-normal`을 숨기고 `.sheet-link-confirm-inline`을 그 자리에 펼친다 — 겉보기엔 모달 하나 유지. Promise로 `'cancel'`/`'plain'`/`'link'` 반환. 2건 이상이면 안 뜬다(애매해서 미대응). 게임평·사진(`onSubmitCommentModal`/`onSubmitPhotoModal`) 공용 |
-| `onOpenPhotoInput(btn)` / `onSubmitPhotoModal()` | 사진 남기기 모달. "연동" select = 내 기록(선택 시 `updateGamePlay`로 photo_url 병합) + **남의 세션**(`data-join="1"`, `data-rec-ids`, `modal._joinSessions`; 선택 시 세션 필드 복사한 `recordGamePlay`로 내 새 사진 기록 = 세션 참여). `btn.dataset.recordId` 있으면 `_preselectLinkOption`으로 기본 연동. 미체크인데 내 미연동 기록이 정확히 1건이면 쓰기 전에 `_confirmLinkOrPlain`으로 확인(2026-07-31) — 그 외 미연동이면 사진만 담은 새 기록 생성 |
-| `window.refreshPlayRecordsBoard()` | game-reviews.js가 노출하는 게시판 리로드 훅(정의: game-reviews.js). game-sheet.js의 ⋯메뉴 모달 저장(사진/게임평/세션참여/플레이기록 수정·신규) 성공 시 호출 → 게시판 캐시 무효화 후 기록 탭 열려있으면 즉시 리로드. 게시판 없는 페이지(index/owned 등)에선 `undefined`라 `?.()`로 no-op. (2026-07-16: ⋯메뉴로 사진/게임평 추가해도 새로고침 전엔 게시판에 안 뜨던 버그 수정) |
-| `initPlayWidget(gameKey)` 기록별 ⋯메뉴 | 게임(기록)시트 플레이위젯의 각 기록 항목에 `.sheet-rec-more`(⋯) 인라인 확장 메뉴 — `💬 게임평 추가`(`onOpenCommentInput`)·`📷 사진 추가`(`onOpenPhotoInput`), 버튼에 `data-game-id`+`data-record-id`. `💬 게임평 추가`는 그 기록에 **첨부**(014, 위 `onOpenCommentInput` ①모드), `📷 사진 추가`는 그 기록/세션을 "연동" 기본값으로(`_preselectLinkOption`). `.sheet-play-box{overflow:hidden}` 클리핑 회피 위해 절대배치 드롭다운 대신 인라인 확장(`.sheet-rec-more-actions.is-open`) |
-| `buildSessionBody(recs, user, orderMap)` (game-reviews.js) | 플레이기록 게시판의 기록 행 렌더(날짜별·모임별·게임별 세 뷰 공유). 기록 주인 후기(`review_text`)를 `pr-rec-review`로, 그 뒤에 **그 기록에 매인 남의 게임평**(`_recordCommentsMap[record.id]`, 014)을 `_linkedReviewHtml`로 잇는다. 맵은 `loadRecords`가 `getRecordComments(모든 기록 id)`로 1회 로드(동기 재렌더라 여기서 조회 안 함) |
-| `_linkedReviewHtml(c, recordId, user)` / `_bindLinkedReview(scope)` / `window.addRecordCommentToBoard(recordId, comment)` (014) | 매인 게임평 한 줄의 HTML·바인딩·**surgical 삽입**. 게임평을 기록에 매단 직후(`onSubmitCommentModal` 첨부 분기) **게시판을 다시 그리지 않고** 그 기록 `.pr-rec-row[data-id]`의 `.pr-rec-main`에 한 줄만 append(위치 이동 없음 — 전체 리로드+스크롤 복원 대신). 작성자 본인·오너면 `⋯` 메뉴(`.pr-rev-menu-wrap`)가 붙고 **수정**(`_onEditLinkedReview` — 인라인 textarea → `updateComment` 후 그 줄만 갱신)·**삭제**(`_onDeleteLinkedReview` — `deleteComment` 후 그 `<p>`만 remove). 텍스트는 `.pr-rev-text`에 담아 수정 시 교체. 권한 규칙 = 사진 삭제(`canManage = isMine\|\|isOwner`)와 동일. 바깥 클릭 닫힘은 `_closeRevMenus`(기존 `_prMoreOutsideClickBound` 핸들러에 연결) |
+| `_fetchGamePhotos(gameKey)` | 해당 게임 플레이 기록에서 사진 URL과 판 정보를 읽는다. 새 Storage 파일 경로에서 업로더를 확인하고 과거 형식은 기록 작성자를 사용한다. |
+| `buildRecordReviewAction(record, comments, user)` / `onOpenRecordReview(btn)` | 홈 최근 플레이·기록 보기·개별게임 기록의 공통 판별 게임평 버튼과 카드 안 작성 기능. 작성자가 이미 남긴 게임평은 편집할 수 있다. |
+| `onOpenCommentInput(btn)` / `onSubmitCommentModal()` | 판의 ⋯는 동일한 카드 안 작성 기능을 연다. 게임 전체에서 열면 참여한 판 하나를 선택하거나 여러 판 중에서 고른다. `게임에만 남기기`를 고를 수 있다. |
+| `onLinkCommentToPlay(btn)` | 독립 게임평을 판별 선택창에 가져와 `linkCommentToRecord`로 연결한다. 플레이 기록이나 게임평을 새로 만들지 않는다. |
+| `onOpenPhotoInput(btn)` / `onSubmitPhotoModal()` | 판에서 열면 그 기록을, 게임 전체에서 열면 참여한 판 하나를 기본 선택한다. 여러 판일 때는 사용자가 대상을 확인한 뒤 파일을 고른다. 업로드한 파일은 `appendPlayRecordPhotos`로 추가한다. |
+| `window.refreshPlayRecordsBoard()` | 게시판 캐시를 무효화하고 열려 있으면 펼침과 스크롤을 보존해 다시 렌더한다. |
+| `initPlayWidget(gameKey)` | 개별게임 기록 목록에서 각 판의 사진·게임평·작성 버튼을 표시한다. ⋯의 사진 추가는 해당 판으로 열린다. |
+| `buildSessionBody(recs, user, orderMap, moimLabel, focused)` | 기록 보기의 날짜별·모임별·게임별 행과 특정 판 상세를 렌더한다. 상세에서는 플레이 내용·사진·기존 게임평 다음에 작성 버튼이 나온다. |
+| `window.addRecordCommentToBoard(recordId, comment)` | 새 게임평을 게시판의 기존 판에 삽입하고 게임평 버튼 상태를 갱신한다. |
+
 
 ---
 

@@ -1401,12 +1401,21 @@ async function initRecentPlay() {
     const esc = window.escH;
     const _me = window.getKakaoUser?.();
     const isOwner = window.isOwner?.() || false;
+    const firstCard = body.firstElementChild;
+    const activeCard = [...body.children].reduce((closest, card) => {
+      if (!closest) return card;
+      const offset = item => Math.abs(item.offsetLeft - firstCard.offsetLeft - body.scrollLeft);
+      return offset(card) < offset(closest) ? card : closest;
+    }, null);
+    const activeId = activeCard?.querySelector('.pr-rec-row')?.dataset.id;
     body.innerHTML = recentRecords.map(r => {
       const name = rpGameName(r.game_id);
       const thumb = rpThumb(r.game_id);
       const date = rpDate(r.played_at, r.created_at);
       const gameKey = window.getGameKeyById?.(r.game_id) || r.game_id;
       const linkedComments = linkedCommentsByRecord.get(String(r.id)) || [];
+      const reviewAction = window.buildRecordReviewAction?.(r, linkedComments, _me) || '';
+      const recordHref = `./pages/game/game-reviews.html?record=${encodeURIComponent(r.id)}#record=${encodeURIComponent(r.id)}`;
       // 이 기록이 내 것(또는 오너)인지 — 사진 삭제 권한
       const _canManagePhoto = !!(_me && ((r.user_id && String(r.user_id) === String(_me.id)) || (!r.user_id && r.nickname && r.nickname === (_me.nickname || _me.kakaoNickname)))) || isOwner;
 
@@ -1453,14 +1462,17 @@ async function initRecentPlay() {
                 <span class="pr-rec-game">${esc(name)}</span>
                 ${playerHtml}
                 ${metaHtml}
-                ${reviewHtml}${linkedHtml}
+                ${reviewHtml}${linkedHtml}${reviewAction}
               </div>
             </div>
             ${photoHtml}
+            <a class="pr-record-back" href="${recordHref}">해당 기록 보기 →</a>
           </div>
         </div>`;
     }).join('');
-    refreshRecentPlayNavigation();
+    const restored = [...body.children].find(card => card.querySelector('.pr-rec-row')?.dataset.id === activeId);
+    const restoredOffset = restored ? restored.offsetLeft - body.firstElementChild.offsetLeft : 0;
+    refreshRecentPlayNavigation(restoredOffset);
 
     // 게임 썸네일 → 게임시트
     body.querySelectorAll('.pr-rec-thumb[data-game-key]').forEach(thumb => {
@@ -1541,9 +1553,9 @@ const refreshRecentPlayNavigation = (() => {
   body.addEventListener('scroll', updateNavigation, { passive: true });
   new ResizeObserver(updateNavigation).observe(body);
 
-  return () => {
+  return (left = 0) => {
     controls.hidden = body.children.length < 2;
-    body.scrollLeft = 0;
+    body.scrollTo({ left, behavior: 'instant' });
     updateNavigation();
   };
 })();

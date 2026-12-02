@@ -105,11 +105,9 @@
       lbOpts.onDelete = async delIdx => {
         const recId = row?.dataset.id;
         if (!recId || !window.CottageDB) return;
-        const rem = urls.filter((_, i) => i !== delIdx);
-        const newUrl = rem.length === 0 ? null : rem.length === 1 ? rem[0] : JSON.stringify(rem);
-        const res = await window.CottageDB.updateGamePlay(recId, { photo_url: newUrl });
+        const res = await window.CottageDB.removePlayRecordPhoto(recId, urls[delIdx]);
         if (res?.error) { console.error('[openRecordLightbox] 사진 삭제', res.error); alert('사진 삭제에 실패했습니다.'); return; }
-        opts?.onAfterDelete?.(recId, newUrl);
+        opts?.onAfterDelete?.(recId, res.photoUrl);
       };
     }
     openLightbox(urls, startIdx, lbOpts);

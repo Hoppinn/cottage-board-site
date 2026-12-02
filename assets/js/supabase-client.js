@@ -407,7 +407,7 @@ window._cottageSess = (function () {
     if (!file) return null;
     try {
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const path = `${userId || 'anon'}/${Date.now()}.${ext}`;
+      const path = `${userId || 'anon'}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
       const { data, error } = await db.storage.from('play-photos').upload(path, file, { upsert: false });
       if (error) { console.error('[uploadPlayPhoto]', error); return null; }
       return db.storage.from('play-photos').getPublicUrl(data.path).data.publicUrl;
@@ -519,23 +519,69 @@ window._cottageSess = (function () {
     }
   }
 
-  async function getGamePlayRecords(gameId, limit = 30) {
+  async function getGamePlayRecords(gameId, limit = 30, { strict = false } = {}) {
     try {
       const ids = Array.isArray(gameId) ? gameId.map(String) : [String(gameId)];
-      // 🚨 game_id는 필터(.eq/.in) 조건이라 SELECT에 없어도 조회 자체는 되지만, 반환된 행을
-      // 다시 game_id로 써야 하는 호출부(남의 세션 참여 → recordGamePlay)에선 undefined가
-      // NULL로 들어가 NOT NULL 제약 위반으로 저장이 통째로 실패했다(2026-07-31 발견,
-      // "저장에 실패했어요" — _getOthersSessions의 세션 객체가 매번 game_id 없이 만들어졌었다).
       const base = db.from("game_play_records")
-        .select("id, game_id, nickname, user_id, player_count, player_names, play_time_min, score_note, group_name, played_at, photo_url, review_text, created_at");
+        .select(PLAY_RECORD_COLUMNS);
       const { data, error } = await (ids.length > 1 ? base.in("game_id", ids) : base.eq("game_id", ids[0]))
         .order("created_at", { ascending: false })
         .limit(limit);
-      if (error) console.error('[getGamePlayRecords]', error);
+      if (error) throw error;
       return data || [];
-    } catch (err) { console.error('[getGamePlayRecords]', err);
+    } catch (error) {
+      if (strict) throw error;
+      console.error('[getGamePlayRecords]', error);
       return [];
     }
+  }
+
+  const PLAY_RECORD_COLUMNS = 'id, game_id, user_id, nickname, player_count, player_names, play_time_min, score_note, group_name, played_at, photo_url, review_text, created_at';
+
+  async function getPlayRecordById(id) {
+    const { data, error } = await db.from('game_play_records').select(PLAY_RECORD_COLUMNS).eq('id', id).maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
+  async function _updatePlayRecordPhotos(id, change) {
+    if (!id) return { error: 'invalid' };
+    try {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const record = await getPlayRecordById(id);
+        if (!record) return { error: 'record_missing' };
+        const existing = window.parsePhotoUrls(record.photo_url);
+        const photos = change(existing);
+        if (photos === existing) return { success: true, photoUrl: record.photo_url };
+        const photoUrl = photos.length === 0 ? null : photos.length === 1 ? photos[0] : JSON.stringify(photos);
+        // Compare the original column before updating so concurrent changes are retained.
+        const update = db.from('game_play_records').update({ photo_url: photoUrl }).eq('id', id);
+        const { data, error } = await (record.photo_url == null
+          ? update.is('photo_url', null)
+          : update.eq('photo_url', record.photo_url)).select('id');
+        if (error) return { error };
+        if (data?.length) {
+          _emitRecordChanged();
+          return { success: true, photoUrl };
+        }
+      }
+      return { error: 'photo_update_conflict' };
+    } catch (error) {
+      return { error };
+    }
+  }
+
+  function appendPlayRecordPhotos(id, urls) {
+    return _updatePlayRecordPhotos(id, existing => {
+      const additions = [...new Set(urls)].filter(url => !existing.includes(url));
+      return additions.length ? [...existing, ...additions] : existing;
+    });
+  }
+
+  function removePlayRecordPhoto(id, url) {
+    return _updatePlayRecordPhotos(id, existing => existing.includes(url)
+      ? existing.filter(photo => photo !== url)
+      : existing);
   }
 
   async function deleteGamePlay(id) {
@@ -764,6 +810,23 @@ window._cottageSess = (function () {
       return { success: true, id: data?.[0]?.id };
     } catch (e) {
       return { error: e };
+    }
+  }
+
+  async function linkCommentToRecord(id, recordId, userId) {
+    if (!id || !recordId || !userId) return { error: 'invalid' };
+    try {
+      const { data, error } = await db.from('game_comments')
+        .update({ record_id: String(recordId) })
+        .eq('id', id)
+        .eq('user_id', String(userId))
+        .is('record_id', null)
+        .select('id');
+      if (error || !data?.length) return { error: error || 'comment_already_linked' };
+      _emitRecordChanged();
+      return { success: true };
+    } catch (error) {
+      return { error };
     }
   }
 
@@ -1646,12 +1709,13 @@ window._cottageSess = (function () {
     } catch (err) { console.error('[getProfileSnapshot]', err); return null; }
   }
 
-  async function getAllProfiles() {
+  async function getAllProfiles({ strict = false } = {}) {
     try {
       const [profileRes, introRes] = await Promise.all([
         db.from('profiles').select('*').order('last_seen_at', { ascending: false }),
         db.from('member_intros').select('user_id,nickname'),
       ]);
+      if (strict && (profileRes.error || introRes.error)) throw profileRes.error || introRes.error;
       if (profileRes.error) console.error('[getAllProfiles:profiles]', profileRes.error);
       if (introRes.error) console.error('[getAllProfiles:member_intros]', introRes.error);
       const publicNickByUserId = new Map((introRes.data || [])
@@ -1661,7 +1725,11 @@ window._cottageSess = (function () {
         ...profile,
         public_nickname: publicNickByUserId.get(String(profile.user_id)) || null,
       }));
-    } catch (err) { console.error('[getAllProfiles]', err); return []; }
+    } catch (error) {
+      if (strict) throw error;
+      console.error('[getAllProfiles]', error);
+      return [];
+    }
   }
 
   // P4: 한 회원의 이용 요약(누적) — 보드 오너 섹션의 「이용 요약」용. 누적 체류·방문수는
@@ -1863,7 +1931,7 @@ window._cottageSess = (function () {
       // 이미 쓰던 30일 창을 여기도 공유해 상한을 만든다.
       const _NOTIF_RECENT_SINCE = new Date(Date.now() - 30 * 86400000).toISOString();
       const taggedPromise = nickname
-        ? _getParticipantRows(userId, nickname, 'id, game_id, user_id, group_name, played_at, created_at, player_names')
+        ? _getParticipantRows(userId, nickname, 'id, game_id, user_id, nickname, group_name, played_at, created_at, player_names')
         : Promise.resolve({ data: [] });
       const curiousPromise = db.from('game_curious')
         .select('game_id')
@@ -1996,6 +2064,12 @@ window._cottageSess = (function () {
             // 한 모임에서 같은 게임을 여러 판 하면 행이 여러 개다 → 칩은 게임 단위로 중복 제거.
             // count는 그대로 **기록 수**다(둘이 다를 수 있음 — voucher 묶음의 names/count와 같은 관계).
             gameIds: [...new Set(g.rows.map(r => r.game_id))],
+            records: g.rows.map(row => ({
+              id: row.id,
+              gameId: row.game_id,
+              nickname: row.nickname,
+              playerNames: row.player_names,
+            })),
             groupName: g.groupName,
             date: g.date,
             isNew,
@@ -2248,9 +2322,13 @@ window._cottageSess = (function () {
     getGameComments,
     getRecordComments,
     insertComment,
+    linkCommentToRecord,
     deleteComment,
     updateComment,
     getGamePlayRecords,
+    getPlayRecordById,
+    appendPlayRecordPhotos,
+    removePlayRecordPhoto,
     getGroupNames,
     getPlayerNames,
     getAllPlayRecordsForHistory,
@@ -2424,7 +2502,7 @@ window._cottageSess = (function () {
   async function getAllPlayRecordsForHub(limit = 200) {
     try {
       const { data, error } = await db.from('game_play_records')
-        .select('id, game_id, user_id, nickname, player_count, player_names, play_time_min, score_note, group_name, played_at, photo_url, review_text, created_at')
+        .select(PLAY_RECORD_COLUMNS)
         // nullsFirst:false — NULL이 선두를 먹으면 limit 절단이 엉뚱한 행을 남긴다
         .order('played_at', { ascending: false, nullsFirst: false })
         .order('created_at', { ascending: false })
