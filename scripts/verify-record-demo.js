@@ -139,6 +139,16 @@ async function main() {
       };
     });
     const submit = detail.getByRole('button', { name: '이 기록에 저장' });
+    await page.evaluate(() => {
+      const db = window.CottageDB;
+      const getRecord = db.getPlayRecordById;
+      db.getPlayRecordById = async id => {
+        db.getPlayRecordById = getRecord;
+        return { ...(await getRecord(id)), player_names: '첫 번째 기록자, 샘플 참여자' };
+      };
+    });
+    await submit.click();
+    await detail.getByText('기록 작성자와 이 판에 태그된 참여자만 게임평을 쓸 수 있어요.').waitFor();
     await submit.click();
     await detail.getByRole('status').getByText('게임평을 저장하지 못했어요. 다시 시도해 주세요.').waitFor();
     assert.equal(await input.inputValue(), '태그 알림에서 확인한 판에 남긴 게임평');
@@ -175,9 +185,70 @@ async function main() {
     await boardRow.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
     await boardRow.getByRole('button', { name: '나도 게임평 쓰기' }).click();
     await boardRow.getByRole('textbox', { name: '게임평' }).waitFor();
+
+    async function switchDemoUser(user) {
+      await page.evaluate(nextUser => {
+        const key = 'cottage_record_demo_user';
+        if (nextUser) sessionStorage.setItem(key, JSON.stringify(nextUser));
+        else sessionStorage.removeItem(key);
+        window.dispatchEvent(new CustomEvent('cottage-auth-changed', { detail: { user: nextUser } }));
+      }, user);
+    }
+
+    const otherParticipant = { id: '603', nickname: '샘플 참여자' };
+    await switchDemoUser(otherParticipant);
+    await boardRow.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
+    assert.equal(await boardRow.locator('.record-review-open, [onclick^="onOpenCommentInput"]').count(), 0);
+    await page.goto(route + '?record=802');
+    await detail.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
+    await switchDemoUser(otherParticipant);
+    await detail.getByRole('img', { name: '사진' }).waitFor();
+    assert.equal(await detail.locator('.record-review-open, [onclick^="onOpenCommentInput"]').count(), 0);
+    await switchDemoUser({ id: '602', nickname: '바꾼 닉네임' });
+    await detail.getByRole('button', { name: '나도 게임평 쓰기' }).waitFor();
+
+    await page.goto(route + '?view=home#recent-play');
+    const otherCard = page.locator('#recentPlayBody .pr-rec-row[data-id="802"]');
+    await otherCard.locator('.record-review-open').waitFor();
+    await switchDemoUser(otherParticipant);
+    await otherCard.locator('.record-review-open').waitFor({ state: 'detached' });
+    await secondCard.getByRole('button', { name: '나도 게임평 쓰기' }).waitFor();
+    await otherCard.locator('.pr-rec-thumb').click();
+    await page.locator('.sheet-my-record-item').first().waitFor();
+    await recordsSection.getByRole('button', { name: '1건 더보기 ▾' }).click();
+    const shownLinks = await recordsSection.getByRole('link', { name: '이 판에 게임평 쓰기' }).evaluateAll(
+      links => links.map(link => new URL(link.href).searchParams.get('record'))
+    );
+    assert.deepEqual(shownLinks, ['801']);
+    await recordsSection.locator('.sheet-my-record-item').first().getByRole('button', { name: '사진 추가' }).click();
+    assert.equal(await recordsSection.getByRole('link', { name: '게임평 추가' }).count(), 0);
+    await sections.getByRole('button', { name: '💬 남기기' }).click();
+    await page.locator('#sheetCommentModalInput').waitFor();
+    await page.locator('#sheetCommentModal').getByRole('button', { name: '취소' }).click();
+    await switchDemoUser(null);
+    await secondCard.locator('.record-review-open').waitFor({ state: 'detached' });
+    await recordsSection.getByRole('link', { name: '이 판에 게임평 쓰기' }).waitFor({ state: 'detached' });
+
+    assert.deepEqual(await page.evaluate(() => {
+      const reviewer = { id: '1' };
+      const profiles = [
+        { user_id: '1', nickname: '현재 이름', real_name: '고유 본명', public_nickname: '공용 이름' },
+        { user_id: '2', nickname: '공용 이름' },
+      ];
+      const map = window.buildPlayParticipantNickMap(profiles);
+      const record = { id: '99', game_id: '13' };
+      return [
+        window.canWriteRecordReview({ ...record, user_id: '1' }, reviewer, map),
+        window.canWriteRecordReview({ ...record, nickname: '고유 본명' }, reviewer, map),
+        window.canWriteRecordReview({ ...record, user_id: '2', nickname: '고유 본명' }, reviewer, map),
+        window.canWriteRecordReview({ ...record, player_names: '타인, 고유본명' }, reviewer, map),
+        window.canWriteRecordReview({ ...record, player_names: '타인, 먼저고유본명' }, reviewer, map),
+        window.canWriteRecordReview({ ...record, player_names: '공용 이름' }, reviewer, map),
+      ];
+    }), [true, true, false, true, false, false]);
     assert.equal(await page.evaluate(() => localStorage.getItem('kakao_user')), null);
     assert.deepEqual(blocked, []);
-    console.log('PASS isolated mobile reviews on home and record detail, exact record links, and unchanged play records');
+    console.log('PASS isolated mobile review visibility, tagged and author access, exact record links, and unchanged play records');
   } finally {
     await browser.close();
   }

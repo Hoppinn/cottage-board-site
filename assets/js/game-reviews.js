@@ -135,7 +135,15 @@
   let tried = false;
   function tryInit() { if (tried) return; tried = true; initHub(); }
   window.addEventListener('kakao-auth-ready', tryInit);
-  window.addEventListener('cottage-auth-changed', () => { renderInputPanel(); });
+  window.addEventListener('cottage-auth-changed', () => {
+    renderInputPanel();
+    const panel = document.getElementById('prPanelRecords');
+    if (recordsData && panel?.classList.contains('is-active') &&
+        panel.dataset.reviewUserId !== String(window.getKakaoUser?.()?.id || '')) {
+      _pendingBoardState = _saveViewState(panel);
+      renderRecords(recordsData);
+    }
+  });
   setTimeout(tryInit, 1200);
 
   // embedded modal: switch tab on demand from parent
@@ -612,13 +620,7 @@
         window.CottageDB?.getAllProfiles?.() || Promise.resolve([]),
       ]);
       recordsData = _recs;
-      _profileNickMap = new Map();
-      for (const p of _profiles) {
-        if (!p.user_id) continue;
-        if (p.nickname) _setUniqueNicknameMap(_profileNickMap, p.nickname, p.user_id);
-        if (p.real_name) _setUniqueNicknameMap(_profileNickMap, p.real_name, p.user_id);
-        if (p.public_nickname) _setUniqueNicknameMap(_profileNickMap, p.public_nickname, p.user_id);
-      }
+      _profileNickMap = buildPlayParticipantNickMap(_profiles);
       // (014) 각 기록에 매인 남의 게임평을 한 번에 로드 — 기록 id로 묶어 buildSessionBody가 읽는다.
       _recordCommentsMap = new Map();
       try {
@@ -1017,6 +1019,7 @@
     // 전체 리로드 경로가 미리 담아둔 펼침·스크롤 상태(있으면). 여기서 꺼내 비워 다음 렌더로 새지 않게 한다.
     const _restoreState = _pendingBoardState; _pendingBoardState = null;
     const user = window.getKakaoUser?.();
+    panel.dataset.reviewUserId = String(user?.id || '');
 
     // identity 별칭 → userId 맵: 회원 전체(현재 닉네임·본명)를 깔고, 기록의 recorder 정보(당시 닉네임)로 보강.
     // 종전엔 recorder만 썼는데, 그러면 "기록을 한 번도 등록한 적 없는 회원"이 맵에 없어 참여자로
@@ -1682,7 +1685,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         // (014) 이 기록에 매인 남의 게임평 — 기록 주인 후기(review_text)와 같은 형식으로 뒤에 잇는다.
         const linkedComments = _recordCommentsMap.get(String(r.id)) || [];
         const linkedHtml = linkedComments.map(c => _linkedReviewHtml(c, r.id, user)).join('');
-        const reviewAction = buildRecordReviewAction(r, linkedComments);
+        const reviewAction = canWriteRecordReview(r, user, _profileNickMap) ? buildRecordReviewAction(r, linkedComments) : '';
         const photoUrls = parsePhotoUrls(r.photo_url);
         const canDelPhoto = photoUrls.length && (isMine || window.isOwner?.());
         const photoHtml = buildPhotoHtml(photoUrls, r.id, canDelPhoto);
@@ -1702,7 +1705,9 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         const editItems = showEdit ? `<button class="pr-rec-edit" data-id="${r.id}" type="button">✏️ 수정</button><button class="pr-rec-del" data-id="${r.id}" type="button">✕ 삭제</button>` : '';
         const _safeGKey = gameKey ? String(gameKey).replace(/'/g,"\\'") : '';
         const likeItems = _safeGKey ? `<button class="pr-rec-add-action pr-rec-like-action" data-game-id="${_safeGKey}" onclick="onPrMenuLike(this)" type="button">👍 좋아요</button><button class="pr-rec-add-action pr-rec-curious-action" data-game-id="${_safeGKey}" onclick="onPrMenuCurious(this)" type="button">🤔 궁금해요</button>` : '';
-        const addItems = _safeGKey ? `<button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)" type="button">💬 게임평 추가</button><button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>` : '';
+        const addItems = _safeGKey ? `
+          ${reviewAction ? `<button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)" type="button">💬 게임평 추가</button>` : ''}
+          <button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>` : '';
         // 캡션 복사는 로그인·소유 여부를 안 본다 — 회원이 아니어도 필요하면 쓰라는 결정(2026-07-22).
         // 그래서 다른 항목이 하나도 없어도 ⋯ 메뉴 자체는 뜬다.
         // 게임별 캡션은 이 기록 하나만(2026-07-27) — 하루 전체 캡션은 날짜·모임 헤더 ⋯로 옮겼다.

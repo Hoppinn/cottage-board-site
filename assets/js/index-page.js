@@ -1383,30 +1383,21 @@ async function initRecentPlay() {
 
     // 참여자 이름 → user_id 해석용 맵 (전체 프로필 기준 + 기록에서 보강).
     // ⚠️ profiles엔 id 컬럼이 없고 kakao 키는 user_id — game-reviews의 p.id 프로필맵은 빈 맵이었음.
-    const _nickUser = new Map();
-    const _addUniqueNick = (nickname, userId) => {
-      const key = window.normalizeNick(nickname);
-      const id = String(userId);
-      if (!key) return;
-      if (!_nickUser.has(key)) _nickUser.set(key, id);
-      else if (_nickUser.get(key) !== id) _nickUser.set(key, null);
-    };
-    for (const p of (profiles || [])) {
-      if (!p.user_id) continue;
-      if (p.nickname) _addUniqueNick(p.nickname, p.user_id);
-      if (p.real_name) _addUniqueNick(p.real_name, p.user_id);
-      if (p.public_nickname) _addUniqueNick(p.public_nickname, p.user_id);
-    }
-    for (const rec of records) { if (rec.user_id && rec.nickname) _addUniqueNick(rec.nickname, rec.user_id); }
+    const profileNickMap = buildPlayParticipantNickMap(profiles);
+    const _nickUser = buildPlayParticipantNickMap(profiles, records);
     const esc = window.escH;
     const _me = window.getKakaoUser?.();
+    const reviewUserId = String(_me?.id || '');
+    const keepDrafts = body.dataset.reviewUserId === reviewUserId;
+    body.dataset.reviewUserId = reviewUserId;
     const isOwner = window.isOwner?.() || false;
     const center = body.getBoundingClientRect().left + body.clientWidth / 2;
     const visibleCard = [...body.children].find(card => card.getBoundingClientRect().right > center);
     const visibleRecordId = visibleCard?.querySelector('.pr-rec-row')?.dataset.id;
     const activeElement = body.contains(document.activeElement) ? document.activeElement : null;
     const activeAction = activeElement?.closest('.record-review-action');
-    const drafts = new Map([...body.querySelectorAll('.record-review-form')].map(form => {
+    const openForms = keepDrafts ? [...body.querySelectorAll('.record-review-form')] : [];
+    const drafts = new Map(openForms.map(form => {
       const action = form.parentElement;
       return [action.dataset.recordId, action];
     }));
@@ -1464,7 +1455,7 @@ async function initRecentPlay() {
                 ${playerHtml}
                 ${metaHtml}
                 ${reviewHtml}${linkedHtml}
-                ${buildRecordReviewAction(r, linkedComments)}
+                ${canWriteRecordReview(r, _me, profileNickMap) ? buildRecordReviewAction(r, linkedComments) : ''}
               </div>
             </div>
             ${photoHtml}
@@ -1579,6 +1570,11 @@ initRecentPlay();
 // message 리스너에서도 같은 타입을 받아 한 번 더 호출하지만 초기화 순서가 갈릴 수 있어
 // 여기서도 독립적으로 듣는다 — 두 번 불려도 재조회일 뿐 부작용 없음.
 window.addEventListener('cottage-record-changed', initRecentPlay);
+window.addEventListener('cottage-auth-changed', () => {
+  const body = document.getElementById('recentPlayBody');
+  const userId = String(window.getKakaoUser?.()?.id || '');
+  if (body?.dataset.reviewUserId != null && body.dataset.reviewUserId !== userId) initRecentPlay();
+});
 
 
 /* =========================
