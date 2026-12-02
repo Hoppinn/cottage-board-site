@@ -1411,23 +1411,22 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     });
   }
 
-  function renderGroupView(data, user) {
-    // 전체 기록 기준 game_id별 날짜순 누적 플레이 순서 계산
-    const _orderMap = new Map();
-    {
-      const _cnt = {};
-      [...data]
-        .sort((a, b) => {
-          const da = a.played_at || (a.created_at || '').slice(0, 10);
-          const db = b.played_at || (b.created_at || '').slice(0, 10);
-          return da < db ? -1 : da > db ? 1 : 0;
-        })
-        .forEach(r => {
-          if (!r.game_id) return;
-          _cnt[r.game_id] = (_cnt[r.game_id] || 0) + 1;
-          _orderMap.set(r.id, _cnt[r.game_id]);
-        });
+  function playSequenceByRecord(records) {
+    const sortDate = window.CottageDB.playRecordSortDate;
+    const totals = new Map();
+    const sequence = new Map();
+    // Preserve chronological entry order within each play date.
+    for (const record of _byEntryOrderAsc(records).sort((a, b) => sortDate(a).localeCompare(sortDate(b)))) {
+      if (!record.game_id) continue;
+      const number = (totals.get(record.game_id) || 0) + 1;
+      totals.set(record.game_id, number);
+      sequence.set(record.id, number);
     }
+    return sequence;
+  }
+
+  function renderGroupView(data, user) {
+    const _orderMap = playSequenceByRecord(data);
     // group_name → ym → date → records[]
     const groups = new Map();
     for (const r of data) {
@@ -1525,22 +1524,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
   }
 
   function renderDateView(data, user) {
-    // 전체 기록 기준 game_id별 날짜순 누적 플레이 순서 계산
-    const _orderMap = new Map();
-    {
-      const _cnt = {};
-      [...data]
-        .sort((a, b) => {
-          const da = a.played_at || (a.created_at || '').slice(0, 10);
-          const db = b.played_at || (b.created_at || '').slice(0, 10);
-          return da < db ? -1 : da > db ? 1 : 0;
-        })
-        .forEach(r => {
-          if (!r.game_id) return;
-          _cnt[r.game_id] = (_cnt[r.game_id] || 0) + 1;
-          _orderMap.set(r.id, _cnt[r.game_id]);
-        });
-    }
+    const _orderMap = playSequenceByRecord(data);
 
     // year/month → date → group_name → records[]
     const months = new Map();

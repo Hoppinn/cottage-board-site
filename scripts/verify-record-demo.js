@@ -66,6 +66,14 @@ async function main() {
     page.setDefaultTimeout(7000);
     page.on('dialog', dialog => dialog.accept());
     await page.goto(route);
+    const firstRecord = page.locator('.pr-rec-row[data-id="801"]');
+    const secondRecord = page.locator('.pr-rec-row[data-id="802"]');
+    await firstRecord.waitFor();
+    assert.equal(await firstRecord.locator('.pr-play-order').count(), 0);
+    assert.match(await secondRecord.locator('.pr-play-order').textContent(), /2번째 플레이/);
+    await page.getByRole('button', { name: '모임별', exact: true }).click();
+    assert.equal(await firstRecord.locator('.pr-play-order').count(), 0);
+    assert.match(await secondRecord.locator('.pr-play-order').textContent(), /2번째 플레이/);
     await page.getByRole('button', { name: '샘플 태그 알림' }).click();
     const alerts = page.locator('.notif-record-list');
     await alerts.locator('summary').click();
