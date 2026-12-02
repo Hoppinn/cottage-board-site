@@ -1044,7 +1044,7 @@ function buildRecordReviewAction(record, comments, user) {
   const ownComment = uid && comments.find(comment => String(comment.user_id) === uid);
   const ownText = ownComment?.comment_text || (isAuthor ? record.review_text : '');
   const label = ownText ? '내 게임평 수정' : record.review_text?.trim() || comments.length
-    ? '＋ 나도 게임평 쓰기' : '＋ 첫 게임평 쓰기';
+    ? '나도 게임평 쓰기' : '첫 게임평 쓰기';
   const esc = window.escH;
   return `<div class="record-review-action" data-game-id="${esc(gameKey)}" data-record-id="${esc(record.id)}"
     data-comment-id="${esc(ownComment?.id || '')}" data-edit-record="${isAuthor && !ownComment ? '1' : ''}"

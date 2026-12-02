@@ -9883,15 +9883,15 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   text-align: left;
 }
 .record-review-open {
-  margin-top: 4px;
-  padding: 4px 10px;
-  border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  background: var(--paper);
+  margin-top: 2px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
   font-family: inherit;
+  font-weight: 500;
   cursor: pointer;
 }
-.record-review-open[aria-expanded="true"] { border-color: transparent; padding-left: 0; }
+.record-review-open:hover { text-decoration: underline; }
 .record-review-form { margin-top: 6px; }
 .record-review-form textarea {
   display: block;
