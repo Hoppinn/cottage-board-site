@@ -771,7 +771,7 @@
     const user = window.getKakaoUser?.();
     panel.querySelectorAll('.pr-rec-row').forEach(row => {
       if (String(row.dataset.id) !== k) return;
-      const main = row.querySelector('.pr-focused-contributions') || row.querySelector('.pr-rec-main');
+      const main = row.querySelector('.pr-record-contributions');
       if (!main) return;
       if ([...main.querySelectorAll('[data-comment-id]')].some(el => el.dataset.commentId === String(comment.id))) return;
       const action = main.querySelector('.record-review-action');
@@ -1695,11 +1695,10 @@ const toggle = hd?.querySelector('.pr-session-toggle');
             <div class="pr-rec-main">
               ${focused ? '' : `<span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>`}
               <div class="pr-rec-meta">${dateline}</div>
-              ${focused ? '' : reviewHtml + linkedHtml + reviewAction}
             </div>
             ${moreMenu ? `<div class="pr-rec-actions">${moreMenu}</div>` : ''}
           </div>
-          ${focused ? `<div class="pr-focused-contributions">${photoHtml}${reviewHtml}${linkedHtml}${reviewAction}</div>` : photoHtml}
+          <div class="pr-record-contributions">${photoHtml}${reviewHtml}${linkedHtml}${reviewAction}</div>
         </div>`;
       }).join('');
 

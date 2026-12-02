@@ -1459,14 +1459,12 @@ async function initRecentPlay() {
             <div class="pr-rec-row-top">
               ${thumbHtml}
               <div class="pr-rec-main">
-                <span class="pr-rec-game">${esc(name)}</span>
+                <a class="pr-rec-game pr-rec-game-link" href="${recordHref}" aria-label="${esc(name)} 플레이 기록 보기">${esc(name)} <span aria-hidden="true">›</span></a>
                 ${playerHtml}
                 ${metaHtml}
-                ${reviewHtml}${linkedHtml}${reviewAction}
               </div>
             </div>
-            ${photoHtml}
-            <a class="pr-record-back" href="${recordHref}">해당 기록 보기 →</a>
+            <div class="pr-record-contributions">${photoHtml}${reviewHtml}${linkedHtml}${reviewAction}</div>
           </div>
         </div>`;
     }).join('');

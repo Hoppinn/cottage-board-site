@@ -9884,7 +9884,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 }
 .record-review-open {
   margin-top: 2px;
-  padding: 0 4px;
+  padding: 0;
   border: 0;
   background: transparent;
   font-family: inherit;
@@ -9911,11 +9911,33 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .sheet-record-photos { flex-basis: 100%; min-width: 0; }
 .pr-focused-record h2 { margin: 4px 0; }
 .pr-focused-record > p { margin: 4px 0 12px; color: var(--muted); }
-.pr-focused-contributions { min-width: 0; }
-.pr-focused-contributions .pr-rec-photo-wrap { margin: 8px 0 12px; }
+.pr-record-contributions { min-width: 0; }
+.pr-record-contributions .pr-rec-photo-wrap { margin: 8px 0 12px; }
 .sheet-comment-link-btn { min-height: 28px; }
 #sheetPhotoFileArea[hidden] { display: none; }
 .record-photo-target { display: block; }
 .pr-meta-grid input[type="checkbox"] { width: auto; padding: 0; }
 .notif-inline-link.notif-record-link { display: block; white-space: normal; margin-top: 4px; }
 .notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
+
+
+.sheet-record-picker { margin: 4px 0 8px; color: var(--text); }
+.sheet-record-picker > p { margin: 0 0 4px; font-size: 13px; }
+.sheet-record-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 2px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: transparent;
+  cursor: pointer;
+}
+.sheet-record-option strong { font-size: 13px; font-weight: 600; }
+.sheet-record-option small { display: block; margin-top: 2px; color: var(--muted); }
+.sheet-my-record-item[data-sheet-record-id] { scroll-margin-top: 64px; }

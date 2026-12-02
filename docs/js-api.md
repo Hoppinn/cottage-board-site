@@ -290,7 +290,7 @@ window.escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 | `_gameIds(gameKey)` | gameKey → `[gameKey]` 또는 `[gameKey, bggId]` 배열 반환. game_id가 gameKey와 BGG ID 두 가지로 저장될 수 있어 CottageDB 조회 시 배열로 전달하여 `.in()` 쿼리 처리 |
 | `_fetchGamePhotos(gameKey)` | 해당 게임 플레이 기록에서 사진 URL과 판 정보를 읽는다. 새 Storage 파일 경로에서 업로더를 확인하고 과거 형식은 기록 작성자를 사용한다. |
 | `buildRecordReviewAction(record, comments, user)` / `onOpenRecordReview(btn)` | 홈 최근 플레이·기록 보기·개별게임 기록의 공통 판별 게임평 버튼과 카드 안 작성 기능. 작성자가 이미 남긴 게임평은 편집할 수 있다. |
-| `onOpenCommentInput(btn)` / `onSubmitCommentModal()` | 판의 ⋯는 동일한 카드 안 작성 기능을 연다. 게임 전체에서 열면 참여한 판 하나를 선택하거나 여러 판 중에서 고른다. `게임에만 남기기`를 고를 수 있다. |
+| `onOpenCommentInput(btn)` / `onSubmitCommentModal()` | 판의 ⋯는 동일한 카드 안 작성 기능을 연다. 개별게임의 게임평 쓰기는 참여한 판 하나로 바로 이동하거나, 여러 판이면 버튼 아래의 선택 목록을 연다. 선택한 판의 카드 아래에서 글을 쓰며, `게임에만 남기기`는 선택 위치에 입력칸을 연다. |
 | `onLinkCommentToPlay(btn)` | 독립 게임평을 판별 선택창에 가져와 `linkCommentToRecord`로 연결한다. 플레이 기록이나 게임평을 새로 만들지 않는다. |
 | `onOpenPhotoInput(btn)` / `onSubmitPhotoModal()` | 판에서 열면 그 기록을, 게임 전체에서 열면 참여한 판 하나를 기본 선택한다. 여러 판일 때는 사용자가 대상을 확인한 뒤 파일을 고른다. 업로드한 파일은 `appendPlayRecordPhotos`로 추가한다. |
 | `window.refreshPlayRecordsBoard()` | 게시판 캐시를 무효화하고 열려 있으면 펼침과 스크롤을 보존해 다시 렌더한다. |

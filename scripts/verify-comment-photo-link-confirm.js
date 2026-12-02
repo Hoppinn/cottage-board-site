@@ -114,8 +114,8 @@ async function main() {
     assert.equal(await card.locator('.pr-rec-row').count(),1);
     assert.match(await card.innerText(), /페야의늪[\s\S]*52분[\s\S]*91 \/ 87점[\s\S]*기록자의 기존 게임평[\s\S]*다른 참여자가 먼저 남긴 게임평[\s\S]*나도 게임평 쓰기/);
     assert.equal(await card.locator('textarea').count(),0);
-    assert.equal(await card.locator('.pr-focused-contributions').evaluate(el => el.querySelector('.pr-rec-photo').compareDocumentPosition(el.querySelector('.pr-rec-review')) & Node.DOCUMENT_POSITION_FOLLOWING),4);
-    assert.equal(await card.locator('.pr-focused-contributions').evaluate(el => el.scrollWidth <= el.clientWidth + 2),true);
+    assert.equal(await card.locator('.pr-record-contributions').evaluate(el => el.querySelector('.pr-rec-photo').compareDocumentPosition(el.querySelector('.pr-rec-review')) & Node.DOCUMENT_POSITION_FOLLOWING),4);
+    assert.equal(await card.locator('.pr-record-contributions').evaluate(el => el.scrollWidth <= el.clientWidth + 2),true);
     const originalCount = rows.length;
     await card.getByRole('button',{name:/나도 게임평 쓰기/}).click();
     await card.getByRole('textbox',{name:'게임평',exact:true}).fill('테스트 게임평 "유지"');
@@ -186,7 +186,7 @@ async function main() {
     const recent = page.locator('#recentPlayBody');
     await recent.locator('.pr-rec-row[data-id="801"]').waitFor();
     const preview = recent.locator('.pr-rec-row[data-id="801"]');
-    assert.match(await preview.getByRole('link',{name:/해당 기록 보기/}).getAttribute('href'),/record=801/);
+    assert.match(await preview.getByRole('link',{name:/페야의늪 플레이 기록 보기/}).getAttribute('href'),/record=801/);
     assert.equal(await preview.getByRole('button',{name:/사진 추가/}).count(),0);
     assert.match(await preview.innerText(),/(테스트 게임평 "유지"|홈 카드에서 저장한 게임평)[\s\S]*내 게임평 수정/);
     await preview.locator('.pr-rec-thumb').click();
