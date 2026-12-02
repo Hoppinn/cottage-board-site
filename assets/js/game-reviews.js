@@ -165,6 +165,18 @@
     // embed 모드에선 띄우지 않는다(모달 안에 「돌아가기」가 뜨면 갈 곳이 없다).
     if (!embedded && !document.body.classList.contains('embed-mode')) window.renderCrossBackLink?.();
     const hashParams = new URLSearchParams(location.hash.slice(1));
+    const recordParam = params.get('record') ?? hashParams.get('record');
+    if (recordParam !== null) {
+      focusedRecordId = /^\d+$/.test(recordParam) ? recordParam : '';
+      if (!focusedRecordId) {
+        root.innerHTML = recordBackLink + '<p class="pr-empty">해당 플레이 기록을 찾을 수 없어요.</p>';
+        return;
+      }
+      document.title = '플레이 기록 상세 | 코티지보드';
+      root.innerHTML = '<div id="prPanelRecords" class="pr-panel is-active"></div>';
+      loadRecords();
+      return;
+    }
     const startInput = params.get('tab') === 'input' || hashParams.get('tab') === 'input';
     // ① embed는 홈의 프리로드(사용자가 연 적 없음)라 제외 — 열릴 땐 ③으로 잡힌다
     if (startInput && !embedded) trackRecordStart();
@@ -563,6 +575,8 @@
   let recordsLoaded = false;
   let recordsData = null;
   let currentView = 'date';
+  let focusedRecordId = '';
+  const recordBackLink = '<p><a href="?tab=records">← 전체 기록 보기</a></p>';
   // 회원 전체의 현재 닉네임·본명 → userId. loadRecords에서 1회 채운다(renderRecords는 7곳에서 불리는
   // 동기 재렌더라 그 안에서 조회하면 안 됨). 참여자 태그 클릭 진입점이 이 맵을 쓴다.
   let _profileNickMap = new Map();
@@ -592,7 +606,9 @@
 
     try {
       const [_recs, _profiles] = await Promise.all([
-        window.CottageDB.getAllPlayRecordsForHub(),
+        focusedRecordId
+          ? window.CottageDB.getPlayRecordById(focusedRecordId).then(record => record ? [record] : [])
+          : window.CottageDB.getAllPlayRecordsForHub(),
         window.CottageDB?.getAllProfiles?.() || Promise.resolve([]),
       ]);
       recordsData = _recs;
@@ -641,7 +657,9 @@
       renderRecords(recordsData);
     } catch (err) {
       console.error(err);
-      document.getElementById('prPanelRecords').innerHTML = '<p class="pr-empty">불러오기 실패</p>';
+      recordsLoaded = false;
+      recordsData = null;
+      panel.innerHTML = (focusedRecordId ? recordBackLink : '') + '<p class="pr-empty">불러오기 실패</p>';
     }
   }
 
@@ -743,7 +761,7 @@
     const user = window.getKakaoUser?.();
     panel.querySelectorAll('.pr-rec-row').forEach(row => {
       if (String(row.dataset.id) !== k) return;
-      const main = row.querySelector('.pr-rec-main');
+      const main = row.querySelector('.pr-focused-reviews') || row.querySelector('.pr-rec-main');
       if (!main) return;
       if (comment.id && main.querySelector(`.pr-rec-review-del[data-comment-id="${escH(String(comment.id))}"]`)) return;  // 중복 방지
       main.insertAdjacentHTML('beforeend', _linkedReviewHtml(comment, recordId, user));
@@ -1000,23 +1018,35 @@
       }
     }
 
-    const toggleHtml = `<div class="pr-view-toggle">
+    const toggleHtml = focusedRecordId ? recordBackLink : `<div class="pr-view-toggle">
       <button class="pr-vt-btn ${currentView === 'date' ? 'is-active' : ''}" data-view="date">날짜별</button>
       <button class="pr-vt-btn ${currentView === 'group' ? 'is-active' : ''}" data-view="group">모임별</button>
       <button class="pr-vt-btn ${currentView === 'game' ? 'is-active' : ''}" data-view="game">게임별</button>
     </div>`;
 
     if (!data?.length) {
-      panel.innerHTML = toggleHtml + '<p class="pr-empty">아직 기록이 없어요.</p>';
+      const message = focusedRecordId ? '해당 플레이 기록을 찾을 수 없어요.' : '아직 기록이 없어요.';
+      panel.innerHTML = toggleHtml + `<p class="pr-empty">${message}</p>`;
       bindToggle(panel);
       return;
     }
 
-    const contentHtml = currentView === 'date'
-      ? renderDateView(data, user)
-      : currentView === 'group'
-        ? renderGroupView(data, user)
-        : renderGameView(data, user);
+    let contentHtml;
+    if (focusedRecordId) {
+      const record = data[0];
+      const date = window.CottageDB.playRecordSortDate(record);
+      contentHtml = `<section class="pr-focused-record" aria-label="플레이 기록 상세">
+        <h2>${escH(getGameName(record.game_id))}</h2>
+        <p>${escH(formatKstDateWithDay(date))}</p>
+        ${buildSessionBody(data, user, new Map(), record.group_name || '모임 미선택', true)}
+      </section>`;
+    } else {
+      contentHtml = currentView === 'date'
+        ? renderDateView(data, user)
+        : currentView === 'group'
+          ? renderGroupView(data, user)
+          : renderGameView(data, user);
+    }
 
     panel.innerHTML = toggleHtml + contentHtml;
     // The first asynchronous data render must settle the default month after
@@ -1609,7 +1639,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     return html;
   }
 
-  function buildSessionBody(recs, user, orderMap = new Map(), moimLabel = '') {
+  function buildSessionBody(recs, user, orderMap = new Map(), moimLabel = '', focused = false) {
     // 이 날+이 모임 전체 캡션 — 게임별 행 메뉴가 아니라 날짜·모임 헤더(.pr-moim-header/.pr-sub-hd)의
     // ⋯ 메뉴에 심는다(2026-07-27 역할분리). 행마다의 캡션은 아래 각 행에서 [r] 하나로 따로 만든다.
     const _dayCaption = window.escAttr(window.buildRecordCaption?.(recs, getGameName) || '');
@@ -1670,13 +1700,15 @@ const toggle = hd?.querySelector('.pr-session-toggle');
           <div class="pr-rec-row-top">
             ${thumbHtml}
             <div class="pr-rec-main">
-              <span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>
+              ${focused ? '' : `<span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>`}
               <div class="pr-rec-meta">${dateline}</div>
-              ${reviewHtml}${linkedHtml}
+              ${focused ? '' : reviewHtml + linkedHtml}
             </div>
             ${moreMenu ? `<div class="pr-rec-actions">${moreMenu}</div>` : ''}
           </div>
           ${photoHtml}
+          ${focused ? `<div class="pr-focused-reviews">${reviewHtml}${linkedHtml}</div>
+            <button type="button" class="sheet-comment-write-btn" data-game-id="${escH(gameKey || r.game_id)}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)">게임평 쓰기</button>` : ''}
         </div>`;
       }).join('');
 

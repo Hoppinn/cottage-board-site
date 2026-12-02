@@ -9870,3 +9870,8 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 #introHardestAddModal {
   z-index: calc(var(--z-shelf) + 100);
 }
+
+.notif-inline-link.notif-record-link { display: block; white-space: normal; margin-top: 4px; }
+.notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
+.pr-focused-record > h2, .pr-focused-record > p { margin-inline: 12px; }
+.pr-focused-reviews { margin-top: 8px; }
