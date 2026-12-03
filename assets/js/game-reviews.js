@@ -1694,7 +1694,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         const _thumbKey = gameKey ? String(gameKey).replace(/'/g,"\\'") : '';
         const _thumbClick = _thumbKey ? `onclick="event.stopPropagation();openGameRecordSheet('${_thumbKey}')"` : '';
         const thumbHtml = realThumb
-          ? `<img class="pr-rec-thumb${gameKey ? ' pr-rec-thumb--link' : ''}" src="${escH(realThumb)}" alt="" loading="lazy" onerror="this.style.display='none'" ${_thumbClick}>`
+          ? `<img class="pr-rec-thumb${gameKey ? ' pr-rec-thumb--link' : ''}" src="${escH(realThumb)}" alt="" loading="lazy" onerror="this.hidden=true" ${_thumbClick}>`
           : (_thumbKey ? `<img class="pr-rec-thumb pr-rec-thumb--placeholder pr-rec-thumb--link" src="${GAME_LOGO_PLACEHOLDER}" alt="미보유 게임" loading="lazy" ${_thumbClick}>` : '');
         const scoreText = window.formatPlayScore?.(r.score_note) || '';
         const dlParts = [r.play_time_min ? `<span class="play-record-meta-time">${r.play_time_min}분</span>` : '', scoreText ? escH(scoreText) : ''].filter(Boolean);

@@ -22,24 +22,28 @@ async function render(url) {
   return { status, headers, body };
 }
 
-async function verifyReviewLayout(row, label) {
+async function verifyReviewLayout(row, isRecordList = false) {
   const layout = await row.evaluate(card => {
     const rect = selector => {
-      const { left, top, width, bottom } = card.querySelector(selector).getBoundingClientRect();
-      return { left, top, width, bottom };
+      const { left, right, top, bottom } = card.querySelector(selector).getBoundingClientRect();
+      return { left, right, top, bottom };
     };
     return {
       header: rect('.pr-rec-row-top'),
+      titleColumn: rect('.pr-rec-main'),
+      metadata: rect('.pr-rec-meta'),
       review: rect('.pr-rec-review'),
       write: rect('.record-review-open'),
       photos: rect('.pr-rec-photo-wrap'),
     };
   });
-  const { header, review, write, photos } = layout;
-  assert.ok(Math.abs(review.width - photos.width) < 1,
-    `${label}: review width ${review.width}px, photo area width ${photos.width}px`);
-  assert.ok(Math.abs(review.left - photos.left) < 1 && Math.abs(write.left - review.left) < 1, label);
-  assert.ok(header.bottom <= review.top && review.bottom <= write.top && write.bottom <= photos.top, label);
+  const { header, titleColumn, metadata, review, write, photos } = layout;
+  assert.ok(Math.abs(review.left - titleColumn.left) < 1, 'Review starts at the title column');
+  assert.ok(Math.abs(write.left - review.left) < 1, 'Write action starts at the review');
+  assert.ok(Math.abs(photos.left - header.left) < 1, 'Photos start at the card inset');
+  assert.ok(Math.abs(review.right - (isRecordList ? photos.right : titleColumn.right)) < 1);
+  if (isRecordList) assert.ok(review.right > titleColumn.right && header.bottom <= review.top);
+  assert.ok(metadata.bottom <= review.top && review.bottom <= write.top && write.bottom <= photos.top);
 }
 
 async function main() {
@@ -90,7 +94,7 @@ async function main() {
     await card.locator('.pr-rec-review').first().waitFor();
     await card.locator('.pr-rec-photo').first().waitFor();
     await card.getByText(/테스트회원/).first().waitFor();
-    await verifyReviewLayout(card, 'Home');
+    await verifyReviewLayout(card);
     const originalRecords = await page.evaluate(() => window.CottageDB.getAllPlayRecordsForHub());
     await page.locator('#recentPlayNext').click();
     const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
@@ -202,7 +206,11 @@ async function main() {
     await page.getByRole('link', { name: '← 전체 기록 보기' }).click();
     const boardRow = page.locator('#prPanelRecords .pr-rec-row[data-id="802"]');
     await boardRow.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
-    await verifyReviewLayout(boardRow, 'Record list');
+    await verifyReviewLayout(boardRow, true);
+    const boardThumb = boardRow.locator('.pr-rec-thumb');
+    await boardThumb.evaluate(thumb => { thumb.hidden = true; });
+    await verifyReviewLayout(boardRow, true);
+    await boardThumb.evaluate(thumb => { thumb.hidden = false; });
     await boardRow.getByRole('button', { name: '나도 게임평 쓰기' }).click();
     await boardRow.getByRole('textbox', { name: '게임평' }).waitFor();
 
