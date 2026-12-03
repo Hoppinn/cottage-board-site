@@ -9896,12 +9896,6 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .record-review-open:hover { text-decoration: underline; }
 .record-review-form { margin: 4px 0 8px; }
 .record-review-error { margin: 4px 0; font-size: 13px; color: var(--text-dark); }
-.record-review-open.sheet-review-game-only {
-  min-height: 32px;
-  padding-inline: 6px;
-  font-size: 12px;
-  white-space: nowrap;
-}
 .sheet-review-record-picker {
   margin: 4px 0 8px;
   padding: 0 12px;

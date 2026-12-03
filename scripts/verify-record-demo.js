@@ -78,13 +78,14 @@ async function main() {
     const recordsSection = sections.locator('[id^=sheetPlayWidget]');
     assert.doesNotMatch(await recordsSection.innerText(), /다른 전략|마지막 라운드|이 판에 게임평 쓰기/);
     const reviewButton = sections.getByRole('button', { name: '게임평 쓰기', exact: true });
-    const picker = sections.getByRole('group', { name: '플레이 기록 선택' });
+    const picker = sections.getByRole('group', { name: '게임평을 남길 곳 선택' });
     const pickerInput = picker.getByRole('textbox', { name: '게임평' });
     const originalUrl = page.url();
+    assert.equal(await sections.getByRole('button', { name: '게임에만 남기기', exact: true }).count(), 0);
     await reviewButton.click();
-    await picker.getByText('게임평을 쓸 판을 고르세요', { exact: true }).waitFor();
+    await picker.getByText('게임평을 남길 곳을 고르세요', { exact: true }).waitFor();
     const choicesInSheet = picker.getByRole('button');
-    assert.deepEqual(await choicesInSheet.allTextContents(), ['2026.11.28 · 두 번째 기록자님 기록', '2026.11.28 · 첫 번째 기록자님 기록']);
+    assert.deepEqual(await choicesInSheet.allTextContents(), ['2026.11.28 · 두 번째 기록자님 기록', '2026.11.28 · 첫 번째 기록자님 기록', '게임에만 남기기']);
     const buttonBox = await reviewButton.boundingBox();
     const pickerBox = await picker.boundingBox();
     const gap = pickerBox.y - buttonBox.y - buttonBox.height;
@@ -105,6 +106,9 @@ async function main() {
     const saved = sheetReview.comments.find(comment => comment.comment_text === '개별게임에서 선택한 판에 남긴 게임평');
     assert.equal(saved.record_id, '801');
     await reviewButton.click();
+    await picker.getByRole('button', { name: '게임에만 남기기' }).waitFor();
+    assert.deepEqual(await choicesInSheet.allTextContents(), ['2026.11.28 · 두 번째 기록자님 기록', '게임에만 남기기']);
+    await choicesInSheet.first().click();
     await pickerInput.waitFor();
     assert.equal(await picker.locator('.record-review-action').getAttribute('data-record-id'), '802');
     assert.equal(page.url(), originalUrl);
@@ -263,7 +267,8 @@ async function main() {
     assert.equal(await recordsSection.getByRole('link', { name: /게임평/ }).count(), 0);
     await recordsSection.locator('.sheet-my-record-item').first().getByRole('button', { name: '사진 추가' }).click();
     assert.equal(await recordsSection.getByRole('link', { name: /게임평/ }).count(), 0);
-    await sections.getByRole('button', { name: '게임에만 남기기', exact: true }).click();
+    await reviewButton.click();
+    await picker.getByRole('button', { name: '게임에만 남기기', exact: true }).click();
     const modal = page.locator('#sheetCommentModal');
     await modal.locator('#sheetCommentModalInput').fill('판과 연결하지 않는 게임평');
     assert.equal(await modal.locator('#sheetCommentPlayLink').isVisible(), false);
@@ -287,6 +292,9 @@ async function main() {
     await reviewButton.click();
     await switchDemoUser({ id: '999', nickname: '다른 회원' });
     await reviewButton.click();
+    await picker.getByRole('button', { name: '게임에만 남기기', exact: true }).waitFor();
+    assert.equal(await picker.getByRole('button').count(), 1);
+    await picker.getByRole('button', { name: '게임에만 남기기', exact: true }).click();
     await modal.locator('#sheetCommentModalInput').waitFor();
     await modal.getByText('게임에만 남기기', { exact: true }).waitFor();
     assert.equal(await picker.count(), 0);

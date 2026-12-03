@@ -1236,11 +1236,10 @@ function openGameRecordSheet(gameKey) {
         <div class="sheet-comments-header">
           <span class="sheet-comments-count-label" id="sheetCommentsCount-${gameKey}">게임평</span>
           <div class="sheet-comments-header-right">
-            <button class="record-review-open sheet-review-game-only" data-game-id="${window.escH(gameKey)}" onclick="onOpenCommentInput(this, true)" type="button">게임에만 남기기</button>
             <button class="sheet-comment-write-btn" data-game-id="${window.escH(gameKey)}" onclick="onChooseReviewRecord(this)" type="button" aria-expanded="false" aria-controls="sheetReviewRecordPicker">게임평 쓰기</button>
           </div>
         </div>
-        <div id="sheetReviewRecordPicker" class="sheet-review-record-picker" role="group" aria-label="플레이 기록 선택" hidden></div>
+        <div id="sheetReviewRecordPicker" class="sheet-review-record-picker" role="group" aria-label="게임평을 남길 곳 선택" hidden></div>
         <div class="sheet-comments-list" id="sheetCommentsList-${gameKey}">
           <span class="sheet-comments-empty">불러오는 중...</span>
         </div>
@@ -2282,6 +2281,18 @@ function onChooseReviewRecord(button) {
     const user = window.getKakaoUser();
     const userId = String(user.id);
     const isCurrentUser = () => button.isConnected && String(window.getKakaoUser?.()?.id || '') === userId;
+    const appendGameOnlyChoice = () => {
+      const gameOnly = document.createElement('button');
+      gameOnly.className = 'sheet-review-record-choice';
+      gameOnly.type = 'button';
+      gameOnly.textContent = '게임에만 남기기';
+      gameOnly.addEventListener('click', () => {
+        setOpen(false);
+        if (isCurrentUser()) onOpenCommentInput(button, true);
+      });
+      picker.append(gameOnly);
+      setOpen(true);
+    };
     button.disabled = true;
     try {
       const db = window.CottageDB;
@@ -2292,22 +2303,12 @@ function onChooseReviewRecord(button) {
       if (!isCurrentUser()) return;
       const people = buildPlayParticipantNickMap(profiles);
       const eligible = records.filter(record => canWriteRecordReview(record, user, people));
-      if (!eligible.length) {
-        onOpenCommentInput(button, true);
-        return;
-      }
       const existing = await db.getRecordComments(eligible.map(record => record.id), { userId });
       if (!isCurrentUser()) return;
       const reviewed = new Set(existing.map(comment => String(comment.record_id)));
       const candidates = eligible.filter(record =>
         !reviewed.has(String(record.id)) && !(isPlayRecordAuthor(record, userId, people) && record.review_text?.trim())
       );
-      if (!candidates.length) {
-        picker.innerHTML = '<p role="status">참여한 판에는 이미 게임평을 남겼어요. 아래 게임평 목록에서 수정할 수 있어요.</p>';
-        setOpen(true);
-        return;
-      }
-
       const sortDate = db.playRecordSortDate;
       candidates.sort((a, b) => sortDate(b).localeCompare(sortDate(a)) ||
         String(b.created_at || '').localeCompare(String(a.created_at || '')));
@@ -2322,39 +2323,35 @@ function onChooseReviewRecord(button) {
       };
       const writeOnRecord = (record, index) => {
         if (!isCurrentUser()) { setOpen(false); return; }
-        const gameOnlyButton = button.parentElement.querySelector('.sheet-review-game-only');
         picker.innerHTML = `<div class="record-review-action" data-record-id="${esc(record.id)}">
           <p class="sheet-review-record-context">${esc(labelFor(record, index))}</p>
         </div>`;
         setOpen(true);
         button.disabled = true;
-        gameOnlyButton.disabled = true;
         openRecordReviewForm(picker.firstElementChild, () => {
           setOpen(false);
           picker.replaceChildren();
           button.disabled = false;
-          gameOnlyButton.disabled = false;
           button.focus({ preventScroll: true });
         }, { firstReviewOnly: true });
       };
 
-      if (candidates.length === 1) {
-        writeOnRecord(candidates[0], 0);
-        return;
-      }
-      picker.innerHTML = '<p class="sheet-review-record-prompt">게임평을 쓸 판을 고르세요</p>' +
-        candidates.map((record, index) =>
-          `<button class="sheet-review-record-choice" type="button">${esc(labelFor(record, index))}</button>`
-        ).join('');
+      const prompt = candidates.length
+        ? '<p class="sheet-review-record-prompt">게임평을 남길 곳을 고르세요</p>'
+        : (eligible.length ? '<p role="status">참여한 판에는 이미 게임평을 남겼어요. 아래 게임평 목록에서 수정할 수 있어요.</p>' : '');
+      const choices = candidates.map((record, index) =>
+        `<button class="sheet-review-record-choice" type="button">${esc(labelFor(record, index))}</button>`
+      ).join('');
+      picker.innerHTML = prompt + choices;
       picker.querySelectorAll('.sheet-review-record-choice').forEach((choice, index) => {
         choice.addEventListener('click', () => writeOnRecord(candidates[index], index));
       });
-      setOpen(true);
+      appendGameOnlyChoice();
     } catch (error) {
       console.error('[게임평을 쓸 판 조회]', error);
       if (!isCurrentUser()) return;
       picker.innerHTML = '<p role="status">플레이 기록을 불러오지 못했어요. 다시 시도해 주세요.</p>';
-      setOpen(true);
+      appendGameOnlyChoice();
     } finally {
       button.disabled = !!picker.querySelector('.record-review-form');
     }
