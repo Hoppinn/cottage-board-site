@@ -433,6 +433,7 @@ async function main() {
       await checked.waitFor();
       assert.ok(await checked.isChecked());
       assert.equal(await name.inputValue(), startingName);
+      assert.equal(await name.getAttribute('placeholder'), '새 모임을 추가하세요');
       await toggle.click();
       const club = choices.getByRole('button', { name: '코티지보드 동호회', exact: true });
       await club.waitFor();
@@ -458,6 +459,14 @@ async function main() {
     await page.getByRole('button', { name: '기록 입력', exact: true }).click();
     const inputPanel = page.locator('#prPanelInput');
     const groupInput = await checkGroupPicker(inputPanel);
+    await page.locator('#prPanelRecords .pr-rec-row[data-id="802"]').waitFor({ state: 'attached' });
+    await groupInput.checked.uncheck();
+    await inputPanel.getByRole('button', { name: /최신 기록 \(모임·인원·참여자\)/ }).click();
+    await inputPanel.getByRole('button', { name: /코티지보드 동호회 · 2명 · 두 번째 기록자, 테스트회원/ }).click();
+    assert.ok(await groupInput.checked.isChecked());
+    assert.equal(await groupInput.name.inputValue(), '코티지보드 동호회');
+    assert.equal(await inputPanel.locator('.pr-count-btn.is-on').innerText(), '2명');
+    assert.match(await inputPanel.locator('.pr-names').inputValue(), /두 번째 기록자/);
     await groupInput.name.fill('');
     await inputPanel.locator('.pr-game-name').fill('검사용 모임 선택');
     await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();

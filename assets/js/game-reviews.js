@@ -231,7 +231,7 @@
 
   // rowIdx는 호출자(renderInputPanel)가 증가시켜 넘긴다. 1번 행에만 '최신 기록' 버튼이
   // 붙으므로, 행을 비우고 다시 시작할 때는 호출자가 카운터도 되돌려야 한다(resetRows).
-  function _buildGameRow(rowIdx, focusInput) {
+  function _buildGameRow(rowIdx, focusInput, group) {
     const div = document.createElement('div');
     div.className = 'pr-game-row';
     div.dataset.row = rowIdx;
@@ -244,7 +244,7 @@
         <button class="pr-rm-btn" type="button" title="삭제">✕</button>
       </div>
       ${rowIdx === 1
-        ? `<div class="pr-last-record-wrap"><button class="pr-same-as-above-btn pr-last-record-btn" type="button">↑ 최신 기록 (인원·참여자)</button><div class="pr-last-record-menu" hidden></div></div>`
+        ? `<div class="pr-last-record-wrap"><button class="pr-same-as-above-btn pr-last-record-btn" type="button">↑ 최신 기록 (모임·인원·참여자)</button><div class="pr-last-record-menu" hidden></div></div>`
         : `<button class="pr-same-as-above-btn" type="button">↑ 위와 동일 (인원·참여자)</button>`}
       <div class="pr-detail-grid">
         <div>
@@ -363,14 +363,16 @@
           e.stopPropagation();
           if (!menu) return;
           if (!menu.hidden) { closeMenu(); return; }
-          if (!_prRecents.length) return;
-          menu.innerHTML = _prRecents.map((rec, i) =>
+          const recentSetups = _prRecents;
+          if (!recentSetups.length) return;
+          menu.innerHTML = recentSetups.map((rec, i) =>
             `<button class="pr-last-record-item" type="button" data-i="${i}">${escH(rec.group || '그룹없음')} · ${rec.count || '?'}명${rec.names ? ' · ' + escH(rec.names) : ''}</button>`
           ).join('');
           menu.querySelectorAll('.pr-last-record-item').forEach(item => {
             item.addEventListener('click', ev => {
               ev.stopPropagation();
-              const rec = _prRecents[Number(item.dataset.i)];
+              const rec = recentSetups[Number(item.dataset.i)];
+              if (rec.group?.trim()) group.reset(rec.group.trim());
               fillCountAndNames(rec.count, rec.names);
               closeMenu();
             });
@@ -444,14 +446,14 @@
       <button class="pr-add-btn" id="prAddBtn" type="button">+ 게임 추가</button>
       <button class="pr-submit-btn" id="prSaveBtn" type="button">저장하기</button>`;
 
+    const group = window.bindPlayGroupField(panel.querySelector('.play-record-group'), () => _prGroups);
+    group.reset(inputGroupName);
+
     let rowIdx = 0;
-    const addRow = focusInput => _buildGameRow(++rowIdx, focusInput);
+    const addRow = focusInput => _buildGameRow(++rowIdx, focusInput, group);
     // 저장 후엔 행을 1번부터 다시 시작 — 안 그러면 새 첫 행이 2번째 이상으로 취급돼
     // '최신 기록' 대신 '위와 동일'(위에 행이 없어 눌러도 무동작)이 붙는다.
     const resetRows = () => { rowIdx = 0; addRow(false); };
-
-    const group = window.bindPlayGroupField(panel.querySelector('.play-record-group'), () => _prGroups);
-    group.reset(inputGroupName);
 
     addRow(false);
 
