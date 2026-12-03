@@ -87528,8 +87528,8 @@ const gameData = {
       ],
       "summaryKo": "",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "교통사고를 당한 탐정이 익숙하면서도 낯선 세계에서 눈을 뜹니다. 그곳에서 한 여성의 죽음을 조사하며 자신이 이 세계에 오게 된 이유를 추적합니다.\n<a href=\"https://www.murmynow.com/goods/goods_view.php?goodsNo=1000001021\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -87616,8 +87616,8 @@ const gameData = {
       ],
       "summaryKo": "",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "폐교가 된 옛 학교가 다시 학생들로 가득했던 모습으로 돌아옵니다. 한 소녀가 세상을 떠난 날에 도착한 당신은 그날의 단서를 모아 사건을 다시 들여다봅니다.\n<a href=\"https://www.murmynow.com/goods/goods_view.php?goodsNo=1000000320\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -87704,8 +87704,8 @@ const gameData = {
       ],
       "summaryKo": "",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "한국대학교 미스터리 동아리의 회장이 연설 도중 쓰러져 숨집니다. 동아리 안팎의 관계와 사건 당일의 행적을 대조해 진상을 밝혀보세요. 《숨겨진 이야기 H》를 먼저 플레이하는 것을 권장합니다.\n<a href=\"https://www.funhero.co.kr/store/segame.php?category_info_id=84&amp;page=4&amp;store_id=69\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -87794,8 +87794,8 @@ const gameData = {
       ],
       "summaryKo": "",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "묵는 사람 앞에 원혼이 나타난다는 소문이 도는 유각관. 일행을 모은 주최자가 방에서 숨진 채 발견되자, 그곳에 모인 사람들은 각자의 기억을 맞춰 사건의 진상을 파헤칩니다.\n<a href=\"https://murmyhada.com/boardgames/s/2096xnel\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -87882,8 +87882,8 @@ const gameData = {
       ],
       "summaryKo": "",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "1950년대 쿠치나시 마을에서는 새의 모습을 한 신을 섬깁니다. 촌장 자리를 잇는 의식으로 신당에서 홀로 밤을 보낸 후계자가 아침에 숨진 채 발견되고, 마을 사람들은 그날 밤에 무슨 일이 있었는지 추적합니다.\n<a href=\"https://mummyrok.vercel.app/mysteries/c9ebd817-dd18-41c0-a53e-95af450fac94\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -87970,8 +87970,8 @@ const gameData = {
       ],
       "summaryKo": "",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "정체불명의 H 바이러스가 세계를 뒤흔든 가운데, 치료제를 연구하던 의사가 살해됩니다. 흩어진 증언과 단서를 모아 의사의 죽음과 연구에 얽힌 진실을 밝혀보세요.\n<a href=\"https://murmyhada.com/boardgames/s/7028ps1u\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
