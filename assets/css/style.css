@@ -8273,7 +8273,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-session-thumb--link:hover { opacity: 1; }
 .pr-rec-thumb--link { cursor: pointer; }
 .pr-rec-thumb--link:hover { opacity: 0.85; }
-.pr-rec-thumb { width: var(--pr-rec-thumb-size); height: var(--pr-rec-thumb-size); object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+.pr-rec-thumb { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
 /* 미보유 게임(표지 없음) 플레이스홀더 — 게임시트 썸네일(.sheet-thumb/.sheet-sticky-thumb)과 동일 스타일(contain+베이지) */
 .pr-rec-thumb--placeholder,
 .pr-game-thumb--placeholder { object-fit: contain; background: #f5eee2; }
@@ -8323,19 +8323,15 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-sub-body { display: none; }
 .pr-sub-session.is-open .pr-sub-body { display: block; }
 
-.pr-rec-row { --pr-rec-thumb-size: 38px; --pr-rec-header-gap: 8px; display: flex; flex-direction: column; padding: 11px 16px; border-bottom: 1px solid #ece7de; gap: 0; background: #fff; }
+.pr-rec-row { display: flex; flex-direction: column; padding: 11px 16px; border-bottom: 1px solid #ece7de; gap: 0; background: #fff; }
 .pr-rec-row:last-child { border-bottom: none; }
 .pr-rec-row:hover { background: #fdfaf6; }
-.pr-rec-row-top { display: flex; align-items: flex-start; gap: var(--pr-rec-header-gap); }
+.pr-rec-row-top { display: flex; align-items: flex-start; gap: 8px; }
 .pr-rec-main { flex: 1; min-width: 0; }
 .pr-rec-game { font-size: 15px; font-weight: 700; color: #1a1a1a; margin-bottom: 2px; display: block; }
 .pr-play-order{font-size:11px;color:var(--muted,#888);font-weight:400;}
 .pr-rec-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .pr-rec-review { position: relative; font-size: 13px; color: var(--text); margin: 8px 0 0; line-height: 1.6; white-space: pre-wrap; border-left: 3px solid var(--review-accent); padding-left: 10px; }
-.pr-rec-row:has(> .pr-rec-row-top > .pr-rec-thumb:not([hidden])) > .pr-rec-reviews {
-  margin-inline-start: calc(var(--pr-rec-thumb-size) + var(--pr-rec-header-gap));
-}
-.pr-rec-reviews > .pr-rec-review { word-break: keep-all; overflow-wrap: anywhere; }
 /* 한 기록에 게임평이 여러 개 쌓이면(뽁님 게임평 등, 014) 서로 뭉쳐 보이므로 간격을 넓혀 분리 */
 .pr-rec-review + .pr-rec-review { margin-top: 13px; }
 .pr-rec-review--managed { padding-right: 22px; }
@@ -9615,8 +9611,8 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   .pr-sub-date{ font-size:26px; }
   .pr-sub-summary{ font-size:18px; }
   .pr-sub-arrow{ font-size:19px; }
-  .pr-rec-row{ --pr-rec-thumb-size: 64px; padding:14px 19px; }
-  .pr-rec-thumb{ border-radius:10px; }
+  .pr-rec-row{ padding:14px 19px; }
+  .pr-rec-thumb{ width:64px; height:64px; border-radius:10px; }
   .pr-rec-game{ font-size:28px; }
   .pr-rec-review{ font-size:19px; }
   .pr-rec-tag{ font-size:18px; padding:5px 14px; }
