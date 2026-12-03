@@ -1,0 +1,32 @@
+{
+  "이-세계에-오신-것을-환영합니다": {
+    "minPlayers": 4,
+    "maxPlayers": 4,
+    "playingTime": 150
+  },
+  "0719-낙하를-향하는-두-개의-수": {
+    "minPlayers": 4,
+    "maxPlayers": 4,
+    "playingTime": 120
+  },
+  "개화-꽃피우다": {
+    "minPlayers": 4,
+    "maxPlayers": 4,
+    "playingTime": 180
+  },
+  "유각관의-살인": {
+    "minPlayers": 6,
+    "maxPlayers": 6,
+    "playingTime": 120
+  },
+  "괴조는-깊은-탄식의-끝에": {
+    "minPlayers": 4,
+    "maxPlayers": 4,
+    "playingTime": 120
+  },
+  "숨겨진-이야기-H": {
+    "minPlayers": 4,
+    "maxPlayers": 4,
+    "playingTime": 120
+  }
+}

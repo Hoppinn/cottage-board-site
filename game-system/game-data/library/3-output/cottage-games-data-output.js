@@ -87466,6 +87466,512 @@ const gameData = {
       "boardId": "섀클턴베이스기업확장포함"
     },
     "abbr": "섀클"
+  },
+  "이-세계에-오신-것을-환영합니다": {
+    "id": "이-세계에-오신-것을-환영합니다",
+    "title": {
+      "display": "이 세계에 오신 것을 환영합니다",
+      "owned": "이 세계에 오신 것을 환영합니다",
+      "bgg": ""
+    },
+    "bgg": {
+      "id": "",
+      "matchStatus": "no-bgg",
+      "year": "",
+      "rating": 0,
+      "weight": 0,
+      "minPlayers": 4,
+      "maxPlayers": 4,
+      "bestPlayers": [],
+      "recommendedPlayers": [],
+      "notRecommendedPlayers": [],
+      "playingTime": 150,
+      "minPlayTime": 0,
+      "maxPlayTime": 0,
+      "categories": [],
+      "categoriesKo": [],
+      "mechanics": [],
+      "mechanicsKo": [],
+      "designers": [],
+      "description": "",
+      "descriptionKo": ""
+    },
+    "cottage": {
+      "status": "active",
+      "shelfGroupId": "murder_mystery",
+      "shelfLabel": "머더미스터리",
+      "shelfFullLabel": "머더미스터리",
+      "difficultyId": "",
+      "difficultyWeight": 0,
+      "moodTags": [
+        "immersive"
+      ],
+      "playTags": [],
+      "situationTags": [
+        "group",
+        "long_stay"
+      ],
+      "interactionTags": [],
+      "relationshipTags": [],
+      "manualTags": [],
+      "autoTags": [
+        "immersive",
+        "group",
+        "long_stay"
+      ],
+      "displayTags": [
+        "빠져들게"
+      ],
+      "summaryKo": "",
+      "comment": {
+        "text": "",
+        "source": "none"
+      },
+      "ruleSummary": {
+        "text": "",
+        "source": "none"
+      },
+      "recommendPoint": {
+        "text": "",
+        "source": "none"
+      },
+      "caution": "",
+      "youtubeUrl": ""
+    },
+    "images": {
+      "main": "",
+      "thumbnail": "",
+      "source": "none",
+      "type": "jpg"
+    },
+    "community": {
+      "reviewEnabled": true,
+      "ratingEnabled": true,
+      "boardId": "이-세계에-오신-것을-환영합니다"
+    },
+    "abbr": "이 "
+  },
+  "0719-낙하를-향하는-두-개의-수": {
+    "id": "0719-낙하를-향하는-두-개의-수",
+    "title": {
+      "display": "0719: 낙하를 향하는 두 개의 수",
+      "owned": "0719: 낙하를 향하는 두 개의 수",
+      "bgg": ""
+    },
+    "bgg": {
+      "id": "",
+      "matchStatus": "no-bgg",
+      "year": "",
+      "rating": 0,
+      "weight": 0,
+      "minPlayers": 4,
+      "maxPlayers": 4,
+      "bestPlayers": [],
+      "recommendedPlayers": [],
+      "notRecommendedPlayers": [],
+      "playingTime": 120,
+      "minPlayTime": 0,
+      "maxPlayTime": 0,
+      "categories": [],
+      "categoriesKo": [],
+      "mechanics": [],
+      "mechanicsKo": [],
+      "designers": [],
+      "description": "",
+      "descriptionKo": ""
+    },
+    "cottage": {
+      "status": "active",
+      "shelfGroupId": "murder_mystery",
+      "shelfLabel": "머더미스터리",
+      "shelfFullLabel": "머더미스터리",
+      "difficultyId": "",
+      "difficultyWeight": 0,
+      "moodTags": [
+        "immersive"
+      ],
+      "playTags": [],
+      "situationTags": [
+        "group",
+        "long_stay"
+      ],
+      "interactionTags": [],
+      "relationshipTags": [],
+      "manualTags": [],
+      "autoTags": [
+        "immersive",
+        "group",
+        "long_stay"
+      ],
+      "displayTags": [
+        "빠져들게"
+      ],
+      "summaryKo": "",
+      "comment": {
+        "text": "",
+        "source": "none"
+      },
+      "ruleSummary": {
+        "text": "",
+        "source": "none"
+      },
+      "recommendPoint": {
+        "text": "",
+        "source": "none"
+      },
+      "caution": "",
+      "youtubeUrl": ""
+    },
+    "images": {
+      "main": "",
+      "thumbnail": "",
+      "source": "none",
+      "type": "jpg"
+    },
+    "community": {
+      "reviewEnabled": true,
+      "ratingEnabled": true,
+      "boardId": "0719-낙하를-향하는-두-개의-수"
+    },
+    "abbr": "07"
+  },
+  "개화-꽃피우다": {
+    "id": "개화-꽃피우다",
+    "title": {
+      "display": "개화: 꽃피우다",
+      "owned": "개화: 꽃피우다",
+      "bgg": ""
+    },
+    "bgg": {
+      "id": "",
+      "matchStatus": "no-bgg",
+      "year": "",
+      "rating": 0,
+      "weight": 0,
+      "minPlayers": 4,
+      "maxPlayers": 4,
+      "bestPlayers": [],
+      "recommendedPlayers": [],
+      "notRecommendedPlayers": [],
+      "playingTime": 180,
+      "minPlayTime": 0,
+      "maxPlayTime": 0,
+      "categories": [],
+      "categoriesKo": [],
+      "mechanics": [],
+      "mechanicsKo": [],
+      "designers": [],
+      "description": "",
+      "descriptionKo": ""
+    },
+    "cottage": {
+      "status": "active",
+      "shelfGroupId": "murder_mystery",
+      "shelfLabel": "머더미스터리",
+      "shelfFullLabel": "머더미스터리",
+      "difficultyId": "",
+      "difficultyWeight": 0,
+      "moodTags": [
+        "immersive"
+      ],
+      "playTags": [],
+      "situationTags": [
+        "group",
+        "long_stay"
+      ],
+      "interactionTags": [],
+      "relationshipTags": [],
+      "manualTags": [],
+      "autoTags": [
+        "immersive",
+        "group",
+        "long_stay"
+      ],
+      "displayTags": [
+        "빠져들게"
+      ],
+      "summaryKo": "",
+      "comment": {
+        "text": "",
+        "source": "none"
+      },
+      "ruleSummary": {
+        "text": "",
+        "source": "none"
+      },
+      "recommendPoint": {
+        "text": "",
+        "source": "none"
+      },
+      "caution": "",
+      "youtubeUrl": ""
+    },
+    "images": {
+      "main": "",
+      "thumbnail": "",
+      "source": "none",
+      "type": "jpg"
+    },
+    "community": {
+      "reviewEnabled": true,
+      "ratingEnabled": true,
+      "boardId": "개화-꽃피우다"
+    },
+    "abbr": "개화"
+  },
+  "유각관의-살인": {
+    "id": "유각관의-살인",
+    "title": {
+      "display": "유각관의 살인",
+      "owned": "유각관의 살인",
+      "bgg": ""
+    },
+    "bgg": {
+      "id": "",
+      "matchStatus": "no-bgg",
+      "year": "",
+      "rating": 0,
+      "weight": 0,
+      "minPlayers": 6,
+      "maxPlayers": 6,
+      "bestPlayers": [],
+      "recommendedPlayers": [],
+      "notRecommendedPlayers": [],
+      "playingTime": 120,
+      "minPlayTime": 0,
+      "maxPlayTime": 0,
+      "categories": [],
+      "categoriesKo": [],
+      "mechanics": [],
+      "mechanicsKo": [],
+      "designers": [],
+      "description": "",
+      "descriptionKo": ""
+    },
+    "cottage": {
+      "status": "active",
+      "shelfGroupId": "murder_mystery",
+      "shelfLabel": "머더미스터리",
+      "shelfFullLabel": "머더미스터리",
+      "difficultyId": "",
+      "difficultyWeight": 0,
+      "moodTags": [
+        "immersive"
+      ],
+      "playTags": [],
+      "situationTags": [
+        "group",
+        "large_group",
+        "long_stay"
+      ],
+      "interactionTags": [],
+      "relationshipTags": [],
+      "manualTags": [],
+      "autoTags": [
+        "immersive",
+        "group",
+        "large_group",
+        "long_stay"
+      ],
+      "displayTags": [
+        "빠져들게"
+      ],
+      "summaryKo": "",
+      "comment": {
+        "text": "",
+        "source": "none"
+      },
+      "ruleSummary": {
+        "text": "",
+        "source": "none"
+      },
+      "recommendPoint": {
+        "text": "",
+        "source": "none"
+      },
+      "caution": "",
+      "youtubeUrl": ""
+    },
+    "images": {
+      "main": "",
+      "thumbnail": "",
+      "source": "none",
+      "type": "jpg"
+    },
+    "community": {
+      "reviewEnabled": true,
+      "ratingEnabled": true,
+      "boardId": "유각관의-살인"
+    },
+    "abbr": "유각"
+  },
+  "괴조는-깊은-탄식의-끝에": {
+    "id": "괴조는-깊은-탄식의-끝에",
+    "title": {
+      "display": "괴조는 깊은 탄식의 끝에",
+      "owned": "괴조는 깊은 탄식의 끝에",
+      "bgg": ""
+    },
+    "bgg": {
+      "id": "",
+      "matchStatus": "no-bgg",
+      "year": "",
+      "rating": 0,
+      "weight": 0,
+      "minPlayers": 4,
+      "maxPlayers": 4,
+      "bestPlayers": [],
+      "recommendedPlayers": [],
+      "notRecommendedPlayers": [],
+      "playingTime": 120,
+      "minPlayTime": 0,
+      "maxPlayTime": 0,
+      "categories": [],
+      "categoriesKo": [],
+      "mechanics": [],
+      "mechanicsKo": [],
+      "designers": [],
+      "description": "",
+      "descriptionKo": ""
+    },
+    "cottage": {
+      "status": "active",
+      "shelfGroupId": "murder_mystery",
+      "shelfLabel": "머더미스터리",
+      "shelfFullLabel": "머더미스터리",
+      "difficultyId": "",
+      "difficultyWeight": 0,
+      "moodTags": [
+        "immersive"
+      ],
+      "playTags": [],
+      "situationTags": [
+        "group",
+        "long_stay"
+      ],
+      "interactionTags": [],
+      "relationshipTags": [],
+      "manualTags": [],
+      "autoTags": [
+        "immersive",
+        "group",
+        "long_stay"
+      ],
+      "displayTags": [
+        "빠져들게"
+      ],
+      "summaryKo": "",
+      "comment": {
+        "text": "",
+        "source": "none"
+      },
+      "ruleSummary": {
+        "text": "",
+        "source": "none"
+      },
+      "recommendPoint": {
+        "text": "",
+        "source": "none"
+      },
+      "caution": "",
+      "youtubeUrl": ""
+    },
+    "images": {
+      "main": "",
+      "thumbnail": "",
+      "source": "none",
+      "type": "jpg"
+    },
+    "community": {
+      "reviewEnabled": true,
+      "ratingEnabled": true,
+      "boardId": "괴조는-깊은-탄식의-끝에"
+    },
+    "abbr": "괴조"
+  },
+  "숨겨진-이야기-H": {
+    "id": "숨겨진-이야기-H",
+    "title": {
+      "display": "숨겨진 이야기 H",
+      "owned": "숨겨진 이야기 H",
+      "bgg": ""
+    },
+    "bgg": {
+      "id": "",
+      "matchStatus": "no-bgg",
+      "year": "",
+      "rating": 0,
+      "weight": 0,
+      "minPlayers": 4,
+      "maxPlayers": 4,
+      "bestPlayers": [],
+      "recommendedPlayers": [],
+      "notRecommendedPlayers": [],
+      "playingTime": 120,
+      "minPlayTime": 0,
+      "maxPlayTime": 0,
+      "categories": [],
+      "categoriesKo": [],
+      "mechanics": [],
+      "mechanicsKo": [],
+      "designers": [],
+      "description": "",
+      "descriptionKo": ""
+    },
+    "cottage": {
+      "status": "active",
+      "shelfGroupId": "murder_mystery",
+      "shelfLabel": "머더미스터리",
+      "shelfFullLabel": "머더미스터리",
+      "difficultyId": "",
+      "difficultyWeight": 0,
+      "moodTags": [
+        "immersive"
+      ],
+      "playTags": [],
+      "situationTags": [
+        "group",
+        "long_stay"
+      ],
+      "interactionTags": [],
+      "relationshipTags": [],
+      "manualTags": [],
+      "autoTags": [
+        "immersive",
+        "group",
+        "long_stay"
+      ],
+      "displayTags": [
+        "빠져들게"
+      ],
+      "summaryKo": "",
+      "comment": {
+        "text": "",
+        "source": "none"
+      },
+      "ruleSummary": {
+        "text": "",
+        "source": "none"
+      },
+      "recommendPoint": {
+        "text": "",
+        "source": "none"
+      },
+      "caution": "",
+      "youtubeUrl": ""
+    },
+    "images": {
+      "main": "",
+      "thumbnail": "",
+      "source": "none",
+      "type": "jpg"
+    },
+    "community": {
+      "reviewEnabled": true,
+      "ratingEnabled": true,
+      "boardId": "숨겨진-이야기-H"
+    },
+    "abbr": "숨겨"
   }
 };
 

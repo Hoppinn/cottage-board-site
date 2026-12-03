@@ -20,13 +20,13 @@ function announcementsFor(before, after) {
   for (const [name, game] of Object.entries(after)) {
     const previous = before[name];
     if (!previous) {
-      added.push(name);
+      added.push(game.ownedName || name);
       continue;
     }
     if (isArrival(previous.location, game.location)) {
       const location = game.location || null;
       if (!arrivedByLocation.has(location)) arrivedByLocation.set(location, []);
-      arrivedByLocation.get(location).push(name);
+      arrivedByLocation.get(location).push(game.ownedName || name);
     }
   }
   return [

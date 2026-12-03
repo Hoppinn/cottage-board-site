@@ -9,15 +9,15 @@ test('new and arrived games get separate notices, while unavailable games do not
     C: { location: '발매후 도착예정' },
   };
   const after = {
-    A: { location: '헤비 전략게임' },
+    A: { ownedName: '게임 A', location: '헤비 전략게임' },
     B: { location: '헤비 전략게임' },
     C: { location: '1회용(미제공)게임' },
-    D: { location: '가족게임' },
+    D: { ownedName: '게임 D', location: '가족게임' },
     E: { location: '구매예정' },
   };
   assert.deepEqual(announcementsFor(before, after), [
-    { kind: 'new', names: ['D', 'E'], location: null },
-    { kind: 'arrived', names: ['A', 'B'], location: '헤비 전략게임' },
+    { kind: 'new', names: ['E', '게임 D'], location: null },
+    { kind: 'arrived', names: ['B', '게임 A'], location: '헤비 전략게임' },
   ]);
 });
 
