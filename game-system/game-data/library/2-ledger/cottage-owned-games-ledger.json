@@ -13368,8 +13368,12 @@
     "difficulty": null,
     "difficultyWeight": 0,
     "rating": null,
-    "bestPlayers": [],
-    "recommendedPlayers": []
+    "bestPlayers": [
+      4
+    ],
+    "recommendedPlayers": [
+      4
+    ]
   },
   {
     "id": "0719-낙하를-향하는-두-개의-수",
@@ -13382,8 +13386,12 @@
     "difficulty": null,
     "difficultyWeight": 0,
     "rating": null,
-    "bestPlayers": [],
-    "recommendedPlayers": []
+    "bestPlayers": [
+      4
+    ],
+    "recommendedPlayers": [
+      4
+    ]
   },
   {
     "id": "개화-꽃피우다",
@@ -13396,8 +13404,12 @@
     "difficulty": null,
     "difficultyWeight": 0,
     "rating": null,
-    "bestPlayers": [],
-    "recommendedPlayers": []
+    "bestPlayers": [
+      4
+    ],
+    "recommendedPlayers": [
+      4
+    ]
   },
   {
     "id": "유각관의-살인",
@@ -13410,8 +13422,12 @@
     "difficulty": null,
     "difficultyWeight": 0,
     "rating": null,
-    "bestPlayers": [],
-    "recommendedPlayers": []
+    "bestPlayers": [
+      6
+    ],
+    "recommendedPlayers": [
+      6
+    ]
   },
   {
     "id": "괴조는-깊은-탄식의-끝에",
@@ -13424,8 +13440,12 @@
     "difficulty": null,
     "difficultyWeight": 0,
     "rating": null,
-    "bestPlayers": [],
-    "recommendedPlayers": []
+    "bestPlayers": [
+      4
+    ],
+    "recommendedPlayers": [
+      4
+    ]
   },
   {
     "id": "숨겨진-이야기-H",
@@ -13438,7 +13458,11 @@
     "difficulty": null,
     "difficultyWeight": 0,
     "rating": null,
-    "bestPlayers": [],
-    "recommendedPlayers": []
+    "bestPlayers": [
+      4
+    ],
+    "recommendedPlayers": [
+      4
+    ]
   }
 ]

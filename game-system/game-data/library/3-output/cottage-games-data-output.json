@@ -87482,8 +87482,12 @@
       "weight": 0,
       "minPlayers": 4,
       "maxPlayers": 4,
-      "bestPlayers": [],
-      "recommendedPlayers": [],
+      "bestPlayers": [
+        4
+      ],
+      "recommendedPlayers": [
+        4
+      ],
       "notRecommendedPlayers": [],
       "playingTime": 150,
       "minPlayTime": 0,
@@ -87566,8 +87570,12 @@
       "weight": 0,
       "minPlayers": 4,
       "maxPlayers": 4,
-      "bestPlayers": [],
-      "recommendedPlayers": [],
+      "bestPlayers": [
+        4
+      ],
+      "recommendedPlayers": [
+        4
+      ],
       "notRecommendedPlayers": [],
       "playingTime": 120,
       "minPlayTime": 0,
@@ -87650,8 +87658,12 @@
       "weight": 0,
       "minPlayers": 4,
       "maxPlayers": 4,
-      "bestPlayers": [],
-      "recommendedPlayers": [],
+      "bestPlayers": [
+        4
+      ],
+      "recommendedPlayers": [
+        4
+      ],
       "notRecommendedPlayers": [],
       "playingTime": 180,
       "minPlayTime": 0,
@@ -87734,8 +87746,12 @@
       "weight": 0,
       "minPlayers": 6,
       "maxPlayers": 6,
-      "bestPlayers": [],
-      "recommendedPlayers": [],
+      "bestPlayers": [
+        6
+      ],
+      "recommendedPlayers": [
+        6
+      ],
       "notRecommendedPlayers": [],
       "playingTime": 120,
       "minPlayTime": 0,
@@ -87820,8 +87836,12 @@
       "weight": 0,
       "minPlayers": 4,
       "maxPlayers": 4,
-      "bestPlayers": [],
-      "recommendedPlayers": [],
+      "bestPlayers": [
+        4
+      ],
+      "recommendedPlayers": [
+        4
+      ],
       "notRecommendedPlayers": [],
       "playingTime": 120,
       "minPlayTime": 0,
@@ -87904,8 +87924,12 @@
       "weight": 0,
       "minPlayers": 4,
       "maxPlayers": 4,
-      "bestPlayers": [],
-      "recommendedPlayers": [],
+      "bestPlayers": [
+        4
+      ],
+      "recommendedPlayers": [
+        4
+      ],
       "notRecommendedPlayers": [],
       "playingTime": 120,
       "minPlayTime": 0,

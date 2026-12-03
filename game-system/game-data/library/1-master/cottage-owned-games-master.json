@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "cottageboard-master",
-  "updatedAt": "2026-12-03T06:03:41.740Z",
+  "updatedAt": "2026-12-03T06:08:56.739Z",
   "games": {
     "7원더스": {
       "id": "7원더스",
@@ -67474,8 +67474,12 @@
       "publishers": [],
       "categories": [],
       "mechanics": [],
-      "recommendedPlayers": [],
-      "bestPlayers": [],
+      "recommendedPlayers": [
+        4
+      ],
+      "bestPlayers": [
+        4
+      ],
       "notRecommendedPlayers": [],
       "image": "",
       "thumbnail": "",
@@ -67494,7 +67498,7 @@
       "mechanicsKo": [],
       "status": "pending-cache",
       "createdAt": "2026-12-03T06:03:26.644Z",
-      "updatedAt": "2026-12-03T06:03:41.758Z",
+      "updatedAt": "2026-12-03T06:08:56.748Z",
       "source": {
         "base": "xlsx-import",
         "overrides": [
@@ -67529,8 +67533,12 @@
       "publishers": [],
       "categories": [],
       "mechanics": [],
-      "recommendedPlayers": [],
-      "bestPlayers": [],
+      "recommendedPlayers": [
+        4
+      ],
+      "bestPlayers": [
+        4
+      ],
       "notRecommendedPlayers": [],
       "image": "",
       "thumbnail": "",
@@ -67549,7 +67557,7 @@
       "mechanicsKo": [],
       "status": "pending-cache",
       "createdAt": "2026-12-03T06:03:41.758Z",
-      "updatedAt": "2026-12-03T06:03:41.758Z",
+      "updatedAt": "2026-12-03T06:08:56.748Z",
       "source": {
         "base": "xlsx-import",
         "overrides": [
@@ -67584,8 +67592,12 @@
       "publishers": [],
       "categories": [],
       "mechanics": [],
-      "recommendedPlayers": [],
-      "bestPlayers": [],
+      "recommendedPlayers": [
+        4
+      ],
+      "bestPlayers": [
+        4
+      ],
       "notRecommendedPlayers": [],
       "image": "",
       "thumbnail": "",
@@ -67604,7 +67616,7 @@
       "mechanicsKo": [],
       "status": "pending-cache",
       "createdAt": "2026-12-03T06:03:41.758Z",
-      "updatedAt": "2026-12-03T06:03:41.758Z",
+      "updatedAt": "2026-12-03T06:08:56.748Z",
       "source": {
         "base": "xlsx-import",
         "overrides": [
@@ -67639,8 +67651,12 @@
       "publishers": [],
       "categories": [],
       "mechanics": [],
-      "recommendedPlayers": [],
-      "bestPlayers": [],
+      "recommendedPlayers": [
+        6
+      ],
+      "bestPlayers": [
+        6
+      ],
       "notRecommendedPlayers": [],
       "image": "",
       "thumbnail": "",
@@ -67659,7 +67675,7 @@
       "mechanicsKo": [],
       "status": "pending-cache",
       "createdAt": "2026-12-03T06:03:28.093Z",
-      "updatedAt": "2026-12-03T06:03:41.758Z",
+      "updatedAt": "2026-12-03T06:08:56.748Z",
       "source": {
         "base": "xlsx-import",
         "overrides": [
@@ -67694,8 +67710,12 @@
       "publishers": [],
       "categories": [],
       "mechanics": [],
-      "recommendedPlayers": [],
-      "bestPlayers": [],
+      "recommendedPlayers": [
+        4
+      ],
+      "bestPlayers": [
+        4
+      ],
       "notRecommendedPlayers": [],
       "image": "",
       "thumbnail": "",
@@ -67714,7 +67734,7 @@
       "mechanicsKo": [],
       "status": "pending-cache",
       "createdAt": "2026-12-03T06:03:28.457Z",
-      "updatedAt": "2026-12-03T06:03:41.758Z",
+      "updatedAt": "2026-12-03T06:08:56.748Z",
       "source": {
         "base": "xlsx-import",
         "overrides": [
@@ -67749,8 +67769,12 @@
       "publishers": [],
       "categories": [],
       "mechanics": [],
-      "recommendedPlayers": [],
-      "bestPlayers": [],
+      "recommendedPlayers": [
+        4
+      ],
+      "bestPlayers": [
+        4
+      ],
       "notRecommendedPlayers": [],
       "image": "",
       "thumbnail": "",
@@ -67769,7 +67793,7 @@
       "mechanicsKo": [],
       "status": "pending-cache",
       "createdAt": "2026-12-03T06:03:28.701Z",
-      "updatedAt": "2026-12-03T06:03:41.758Z",
+      "updatedAt": "2026-12-03T06:08:56.748Z",
       "source": {
         "base": "xlsx-import",
         "overrides": [
