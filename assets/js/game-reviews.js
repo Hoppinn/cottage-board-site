@@ -181,6 +181,7 @@
         return;
       }
       document.title = '플레이 기록 상세 | 코티지보드';
+      if (headerEl) headerEl.hidden = true;
       root.innerHTML = '<div id="prPanelRecords" class="pr-panel is-active"></div>';
       loadRecords();
       return;
@@ -1050,7 +1051,7 @@
       const record = data[0];
       const date = window.CottageDB.playRecordSortDate(record);
       contentHtml = `<section class="pr-focused-record" aria-label="플레이 기록 상세">
-        <h2>${escH(getGameName(record.game_id))}</h2>
+        <h1>${escH(getGameName(record.game_id))}</h1>
         <p>${escH(formatKstDateWithDay(date))}</p>
         ${buildSessionBody(data, user, new Map(), record.group_name || '모임 미선택', true)}
       </section>`;

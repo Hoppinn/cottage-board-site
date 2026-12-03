@@ -2448,7 +2448,10 @@ const introVoucherCardHtml = _introVoucher
         const id = encodeURIComponent(record.id);
         const label = [getGameName(record.gameId), record.nickname && record.nickname + '님 기록', record.playerNames]
           .filter(Boolean).join(' · ');
-        return `<a class="notif-inline-link notif-record-link" href="/pages/game/game-reviews.html?record=${id}#record=${id}" onclick="event.stopPropagation()">${escH(label)} 보기 →</a>`;
+        return `<div class="notif-record-entry">
+          <div>${escH(label)}</div>
+          <a class="notif-inline-link notif-record-link" href="/pages/game/game-reviews.html?record=${id}#record=${id}" aria-label="${escH(label)} 게임평 쓰러 가기" onclick="event.stopPropagation()">게임평 쓰러 가기 →</a>
+        </div>`;
       }).join('');
       const title = n.count > 1
         ? `${n.groupName ? escH(n.groupName) + ' ' : ''}기록 ${n.count}개 태그`

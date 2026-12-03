@@ -2283,16 +2283,17 @@ function onChooseReviewRecord(button) {
         String(b.created_at || '').localeCompare(String(a.created_at || '')));
       const labels = candidates.map(record => {
         const date = sortDate(record);
-        return `${date ? date.replaceAll('-', '.') : '날짜 미상'} · ${record.nickname || '작성자 미상'}`;
+        return `${date ? date.replaceAll('-', '.') : '날짜 미상'} · ${record.nickname ? record.nickname + '님 기록' : '작성자 미상'}`;
       });
       const esc = window.escH;
-      picker.innerHTML = candidates.map((record, index) => {
+      const links = candidates.map((record, index) => {
         const label = labels[index];
         const suffix = labels.indexOf(label) === labels.lastIndexOf(label) ? '' : ` · 기록 #${record.id}`;
         return `<a href="${playRecordDetailHref(record.id)}">${esc(label + suffix)}</a>`;
       }).join('');
+      picker.innerHTML = '<p class="sheet-review-record-prompt">게임평을 쓸 판을 고르세요</p>' + links;
       if (candidates.length === 1) {
-        picker.firstElementChild.click();
+        picker.querySelector('a').click();
       } else {
         picker.hidden = false;
         button.setAttribute('aria-expanded', 'true');
