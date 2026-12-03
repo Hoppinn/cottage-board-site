@@ -6712,7 +6712,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   flex-shrink:0;
 }
 .play-record-group .sheet-play-group-check-label { min-height: 32px; }
-.play-record-group-fields { margin-top: 6px; }
+.play-record-group { min-width: 0; }
 .play-record-group-toggle,
 .play-record-group-choices > button {
   min-height: 40px;
@@ -6723,9 +6723,28 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   cursor: pointer;
 }
 .play-record-group-toggle {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding-inline-end: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--cream);
+}
+.play-record-group-toggle:not(:disabled)::after {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 12px;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-70%) rotate(45deg);
+  content: "";
 }
 .play-record-group-choices {
   max-height: 168px;
@@ -6747,7 +6766,9 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .play-record-group-choices > button:hover,
 .play-record-group-choices > button:focus-visible { background: var(--cream); }
 .play-record-group-choices > p { margin: 8px 10px; font-size: 13px; }
-.play-record-group-fields > input { display: block; width: 100%; margin: 6px 0 0; }
+.play-record-group-manual { margin: 6px 0 0; }
+.play-record-group-manual[hidden] { display: none; }
+.play-record-group-error { margin: 0; color: var(--text-dark); font-size: 13px; }
 
 /* ── 동호회 서브페이지 공통 ─────────────────────────────── */
 .club-breadcrumb{
@@ -8229,8 +8250,13 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 /* input form */
 .pr-field-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; display: block; }
 .pr-reward-note { display: table; max-width: 100%; margin: 0 auto 10px; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--cream); color: var(--green); font-size: 12px; font-weight: 700; line-height: 1.45; text-align: center; }
-.pr-meta-grid { display: grid; gap: 8px; margin-bottom: 14px; }
-.pr-meta-grid > :first-child { max-width: 240px; }
+.pr-meta-grid { --pr-meta-gap: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pr-meta-gap); margin-bottom: 14px; }
+.pr-meta-grid > :first-child { min-width: 0; }
+.pr-meta-grid input[type="date"] { min-height: 40px; }
+.pr-meta-grid .play-record-group-manual:not([hidden]) {
+  width: calc(200% + var(--pr-meta-gap));
+  margin-inline-start: calc(-100% - var(--pr-meta-gap));
+}
 .pr-meta-grid input:not([type="checkbox"]) { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 14px; font-family: inherit; background: var(--card-bg,#fff); width: 100%; box-sizing: border-box; }
 .pr-add-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: var(--green); color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-size: 14px; font-weight: 700; cursor: pointer; margin-bottom: 12px; }
 .pr-add-btn:hover { opacity: 0.85; }

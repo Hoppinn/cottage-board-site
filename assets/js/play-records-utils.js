@@ -521,25 +521,37 @@
 
   function buildPlayGroupField(id, maxLength) {
     return `<div class="play-record-group">
+      <span class="pr-field-label">모임</span>
+      <button class="play-record-group-toggle" type="button" aria-controls="${id}Choices" aria-expanded="false">모임 선택</button>
+      <div class="play-record-group-choices" id="${id}Choices" role="group" aria-label="기존 모임" hidden></div>
+      <input class="sheet-play-detail-input play-record-group-manual" id="${id}" name="group_name" aria-label="모임명" type="text" hidden
+        placeholder="새 모임을 추가하세요 (모임명 직접 입력)" autocomplete="off"${maxLength ? ` maxlength="${maxLength}"` : ''}>
       <label class="sheet-play-group-check-label">
         <input type="checkbox" data-play-group-enabled checked>
         <span>모임 기록으로 남기기</span>
       </label>
-      <div class="play-record-group-fields">
-        <button class="play-record-group-toggle" type="button" aria-controls="${id}Choices" aria-expanded="false">모임 선택</button>
-        <div class="play-record-group-choices" id="${id}Choices" role="group" aria-label="기존 모임" hidden></div>
-        <input class="sheet-play-detail-input" id="${id}" name="group_name" aria-label="모임명" type="text"
-          placeholder="새 모임을 추가하세요 (모임명 직접 입력)" autocomplete="off"${maxLength ? ` maxlength="${maxLength}"` : ''}>
-      </div>
+      <p class="play-record-group-error" role="alert" hidden></p>
     </div>`;
   }
 
   function bindPlayGroupField(root, getGroups) {
     const enabled = root.querySelector('[data-play-group-enabled]');
-    const fields = root.querySelector('.play-record-group-fields');
     const toggle = root.querySelector('.play-record-group-toggle');
     const choices = root.querySelector('.play-record-group-choices');
-    const input = fields.querySelector('input');
+    const input = root.querySelector('.play-record-group-manual');
+    const error = root.querySelector('.play-record-group-error');
+
+    function showError(message = '') {
+      error.textContent = message;
+      error.hidden = !message;
+    }
+
+    function updateToggle() {
+      toggle.disabled = !enabled.checked;
+      toggle.textContent = enabled.checked
+        ? (input.hidden && input.value ? input.value : '모임 선택')
+        : '개인 기록';
+    }
 
     function setOpen(open) {
       choices.hidden = !open;
@@ -547,13 +559,13 @@
       if (!open) choices.replaceChildren();
     }
     function updateEnabled() {
-      fields.hidden = !enabled.checked;
-      input.disabled = !enabled.checked;
-      input.setCustomValidity('');
+      if (!enabled.checked) input.hidden = true;
+      showError();
+      updateToggle();
       setOpen(false);
     }
     enabled.addEventListener('change', updateEnabled);
-    input.addEventListener('input', () => input.setCustomValidity(''));
+    input.addEventListener('input', () => showError());
     toggle.addEventListener('click', async () => {
       if (!choices.hidden) { setOpen(false); return; }
       setOpen(true);
@@ -576,28 +588,48 @@
         option.textContent = name;
         option.addEventListener('click', () => {
           input.value = name;
-          input.setCustomValidity('');
+          input.hidden = true;
+          showError();
+          updateToggle();
           setOpen(false);
           toggle.focus({ preventScroll: true });
         });
         choices.append(option);
       }
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.textContent = '새 모임 추가';
+      add.addEventListener('click', () => {
+        if (input.hidden) input.value = '';
+        input.hidden = false;
+        showError();
+        updateToggle();
+        setOpen(false);
+        input.focus();
+      });
+      choices.append(add);
     });
 
     return {
       reset(name = '', useGroup = true) {
         enabled.checked = useGroup;
         input.value = name;
+        input.hidden = true;
         updateEnabled();
       },
       value() {
         return enabled.checked ? input.value.trim() : null;
       },
       validate() {
-        input.setCustomValidity(enabled.checked && !input.value.trim()
-          ? '모임을 선택하거나 이름을 입력해 주세요. 개인 기록은 모임 설정을 꺼 주세요.'
-          : '');
-        return input.reportValidity();
+        if (!enabled.checked || input.value.trim()) return true;
+        showError('모임을 선택하거나 이름을 입력해 주세요.');
+        if (input.hidden) {
+          if (choices.hidden) toggle.click();
+          toggle.focus();
+        } else {
+          input.focus();
+        }
+        return false;
       },
     };
   }

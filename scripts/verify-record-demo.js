@@ -427,12 +427,19 @@ async function main() {
     )).ok));
     async function checkGroupPicker(form, startingName = '') {
       const checked = form.getByRole('checkbox', { name: '모임 기록으로 남기기' });
-      const name = form.getByRole('textbox', { name: '모임명', exact: true });
-      const toggle = form.getByRole('button', { name: '모임 선택', exact: true });
+      const name = form.locator('.play-record-group-manual');
+      const toggle = form.locator('.play-record-group-toggle');
       const choices = form.getByRole('group', { name: '기존 모임' });
       await checked.waitFor();
       assert.ok(await checked.isChecked());
       assert.equal(await name.inputValue(), startingName);
+      assert.equal(await name.isVisible(), false);
+      const date = form.locator('#prDate');
+      if (await date.count()) {
+        const dateBox = await date.boundingBox();
+        const groupBox = await toggle.boundingBox();
+        assert.ok(Math.abs(dateBox.y - groupBox.y) <= 2 && dateBox.x + dateBox.width <= groupBox.x);
+      }
       assert.equal(await name.getAttribute('placeholder'), '새 모임을 추가하세요 (모임명 직접 입력)');
       await toggle.click();
       const club = choices.getByRole('button', { name: '코티지보드 동호회', exact: true });
@@ -444,8 +451,10 @@ async function main() {
       assert.ok(listBox.x <= buttonBox.x && listBox.x + listBox.width >= buttonBox.x + buttonBox.width);
       await club.click();
       assert.equal(await name.inputValue(), '코티지보드 동호회');
+      assert.equal(await toggle.innerText(), '코티지보드 동호회');
+      assert.equal(await name.isVisible(), false);
       assert.equal(await choices.isVisible(), false);
-      return { checked, name };
+      return { checked, name, toggle, choices };
     }
 
     testHomeIframe = true;
@@ -467,10 +476,12 @@ async function main() {
     assert.equal(await groupInput.name.inputValue(), '코티지보드 동호회');
     assert.equal(await inputPanel.locator('.pr-count-btn.is-on').innerText(), '2명');
     assert.match(await inputPanel.locator('.pr-names').inputValue(), /두 번째 기록자/);
-    await groupInput.name.fill('');
+    await groupInput.toggle.click();
+    await groupInput.choices.getByRole('button', { name: '새 모임 추가', exact: true }).click();
+    await groupInput.name.waitFor();
     await inputPanel.locator('.pr-game-name').fill('검사용 모임 선택');
     await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
-    assert.match(await groupInput.name.evaluate(input => input.validationMessage), /모임을 선택/);
+    await inputPanel.getByRole('alert').getByText('모임을 선택하거나 이름을 입력해 주세요.').waitFor();
     assert.equal(await page.evaluate(() => window.CottageDB.getGamePlayCount('검사용 모임 선택')), 0);
     await groupInput.name.fill('직접 입력한 모임');
     await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
@@ -500,7 +511,7 @@ async function main() {
     ));
     await page.getByRole('button', { name: '+ 남기기', exact: true }).click();
     assert.ok(await playModal.getByRole('checkbox', { name: '모임 기록으로 남기기' }).isChecked());
-    assert.equal(await playModal.getByRole('textbox', { name: '모임명', exact: true }).inputValue(), '');
+    assert.equal(await playModal.locator('.play-record-group-manual').inputValue(), '');
     await playModal.getByRole('button', { name: '취소', exact: true }).click();
 
     assert.deepEqual(blocked, []);
