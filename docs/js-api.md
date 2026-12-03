@@ -94,7 +94,7 @@ return data || [];
 | `getPlayHighlights(gameId)` | 플레이 하이라이트. `gameId` 배열 지원 |
 | `getPlayReviewsByGame(gameId, limit)` | game_play_records에서 review_text IS NOT NULL인 기록. `gameId` 배열 지원 |
 | `getGameComments(gameKey)` | 게임 코멘트 조회. select에 `record_id` 포함(014) |
-| `getRecordComments(recordIds)` | (014) 특정 플레이기록들에 매인 게임평 조회. `record_id IN (...)` 배치. `buildSessionBody`가 화면 기록 id로 한 번에 로드해 기록 아래 렌더 |
+| `getRecordComments(recordIds, { userId }?)` | 판 ID로 연결 게임평을 조회한다. `userId`를 주면 해당 회원이 이미 게임평을 쓴 판 ID만 조회하며 실패는 호출부에 전달한다. |
 | `insertComment(gameKey, text, nickname, userId, recordId?)` | 코멘트 등록. `recordId` 있으면(⋯메뉴로 특정 기록에 게임평 첨부, 014) `game_comments.record_id`에 저장 → 그 기록 아래 표시. 연결 게임평 등록 성공 시 `cottage-record-changed`를 보내 홈 최근 플레이도 즉시 다시 고른다 |
 | `deleteComment(id)` | 코멘트 삭제. 삭제 행의 `record_id`를 반환받아 연결 게임평이면 `cottage-record-changed` 전파 |
 | `updateComment(id, text)` | 코멘트 수정. 수정 행의 `record_id`를 반환받아 연결 게임평이면 `cottage-record-changed` 전파 |
@@ -291,7 +291,7 @@ window.escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 | `_getMyUnlinkedPlayRecords(gameKey)` | 게임평↔플레이기록 연동 공용 조회. `{all, unreviewed}` 반환 — all=내 기록 전체, unreviewed=후기(review_text) 없는 것만. `onOpenCommentInput`(작성 시 체크박스 연동)과 `onLinkCommentToPlay`(사후 연동) 양쪽이 공유 |
 | `buildPlayParticipantNickMap(profiles, records?)` / `canWriteRecordReview(record, user, profileNickMap)` | 판별 게임평 쓰기 노출은 작성자의 회원 ID와 `player_names`의 정확하고 유일한 회원 별칭을 사용한다. 작성자 ID가 없는 기록은 작성자 이름을 같은 방식으로 확인한다. 기록 목록·판 상세·홈·개별게임은 쓰기 판정에 회원 별칭만 사용하고, 화면의 참여자 링크에는 과거 작성자 별칭을 보강할 수 있다. |
 | `buildRecordReviewAction(record, linkedComments)` / `onOpenRecordReview(button)` | 쓰기 대상 회원의 홈 최근 플레이와 플레이 기록 카드에 기록 ID와 연결된 인라인 버튼을 렌더링한다. 저장 전에 해당 기록과 현재 회원을 다시 확인한 뒤 `insertComment(..., recordId)`를 호출한다. 개별게임의 기록 목록에서는 같은 기록 ID의 상세로 이동해 작성한다. |
-| `onChooseReviewRecord(button)` | 개별게임의 `게임평 쓰기`에서 기록 작성자와 태그 참여자에 해당하는 판 전체를 조회한다. 한 건이면 상세로 이동하고, 여러 건이면 날짜와 작성자로 버튼 아래 링크를 만든다. 참여한 판이 없으면 게임 단위 입력을 연다. |
+| `onChooseReviewRecord(button)` | 개별게임에서 작성하거나 태그됐고 내 게임평이 없는 판을 고른다. 한 건이면 바로, 여러 건이면 날짜·작성자 버튼을 선택한 뒤 같은 게임평 영역에서 `openRecordReviewForm`으로 작성한다. 저장 전 판과 작성 여부를 다시 확인한다. 참여한 판이 없으면 게임 단위 입력을 연다. |
 | `onOpenCommentInput(btn, gameOnly = false)` | `gameOnly`이면 게임 단위 입력을 열고 기록 연결 없이 저장한다. 그 외에는 기존 모달 경로를 사용한다. **두 모드(014)**: ①`btn.dataset.recordId` **있으면** 같은 카드에 인라인 쓰기 버튼을 찾아 연다. 해당 버튼이 없는 호출에서는 **첨부 모드** — 연동 select를 아예 숨기고 `modal.dataset.recordId`만 세팅해, 저장 시 그 기록에 게임평을 매단다(누구 기록이든). ②record_id **없으면**(게임시트 「남기기」) = 기존 연동 select 모드: 내 후기없는 기록(value=id) + 남의 세션(`data-join`, `modal._joinSessions`, `data-rec-ids`), `all.length`→`modal._myRecordCountAtOpen` 캐시(넛지 판정). ⚠️ **①이 별도 모드인 이유**: 예전엔 record_id를 `_preselectLinkOption`으로 남 세션에 매칭해 「남 세션 참여」(=새 기록 생성)로 흘렀고, 그게 사용자가 거부한 「같은 게임 2번」 함정이었다. 첨부 모드는 그 경로를 타지 않는다 |
 | `_preselectLinkOption(linkCheck, linkSelect, recordId)` | ⋯메뉴 특정 기록에서 모달 진입 시 그 기록을 "연동" 기본값으로: select에서 value===recordId(내 기록) 또는 `data-join`+`data-rec-ids`에 recordId 포함(남 세션) 옵션을 찾아 체크박스 ON+선택. 게임평·사진 모달 공용 |
 | `onLinkCommentToPlay(btn)` | 기존 게임평(코멘트) → 내 플레이기록 사후 연동. 후기 없는 내 기록이 있으면 `getOrCreateCommentModal()`을 link-mode로 재사용(`modal.dataset.linkCommentId` 설정, 텍스트 readonly 프리필, 기록 select 강제 표시). 내 기록 없으면 `_getOthersSessions` 조회 → 있으면 `_openJoinConfirm`(확인창 → 즉시 참여, 원본 코멘트 이동), 없으면 game-reviews.html?tab=input 빈 입력 넛지 |
@@ -301,7 +301,7 @@ window.escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 | `_confirmLinkOrPlain(modalEl, record)` | (2026-07-31, 별도 팝업→같은 모달 내 전환으로 재설계) 체크박스 미체크로 등록하려는데 연동 대상(내 미연동 기록 **정확히 1건**)이 있으면 **쓰기 전에** 뜨는 확인. 새 오버레이를 안 띄우고 `modalEl`(호출한 게임평/사진 모달 그 자체) 안의 `.sheet-comment-modal-normal`을 숨기고 `.sheet-link-confirm-inline`을 그 자리에 펼친다 — 겉보기엔 모달 하나 유지. Promise로 `'cancel'`/`'plain'`/`'link'` 반환. 2건 이상이면 안 뜬다(애매해서 미대응). 게임평·사진(`onSubmitCommentModal`/`onSubmitPhotoModal`) 공용 |
 | `onOpenPhotoInput(btn)` / `onSubmitPhotoModal()` | 사진 남기기 모달. "연동" select = 내 기록(선택 시 `updateGamePlay`로 photo_url 병합) + **남의 세션**(`data-join="1"`, `data-rec-ids`, `modal._joinSessions`; 선택 시 세션 필드 복사한 `recordGamePlay`로 내 새 사진 기록 = 세션 참여). `btn.dataset.recordId` 있으면 `_preselectLinkOption`으로 기본 연동. 미체크인데 내 미연동 기록이 정확히 1건이면 쓰기 전에 `_confirmLinkOrPlain`으로 확인(2026-07-31) — 그 외 미연동이면 사진만 담은 새 기록 생성 |
 | `window.refreshPlayRecordsBoard()` | game-reviews.js가 노출하는 게시판 리로드 훅(정의: game-reviews.js). game-sheet.js의 ⋯메뉴 모달 저장(사진/게임평/세션참여/플레이기록 수정·신규) 성공 시 호출 → 게시판 캐시 무효화 후 기록 탭 열려있으면 즉시 리로드. 게시판 없는 페이지(index/owned 등)에선 `undefined`라 `?.()`로 no-op. (2026-07-16: ⋯메뉴로 사진/게임평 추가해도 새로고침 전엔 게시판에 안 뜨던 버그 수정) |
-| `initPlayWidget(gameKey)` 기록별 쓰기 링크·⋯메뉴 | `이 판에 게임평 쓰기`와 ⋯의 `게임평 추가`는 선택한 기록 ID의 상세를 연다. ⋯의 `사진 추가`는 해당 기록을 기본값으로 `onOpenPhotoInput`을 연다. ⋯ 메뉴는 `.sheet-rec-more-actions.is-open`으로 기록 항목 아래에 펼친다. |
+| `initPlayWidget(gameKey)` 기록별 ⋯메뉴 | 플레이 기록의 ⋯ 메뉴는 `.sheet-rec-more-actions.is-open`으로 기록 항목 아래에 펼친다. 사진 추가에서 해당 기록을 기본값으로 `onOpenPhotoInput`을 연다. 게임평 쓰기는 개별게임 상단 게임평 영역에서 제공한다. |
 | `buildSessionBody(recs, user, orderMap)` (game-reviews.js) | 날짜별·모임별 기록 목록과 판 상세의 기록 행을 렌더링한다. 기록 작성자의 후기(`review_text`)와 `getRecordComments`로 불러온 해당 판의 게임평을 순서대로 잇고 마지막에 쓰기 버튼을 둔다. |
 | `_linkedReviewHtml(c, recordId, user)` / `_bindLinkedReview(scope)` / `window.addRecordCommentToBoard(recordId, comment)` | 저장 직후 같은 기록의 게임평 영역에서 쓰기 버튼 앞에 새 글 한 줄을 삽입하고 목록 캐시에도 반영한다. 작성자에게는 해당 글의 ⋯ 메뉴에서 기존 수정·삭제 동작을 제공한다. |
 

@@ -1376,17 +1376,18 @@ function buildPlayParticipantNickMap(profiles, records) {
   return nickUserMap;
 }
 
+function isPlayRecordAuthor(record, userId, profileNickMap) {
+  const authorId = record.user_id || profileNickMap?.get(window.normalizeNick(record.nickname));
+  return String(authorId || '') === userId;
+}
+
 function canWriteRecordReview(record, user, profileNickMap) {
   const userId = String(user?.id || '');
   if (!userId || !record.id || !record.game_id) return false;
-  if (record.user_id) {
-    if (String(record.user_id) === userId) return true;
-  } else if (profileNickMap?.get(window.normalizeNick(record.nickname)) === userId) {
-    return true;
-  }
-  return String(record.player_names || '').split(',').some(
-    name => profileNickMap?.get(window.normalizeNick(name)) === userId
-  );
+  return isPlayRecordAuthor(record, userId, profileNickMap) ||
+    String(record.player_names || '').split(',').some(
+      name => profileNickMap?.get(window.normalizeNick(name)) === userId
+    );
 }
 
 function _sheetPeopleHtml(record, esc) {
@@ -2154,115 +2155,133 @@ function onOpenRecordReview(button) {
   const action = button.closest('.record-review-action');
   if (!action || button.getAttribute('aria-expanded') === 'true') return;
   requireLogin(() => {
-    const form = document.createElement('form');
-    form.className = 'record-review-form';
-    form.innerHTML = `
-      <textarea class="sheet-comment-modal-input" aria-label="게임평" placeholder="이 게임 어떠셨나요?" rows="3" required></textarea>
-      <p class="record-review-error" role="status" hidden></p>
-      <div class="sheet-comment-modal-actions">
-        <button class="sheet-comment-form-cancel" type="button">취소</button>
-        <button class="sheet-comment-form-submit" type="submit">이 기록에 저장</button>
-      </div>`;
-    const input = form.querySelector('textarea');
-    const cancel = form.querySelector('[type="button"]');
-    const submit = form.querySelector('[type="submit"]');
-    const status = form.querySelector('[role="status"]');
-    const closeForm = () => {
-      form.remove();
+    button.setAttribute('aria-expanded', 'true');
+    openRecordReviewForm(action, () => {
       button.setAttribute('aria-expanded', 'false');
       button.focus({ preventScroll: true });
-    };
-    const showError = message => {
-      status.textContent = message;
-      status.hidden = false;
-    };
-
-    button.setAttribute('aria-expanded', 'true');
-    action.append(form);
-    input.focus();
-    cancel.addEventListener('click', closeForm);
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (submit.disabled) return;
-      const text = input.value.trim();
-      if (!text) {
-        showError('게임평 내용을 입력해 주세요.');
-        input.focus();
-        return;
-      }
-      const user = window.getKakaoUser?.();
-      if (!user?.id) {
-        showLoginToast();
-        return;
-      }
-
-      const recordId = action.dataset.recordId;
-      submit.disabled = true;
-      cancel.disabled = true;
-      input.readOnly = true;
-      status.hidden = true;
-      let gameKey;
-      let result;
-      let errorMessage = '게임평을 저장하지 못했어요. 다시 시도해 주세요.';
-      try {
-        const record = await window.CottageDB.getPlayRecordById(recordId);
-        if (!record) {
-          errorMessage = '해당 플레이 기록을 찾을 수 없어요.';
-        } else {
-          const isAuthor = canWriteRecordReview(record, user);
-          const profiles = isAuthor ? [] : await window.CottageDB.getAllProfiles();
-          if (!canWriteRecordReview(record, user, buildPlayParticipantNickMap(profiles))) {
-            errorMessage = '기록 작성자와 이 판에 태그된 참여자만 게임평을 쓸 수 있어요.';
-          } else if (String(window.getKakaoUser?.()?.id || '') !== String(user.id)) {
-            errorMessage = '로그인 상태가 바뀌었어요. 다시 로그인해 주세요.';
-          } else {
-            gameKey = window.getGameKeyById?.(record.game_id) || record.game_id;
-            result = await window.CottageDB.insertComment(gameKey, text, user.nickname, user.id, recordId);
-          }
-        }
-      } catch (error) {
-        console.error('[판별 게임평 저장]', error);
-      }
-      if (!result?.success) {
-        showError(errorMessage);
-        submit.disabled = false;
-        cancel.disabled = false;
-        input.readOnly = false;
-        return;
-      }
-
-      closeForm();
-      if (result.id) {
-        try { saveMyCommentId(result.id); } catch (error) { console.warn('[게임평 작성자 표시]', error); }
-        window.addRecordCommentToBoard?.(recordId, {
-          id: result.id, nickname: user.nickname, user_id: user.id, comment_text: text, record_id: recordId,
-        });
-      } else {
-        window.refreshPlayRecordsBoard?.();
-      }
-      showActionToast('이 기록에 게임평을 저장했어요');
-      void Promise.all([initSheetComments(gameKey), initSheetCommentsPreview(gameKey)])
-        .catch(error => console.error('[게임평 새로고침]', error));
     });
   });
 }
 
-function playRecordDetailHref(recordId) {
-  const id = encodeURIComponent(recordId);
-  return `${rootPath}pages/game/game-reviews.html?record=${id}#record=${id}`;
+function openRecordReviewForm(action, onClose, { firstReviewOnly = false } = {}) {
+  const form = document.createElement('form');
+  form.className = 'record-review-form';
+  form.innerHTML = `
+    <textarea class="sheet-comment-modal-input" aria-label="게임평" placeholder="이 게임 어떠셨나요?" rows="3" required></textarea>
+    <p class="record-review-error" role="status" hidden></p>
+    <div class="sheet-comment-modal-actions">
+      <button class="sheet-comment-form-cancel" type="button">취소</button>
+      <button class="sheet-comment-form-submit" type="submit">이 기록에 저장</button>
+    </div>`;
+  const authorAtOpen = String(window.getKakaoUser?.()?.id || '');
+  const input = form.querySelector('textarea');
+  const cancel = form.querySelector('[type="button"]');
+  const submit = form.querySelector('[type="submit"]');
+  const status = form.querySelector('[role="status"]');
+  const closeForm = () => {
+    form.remove();
+    onClose();
+  };
+  const showError = message => {
+    status.textContent = message;
+    status.hidden = false;
+  };
+
+  action.append(form);
+  input.focus();
+  cancel.addEventListener('click', closeForm);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const text = input.value.trim();
+    if (!text) {
+      showError('게임평 내용을 입력해 주세요.');
+      input.focus();
+      return;
+    }
+    const user = window.getKakaoUser?.();
+    if (!user?.id) {
+      showLoginToast();
+      return;
+    }
+
+    if (String(user.id) !== authorAtOpen) {
+      showError('로그인 상태가 바뀌었어요. 입력을 다시 열어 주세요.');
+      return;
+    }
+
+    const recordId = action.dataset.recordId;
+    submit.disabled = true;
+    cancel.disabled = true;
+    input.readOnly = true;
+    status.hidden = true;
+    let gameKey;
+    let result;
+    let errorMessage = '게임평을 저장하지 못했어요. 다시 시도해 주세요.';
+    try {
+      const record = await window.CottageDB.getPlayRecordById(recordId);
+      if (!record) {
+        errorMessage = '해당 플레이 기록을 찾을 수 없어요.';
+      } else {
+        const userId = String(user.id);
+        const profiles = isPlayRecordAuthor(record, userId) ? [] : await window.CottageDB.getAllProfiles();
+        const people = buildPlayParticipantNickMap(profiles);
+        if (!canWriteRecordReview(record, user, people)) {
+          errorMessage = '기록 작성자와 이 판에 태그된 참여자만 게임평을 쓸 수 있어요.';
+        } else if (firstReviewOnly && (
+          (isPlayRecordAuthor(record, userId, people) && record.review_text?.trim()) ||
+          (await window.CottageDB.getRecordComments([recordId], { userId })).length
+        )) {
+          errorMessage = '이미 이 판에 게임평을 남겼어요. 게임평 목록에서 수정할 수 있어요.';
+        } else if (String(window.getKakaoUser?.()?.id || '') !== userId) {
+          errorMessage = '로그인 상태가 바뀌었어요. 다시 로그인해 주세요.';
+        } else {
+          gameKey = window.getGameKeyById?.(record.game_id) || record.game_id;
+          result = await window.CottageDB.insertComment(gameKey, text, user.nickname, user.id, recordId);
+        }
+      }
+    } catch (error) {
+      console.error('[판별 게임평 저장]', error);
+    }
+    if (!result?.success) {
+      showError(errorMessage);
+      submit.disabled = false;
+      cancel.disabled = false;
+      input.readOnly = false;
+      return;
+    }
+
+    closeForm();
+    if (result.id) {
+      try { saveMyCommentId(result.id); } catch (error) { console.warn('[게임평 작성자 표시]', error); }
+      window.addRecordCommentToBoard?.(recordId, {
+        id: result.id, nickname: user.nickname, user_id: user.id, comment_text: text, record_id: recordId,
+      });
+    } else {
+      window.refreshPlayRecordsBoard?.();
+    }
+    showActionToast('이 기록에 게임평을 저장했어요');
+    void Promise.all([initSheetComments(gameKey), initSheetCommentsPreview(gameKey)])
+      .catch(error => console.error('[게임평 새로고침]', error));
+  });
 }
 
 function onChooseReviewRecord(button) {
   const picker = document.getElementById(button.getAttribute('aria-controls'));
   if (!picker || button.disabled) return;
+  const setOpen = open => {
+    picker.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  };
   if (!picker.hidden) {
-    picker.hidden = true;
-    button.setAttribute('aria-expanded', 'false');
+    setOpen(false);
     return;
   }
 
   requireLogin(async () => {
     const user = window.getKakaoUser();
+    const userId = String(user.id);
+    const isCurrentUser = () => button.isConnected && String(window.getKakaoUser?.()?.id || '') === userId;
     button.disabled = true;
     try {
       const db = window.CottageDB;
@@ -2270,15 +2289,26 @@ function onChooseReviewRecord(button) {
         db.getGamePlayRecords(_gameIds(button.dataset.gameId), null),
         db.getAllProfiles(),
       ]);
-      if (!button.isConnected || String(window.getKakaoUser?.()?.id || '') !== String(user.id)) return;
+      if (!isCurrentUser()) return;
       const people = buildPlayParticipantNickMap(profiles);
-      const sortDate = db.playRecordSortDate;
-      const candidates = records.filter(record => canWriteRecordReview(record, user, people));
-      if (!candidates.length) {
+      const eligible = records.filter(record => canWriteRecordReview(record, user, people));
+      if (!eligible.length) {
         onOpenCommentInput(button, true);
         return;
       }
+      const existing = await db.getRecordComments(eligible.map(record => record.id), { userId });
+      if (!isCurrentUser()) return;
+      const reviewed = new Set(existing.map(comment => String(comment.record_id)));
+      const candidates = eligible.filter(record =>
+        !reviewed.has(String(record.id)) && !(isPlayRecordAuthor(record, userId, people) && record.review_text?.trim())
+      );
+      if (!candidates.length) {
+        picker.innerHTML = '<p role="status">참여한 판에는 이미 게임평을 남겼어요. 아래 게임평 목록에서 수정할 수 있어요.</p>';
+        setOpen(true);
+        return;
+      }
 
+      const sortDate = db.playRecordSortDate;
       candidates.sort((a, b) => sortDate(b).localeCompare(sortDate(a)) ||
         String(b.created_at || '').localeCompare(String(a.created_at || '')));
       const labels = candidates.map(record => {
@@ -2286,26 +2316,47 @@ function onChooseReviewRecord(button) {
         return `${date ? date.replaceAll('-', '.') : '날짜 미상'} · ${record.nickname ? record.nickname + '님 기록' : '작성자 미상'}`;
       });
       const esc = window.escH;
-      const links = candidates.map((record, index) => {
+      const labelFor = (record, index) => {
         const label = labels[index];
-        const suffix = labels.indexOf(label) === labels.lastIndexOf(label) ? '' : ` · 기록 #${record.id}`;
-        return `<a href="${playRecordDetailHref(record.id)}">${esc(label + suffix)}</a>`;
-      }).join('');
-      picker.innerHTML = '<p class="sheet-review-record-prompt">게임평을 쓸 판을 고르세요</p>' + links;
+        return labels.indexOf(label) === labels.lastIndexOf(label) ? label : `${label} · 기록 #${record.id}`;
+      };
+      const writeOnRecord = (record, index) => {
+        if (!isCurrentUser()) { setOpen(false); return; }
+        const gameOnlyButton = button.parentElement.querySelector('.sheet-review-game-only');
+        picker.innerHTML = `<div class="record-review-action" data-record-id="${esc(record.id)}">
+          <p class="sheet-review-record-context">${esc(labelFor(record, index))}</p>
+        </div>`;
+        setOpen(true);
+        button.disabled = true;
+        gameOnlyButton.disabled = true;
+        openRecordReviewForm(picker.firstElementChild, () => {
+          setOpen(false);
+          picker.replaceChildren();
+          button.disabled = false;
+          gameOnlyButton.disabled = false;
+          button.focus({ preventScroll: true });
+        }, { firstReviewOnly: true });
+      };
+
       if (candidates.length === 1) {
-        picker.querySelector('a').click();
-      } else {
-        picker.hidden = false;
-        button.setAttribute('aria-expanded', 'true');
+        writeOnRecord(candidates[0], 0);
+        return;
       }
+      picker.innerHTML = '<p class="sheet-review-record-prompt">게임평을 쓸 판을 고르세요</p>' +
+        candidates.map((record, index) =>
+          `<button class="sheet-review-record-choice" type="button">${esc(labelFor(record, index))}</button>`
+        ).join('');
+      picker.querySelectorAll('.sheet-review-record-choice').forEach((choice, index) => {
+        choice.addEventListener('click', () => writeOnRecord(candidates[index], index));
+      });
+      setOpen(true);
     } catch (error) {
       console.error('[게임평을 쓸 판 조회]', error);
-      if (!button.isConnected) return;
+      if (!isCurrentUser()) return;
       picker.innerHTML = '<p role="status">플레이 기록을 불러오지 못했어요. 다시 시도해 주세요.</p>';
-      picker.hidden = false;
-      button.setAttribute('aria-expanded', 'true');
+      setOpen(true);
     } finally {
-      button.disabled = false;
+      button.disabled = !!picker.querySelector('.record-review-form');
     }
   });
 }
@@ -2924,7 +2975,7 @@ function togglePlayRecords(listId) {
 // 플레이기록 아이템 렌더러 — R11c에서 initPlayWidget 내부 함수를 모듈 스코프로 추출.
 // 캡처하던 gameKey·currentUserIdForPlay·myRecordIds는 인자로 전달, escH는 자기 로컬로 이동.
 // (body의 template literal이 곧 HTML 출력이라, 출력 바이트 보존 위해 본문 들여쓰기는 원본 그대로 둔다.)
-function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canWriteReview) {
+function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds) {
   const escH = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
     const isMine = (currentUserIdForPlay && r.user_id && String(r.user_id) === String(currentUserIdForPlay))
       || (r.id && myRecordIds.has(String(r.id)));
@@ -2939,7 +2990,6 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canW
     const _infoTag2 = _sheetPeopleMetaHtml(r, peopleHtml);
     const _scoreTag2 = _sheetPlayMetaHtml(r, escH);
     const hasDetail = r.player_count || peopleHtml || r.play_time_min || r.score_note;
-    const reviewHref = playRecordDetailHref(r.id);
     return `<div class="sheet-my-record-item${isMine ? ' sheet-my-record-item--mine' : ''}">
       <div class="sheet-record-info">
         ${header ? `<span class="sheet-record-nickname">${header}</span>` : ""}
@@ -2948,7 +2998,7 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canW
         </div>` : ""}
       </div>
       <div class="sheet-play-record-actions">
-        <button class="sheet-rec-more-btn" type="button" aria-label="${canWriteReview ? '사진·게임평 추가' : '사진 추가'}">···</button>
+        <button class="sheet-rec-more-btn" type="button" aria-label="사진 추가">···</button>
         ${isMine ? `<button aria-label="플레이 기록 고치기" class="sheet-play-edit-btn"
           data-game="${gameKey}" data-id="${r.id}"
           data-count="${r.player_count || ''}" data-names="${escH(r.player_names || '')}"
@@ -2958,9 +3008,7 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canW
           type="button">✏️</button>
         <button aria-label="플레이 기록 지우기" class="sheet-play-cancel-btn" onclick="onCancelPlayRecord('${gameKey}','${r.id}')" type="button">✕</button>` : ""}
       </div>
-      ${canWriteReview ? `<div class="sheet-record-review-link"><a class="record-review-open" href="${reviewHref}">이 판에 게임평 쓰기</a></div>` : ''}
       <div class="sheet-rec-more-actions">
-        ${canWriteReview ? `<a class="sheet-rec-add-btn" href="${reviewHref}">💬 게임평 추가</a>` : ''}
         <button class="sheet-rec-add-btn" data-game-id="${gameKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>
       </div>
     </div>`;
@@ -2985,12 +3033,10 @@ async function initPlayWidget(gameKey) {
   const myRecordIds = new Set(
     getMyPlayRecords(gameKey).map(r => String(r.id)).filter(Boolean)
   );
-  const user = window.getKakaoUser?.();
-  const currentUserIdForPlay = user?.id || null;
-  const profileNickMap = buildPlayParticipantNickMap(profiles);
+  const currentUserIdForPlay = window.getKakaoUser?.()?.id || null;
   const participantNickMap = buildPlayParticipantNickMap(profiles, allRecords);
   const renderRecord = record => buildRecordItemHtml(
-    record, gameKey, currentUserIdForPlay, myRecordIds, canWriteRecordReview(record, user, profileNickMap)
+    record, gameKey, currentUserIdForPlay, myRecordIds
   );
 
   let html = "";

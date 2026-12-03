@@ -9906,18 +9906,23 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   margin: 4px 0 8px;
   padding: 0 12px;
 }
-.sheet-review-record-picker > a {
+.sheet-review-record-picker > .sheet-review-record-choice {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  width: 100%;
   padding: 10px;
+  border: 0;
   border-bottom: 1px solid var(--line-soft);
+  background: transparent;
   color: var(--green);
+  font: inherit;
   font-size: 13px;
-  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
 }
-.sheet-review-record-picker > a::after {
+.sheet-review-record-picker > .sheet-review-record-choice::after {
   content: '';
   flex: 0 0 6px;
   height: 6px;
@@ -9925,9 +9930,8 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   border-width: 1px 1px 0 0;
   transform: rotate(45deg);
 }
-.sheet-review-record-picker > a:hover,
-.sheet-review-record-picker > a:focus-visible { background: var(--cream); }
+.sheet-review-record-picker > .sheet-review-record-choice:hover,
+.sheet-review-record-picker > .sheet-review-record-choice:focus-visible { background: var(--cream); }
 .sheet-review-record-picker > .sheet-review-record-prompt { margin: 0 0 4px; padding: 6px 10px 2px; color: var(--text); font-weight: 600; }
 .sheet-review-record-picker > p { margin: 8px 0; font-size: 13px; }
-.sheet-record-review-link { flex-basis: 100%; }
-.sheet-rec-more-actions > a.sheet-rec-add-btn { text-align: center; text-decoration: none; }
+.sheet-review-record-context { margin: 6px 0; font-size: 13px; font-weight: 600; color: var(--text); }

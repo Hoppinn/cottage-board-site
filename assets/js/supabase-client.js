@@ -741,9 +741,21 @@ window._cottageSess = (function () {
   }
 
   // (014) 특정 플레이기록들에 매인 게임평 조회 — buildSessionBody가 화면 기록 id로 한 번에 로드.
-  async function getRecordComments(recordIds) {
+  async function getRecordComments(recordIds, { userId } = {}) {
     const ids = (Array.isArray(recordIds) ? recordIds : [recordIds]).map(String).filter(Boolean);
     if (!ids.length) return [];
+    if (userId) {
+      const comments = [];
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        const { data, error } = await db.from('game_comments')
+          .select('record_id')
+          .in('record_id', ids.slice(offset, offset + 100))
+          .eq('user_id', String(userId));
+        if (error) throw error;
+        comments.push(...(data || []));
+      }
+      return comments;
+    }
     try {
       const { data, error } = await db
         .from("game_comments")
