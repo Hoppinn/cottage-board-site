@@ -38,6 +38,8 @@ Codex Cloud에서는 `npm run dev:cloud`로 3000번 포트에서 실행한다. �
 
 Cloud에서 사이트 변경을 검증하고 커밋하면 `npm run preview:publish`로 GitHub의 공개 테스트 브랜치 `cloud-preview`에 동기화한다. 별도 Git 작업 폴더에서 이미 올라간 테스트본과 합치고 게임 데이터 검사를 통과한 뒤 전송해 원격 커밋을 확인한다. 충돌은 전송 전에 멈춘다. 자동 실행 조건은 [AGENTS.md의 Git 규칙](../AGENTS.md#git과-협업)을 따른다.
 
+플레이 기록의 운영 미리보기는 Vercel `cloud-preview` 고정 주소와 기존 카카오 로그인을 사용한다. `node scripts/verify-record-demo.js`는 모바일 브라우저 안에서 샘플 회원과 기록으로 홈 최근 플레이, 기록 보기, 개별게임 기록을 검사한다. 샘플 저장은 테스트 탭의 세션에 남는다.
+
 각 PC에 Git과 Node.js 20 이상을 설치하고, 저장소에서 해당 실행기 하나를 저장한다. 실행하면 테스트 전용 폴더에 최신 커밋을 받고 `http://127.0.0.1:5500/`을 연다. 브라우저에서 테스트 페이지를 열거나 새로고침할 때 최신 커밋을 확인하고, 갱신이 있으면 받은 뒤 페이지를 제공한다. 연결 오류가 나면 PC에 있는 버전이 열린다. 켜져 있는 서버에 새 동기화 방식을 적용하려면 한 번 재시작한다.
 
 - Windows는 `cloud-preview.cmd`를 더블클릭한다. 테스트 폴더는 `%LOCALAPPDATA%\CottageBoardPreview\cottage-board-site`다.

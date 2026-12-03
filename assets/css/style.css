@@ -9870,3 +9870,28 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 #introHardestAddModal {
   z-index: calc(var(--z-shelf) + 100);
 }
+
+.notif-inline-link.notif-record-link { display: block; white-space: normal; margin-top: 4px; }
+.notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
+.pr-focused-record > h2, .pr-focused-record > p { margin-inline: 12px; }
+.pr-focused-reviews { margin-top: 8px; }
+
+.record-review-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.record-review-open:hover { text-decoration: underline; }
+.record-review-form { margin: 4px 0 8px; }
+.record-review-error { margin: 4px 0; font-size: 13px; color: var(--text-dark); }
+.sheet-record-review-link { flex-basis: 100%; }
+.sheet-rec-more-actions > a.sheet-rec-add-btn { text-align: center; text-decoration: none; }

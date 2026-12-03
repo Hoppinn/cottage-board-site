@@ -5,7 +5,7 @@
 ========================= */
 
 /* R11c(GS2): 파일 전체를 IIFE로 감싼다.
-   내부 헬퍼 60개·모듈 상태는 은닉하고, 하단에서 공개 API(함수 39 + 크로스파일 const 2 + gameSheet getter)만 명시 노출한다. */
+   내부 헬퍼 60개·모듈 상태는 은닉하고, 하단에서 크로스파일 참조와 템플릿 이벤트에 필요한 API만 명시 노출한다. */
 (function () {
 
 const GameView = window.CottageGameView;
@@ -1356,7 +1356,7 @@ async function initSheetCommentsPreview(gameKey) {
 
 // historical player_names는 ID를 갖지 않으므로, 다른 D 화면과 같은 exact + unique resolver만 쓴다.
 // 이 함수는 identity를 추정하거나 캐릭터를 조회하지 않고, 확정된 user_id만 hydrator에 넘긴다.
-function _buildSheetParticipantNickMap(profiles, records) {
+function buildPlayParticipantNickMap(profiles, records) {
   const nickUserMap = new Map();
   const addUniqueNick = (nickname, userId) => {
     const key = window.normalizeNick?.(nickname);
@@ -1372,6 +1372,19 @@ function _buildSheetParticipantNickMap(profiles, records) {
   });
   (records || []).forEach(record => addUniqueNick(record.nickname, record.user_id));
   return nickUserMap;
+}
+
+function canWriteRecordReview(record, user, profileNickMap) {
+  const userId = String(user?.id || '');
+  if (!userId || !record.id || !record.game_id) return false;
+  if (record.user_id) {
+    if (String(record.user_id) === userId) return true;
+  } else if (profileNickMap?.get(window.normalizeNick(record.nickname)) === userId) {
+    return true;
+  }
+  return String(record.player_names || '').split(',').some(
+    name => profileNickMap?.get(window.normalizeNick(name)) === userId
+  );
 }
 
 function _sheetPeopleHtml(record, esc) {
@@ -1433,7 +1446,7 @@ async function initSheetPlayPreview(gameKey) {
   }
 
   const esc = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
-  const participantNickMap = _buildSheetParticipantNickMap(profiles, records);
+  const participantNickMap = buildPlayParticipantNickMap(profiles, records);
 
   const cards = records.map(r => {
     const dateStr = r.played_at
@@ -2128,9 +2141,119 @@ function getOrCreateCommentModal() {
   return modal;
 }
 
+function buildRecordReviewAction(record, linkedComments) {
+  const hasReview = record.review_text?.trim() || linkedComments.some(comment => comment.comment_text?.trim());
+  return `<div class="record-review-action" data-record-id="${window.escH(record.id)}">
+    <button class="record-review-open" type="button" aria-expanded="false" onclick="onOpenRecordReview(this)">${hasReview ? '나도 게임평 쓰기' : '첫 게임평 쓰기'}</button>
+  </div>`;
+}
+
+function onOpenRecordReview(button) {
+  const action = button.closest('.record-review-action');
+  if (!action || button.getAttribute('aria-expanded') === 'true') return;
+  requireLogin(() => {
+    const form = document.createElement('form');
+    form.className = 'record-review-form';
+    form.innerHTML = `
+      <textarea class="sheet-comment-modal-input" aria-label="게임평" placeholder="이 게임 어떠셨나요?" rows="3" required></textarea>
+      <p class="record-review-error" role="status" hidden></p>
+      <div class="sheet-comment-modal-actions">
+        <button class="sheet-comment-form-cancel" type="button">취소</button>
+        <button class="sheet-comment-form-submit" type="submit">이 기록에 저장</button>
+      </div>`;
+    const input = form.querySelector('textarea');
+    const cancel = form.querySelector('[type="button"]');
+    const submit = form.querySelector('[type="submit"]');
+    const status = form.querySelector('[role="status"]');
+    const closeForm = () => {
+      form.remove();
+      button.setAttribute('aria-expanded', 'false');
+      button.focus({ preventScroll: true });
+    };
+    const showError = message => {
+      status.textContent = message;
+      status.hidden = false;
+    };
+
+    button.setAttribute('aria-expanded', 'true');
+    action.append(form);
+    input.focus();
+    cancel.addEventListener('click', closeForm);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const text = input.value.trim();
+      if (!text) {
+        showError('게임평 내용을 입력해 주세요.');
+        input.focus();
+        return;
+      }
+      const user = window.getKakaoUser?.();
+      if (!user?.id) {
+        showLoginToast();
+        return;
+      }
+
+      const recordId = action.dataset.recordId;
+      submit.disabled = true;
+      cancel.disabled = true;
+      input.readOnly = true;
+      status.hidden = true;
+      let gameKey;
+      let result;
+      let errorMessage = '게임평을 저장하지 못했어요. 다시 시도해 주세요.';
+      try {
+        const record = await window.CottageDB.getPlayRecordById(recordId);
+        if (!record) {
+          errorMessage = '해당 플레이 기록을 찾을 수 없어요.';
+        } else {
+          const isAuthor = canWriteRecordReview(record, user);
+          const profiles = isAuthor ? [] : await window.CottageDB.getAllProfiles();
+          if (!canWriteRecordReview(record, user, buildPlayParticipantNickMap(profiles))) {
+            errorMessage = '기록 작성자와 이 판에 태그된 참여자만 게임평을 쓸 수 있어요.';
+          } else if (String(window.getKakaoUser?.()?.id || '') !== String(user.id)) {
+            errorMessage = '로그인 상태가 바뀌었어요. 다시 로그인해 주세요.';
+          } else {
+            gameKey = window.getGameKeyById?.(record.game_id) || record.game_id;
+            result = await window.CottageDB.insertComment(gameKey, text, user.nickname, user.id, recordId);
+          }
+        }
+      } catch (error) {
+        console.error('[판별 게임평 저장]', error);
+      }
+      if (!result?.success) {
+        showError(errorMessage);
+        submit.disabled = false;
+        cancel.disabled = false;
+        input.readOnly = false;
+        return;
+      }
+
+      closeForm();
+      if (result.id) {
+        try { saveMyCommentId(result.id); } catch (error) { console.warn('[게임평 작성자 표시]', error); }
+        window.addRecordCommentToBoard?.(recordId, {
+          id: result.id, nickname: user.nickname, user_id: user.id, comment_text: text, record_id: recordId,
+        });
+      } else {
+        window.refreshPlayRecordsBoard?.();
+      }
+      showActionToast('이 기록에 게임평을 저장했어요');
+      void Promise.all([initSheetComments(gameKey), initSheetCommentsPreview(gameKey)])
+        .catch(error => console.error('[게임평 새로고침]', error));
+    });
+  });
+}
+
 function onOpenCommentInput(btn) {
   const gameKey = btn.dataset.gameId;
   const recordId = btn.dataset.recordId || '';   // (014) 특정 기록의 ⋯메뉴에서 진입했으면 존재
+  const recordRow = recordId && btn.closest('.pr-rec-row');
+  if (recordRow) {
+    const inlineButton = recordRow.querySelector('.record-review-open');
+    if (inlineButton) onOpenRecordReview(inlineButton);
+    return;
+  }
   requireLogin(async () => {
     const modal = getOrCreateCommentModal();
     modal.dataset.gameId = gameKey;
@@ -2721,7 +2844,7 @@ function togglePlayRecords(listId) {
 // 플레이기록 아이템 렌더러 — R11c에서 initPlayWidget 내부 함수를 모듈 스코프로 추출.
 // 캡처하던 gameKey·currentUserIdForPlay·myRecordIds는 인자로 전달, escH는 자기 로컬로 이동.
 // (body의 template literal이 곧 HTML 출력이라, 출력 바이트 보존 위해 본문 들여쓰기는 원본 그대로 둔다.)
-function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds) {
+function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canWriteReview) {
   const escH = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
     const isMine = (currentUserIdForPlay && r.user_id && String(r.user_id) === String(currentUserIdForPlay))
       || (r.id && myRecordIds.has(String(r.id)));
@@ -2736,6 +2859,8 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds) {
     const _infoTag2 = _sheetPeopleMetaHtml(r, peopleHtml);
     const _scoreTag2 = _sheetPlayMetaHtml(r, escH);
     const hasDetail = r.player_count || peopleHtml || r.play_time_min || r.score_note;
+    const recordId = encodeURIComponent(r.id);
+    const reviewHref = `${rootPath}pages/game/game-reviews.html?record=${recordId}#record=${recordId}`;
     return `<div class="sheet-my-record-item${isMine ? ' sheet-my-record-item--mine' : ''}">
       <div class="sheet-record-info">
         ${header ? `<span class="sheet-record-nickname">${header}</span>` : ""}
@@ -2744,7 +2869,7 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds) {
         </div>` : ""}
       </div>
       <div class="sheet-play-record-actions">
-        <button class="sheet-rec-more-btn" type="button" aria-label="사진·게임평 추가">···</button>
+        <button class="sheet-rec-more-btn" type="button" aria-label="${canWriteReview ? '사진·게임평 추가' : '사진 추가'}">···</button>
         ${isMine ? `<button aria-label="플레이 기록 고치기" class="sheet-play-edit-btn"
           data-game="${gameKey}" data-id="${r.id}"
           data-count="${r.player_count || ''}" data-names="${escH(r.player_names || '')}"
@@ -2754,8 +2879,9 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds) {
           type="button">✏️</button>
         <button aria-label="플레이 기록 지우기" class="sheet-play-cancel-btn" onclick="onCancelPlayRecord('${gameKey}','${r.id}')" type="button">✕</button>` : ""}
       </div>
+      ${canWriteReview ? `<div class="sheet-record-review-link"><a class="record-review-open" href="${reviewHref}">이 판에 게임평 쓰기</a></div>` : ''}
       <div class="sheet-rec-more-actions">
-        <button class="sheet-rec-add-btn" data-game-id="${gameKey}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)" type="button">💬 게임평 추가</button>
+        ${canWriteReview ? `<a class="sheet-rec-add-btn" href="${reviewHref}">💬 게임평 추가</a>` : ''}
         <button class="sheet-rec-add-btn" data-game-id="${gameKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>
       </div>
     </div>`;
@@ -2780,8 +2906,13 @@ async function initPlayWidget(gameKey) {
   const myRecordIds = new Set(
     getMyPlayRecords(gameKey).map(r => String(r.id)).filter(Boolean)
   );
-  const currentUserIdForPlay = window.getKakaoUser?.()?.id || null;
-  const participantNickMap = _buildSheetParticipantNickMap(profiles, allRecords);
+  const user = window.getKakaoUser?.();
+  const currentUserIdForPlay = user?.id || null;
+  const profileNickMap = buildPlayParticipantNickMap(profiles);
+  const participantNickMap = buildPlayParticipantNickMap(profiles, allRecords);
+  const renderRecord = record => buildRecordItemHtml(
+    record, gameKey, currentUserIdForPlay, myRecordIds, canWriteRecordReview(record, user, profileNickMap)
+  );
 
   let html = "";
 
@@ -2801,8 +2932,8 @@ async function initPlayWidget(gameKey) {
   </div>`;
 
   if (allRecords.length) {
-    const firstItem = buildRecordItemHtml(allRecords[0], gameKey, currentUserIdForPlay, myRecordIds);
-    const restItems = allRecords.slice(1).map(r => buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds)).join('');
+    const firstItem = renderRecord(allRecords[0]);
+    const restItems = allRecords.slice(1).map(renderRecord).join('');
     const moreCount = allRecords.length - 1;
     html += `<div class="sheet-my-records-list" id="${listId}">
       ${firstItem}
@@ -2813,6 +2944,7 @@ async function initPlayWidget(gameKey) {
 
   html += `</div>`;
 
+  widget.dataset.reviewUserId = String(currentUserIdForPlay || '');
   widget.innerHTML = html;
 
   _bindPlayWidgetEvents(widget, listId, allRecords);
@@ -3219,17 +3351,18 @@ async function onSubmitPlayModal() {
    (GS7에서 getDifficultyData·normalizeLevelValue 2개를 game-display-adapter로 이관 → 39→37).
    (2026-08-09 룰 허브 모달 통합: _openOrganizerLightbox 제거 — grep 결과 파일 밖 참조가
    실제로는 0건이라 export 목록에 있을 이유가 없었다(죽은 export) → 37→36)
+   홈·플레이 기록 카드의 게임평 버튼 렌더러와 클릭 핸들러를 함께 노출한다.
    + 크로스파일에서 bare 참조되는 상수 2개(DEFAULT_GAME_IMAGE·GameView).
    나머지 최상위 함수(_openNoteModal류 3개 삭제 + _openRuleHubModal 1개 신설, 순감 2)는
    IIFE 내부 은닉. */
 Object.assign(window, {
-  _openCoverModal, closeGameSheet, ensureGameSheet,
+  _openCoverModal, buildPlayParticipantNickMap, buildRecordReviewAction, canWriteRecordReview, closeGameSheet, ensureGameSheet,
   formatDate, formatDifficultyWeight, formatPlayers, formatRating,
   getAllGamesArray, getAvailBadgeHtml, getGameKey, getShelfSpanHtml,
   goBackGameSheet, loginFromSheet,
   onCancelPlayRecord, onCloseCommentModal, onClosePhotoModal, onClosePlayModal,
   onDeleteComment, onDeleteCommentPreview, onDeletePlayReview, onEditComment,
-  onEditPlayReview, onLinkCommentToPlay, onOpenCommentInput, onOpenPhotoInput,
+  onEditPlayReview, onLinkCommentToPlay, onOpenCommentInput, onOpenPhotoInput, onOpenRecordReview,
   onSheetCurious, onSheetLike, onSubmitCommentModal, onSubmitPhotoModal, onSubmitPlayModal,
   openGameRecordSheet, openGameSheet, openShelfSheet, requireLogin,
   toggleSheetDesc, toggleSheetMechs,
@@ -3241,6 +3374,14 @@ Object.assign(window, {
 Object.defineProperty(window, 'gameSheet', {
   get: function () { return gameSheet; },
   configurable: true,
+});
+
+window.addEventListener('cottage-auth-changed', () => {
+  const widget = document.getElementById(`sheetPlayWidget-${_currentSheetGameKey}`);
+  const userId = String(window.getKakaoUser?.()?.id || '');
+  if (widget && widget.dataset.reviewUserId !== userId) {
+    void initPlayWidget(_currentSheetGameKey).catch(error => console.error('[플레이 기록 새로고침]', error));
+  }
 });
 
 window.addEventListener('cottage-functional-surface-open', event => {

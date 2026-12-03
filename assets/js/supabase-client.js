@@ -1863,7 +1863,7 @@ window._cottageSess = (function () {
       // 이미 쓰던 30일 창을 여기도 공유해 상한을 만든다.
       const _NOTIF_RECENT_SINCE = new Date(Date.now() - 30 * 86400000).toISOString();
       const taggedPromise = nickname
-        ? _getParticipantRows(userId, nickname, 'id, game_id, user_id, group_name, played_at, created_at, player_names')
+        ? _getParticipantRows(userId, nickname, 'id, game_id, user_id, nickname, group_name, played_at, created_at, player_names')
         : Promise.resolve({ data: [] });
       const curiousPromise = db.from('game_curious')
         .select('game_id')
@@ -1996,6 +1996,7 @@ window._cottageSess = (function () {
             // 한 모임에서 같은 게임을 여러 판 하면 행이 여러 개다 → 칩은 게임 단위로 중복 제거.
             // count는 그대로 **기록 수**다(둘이 다를 수 있음 — voucher 묶음의 names/count와 같은 관계).
             gameIds: [...new Set(g.rows.map(r => r.game_id))],
+            records: g.rows.map(r => ({ id: r.id, gameId: r.game_id, nickname: r.nickname, playerNames: r.player_names })),
             groupName: g.groupName,
             date: g.date,
             isNew,
@@ -2285,6 +2286,7 @@ window._cottageSess = (function () {
     getProfilePhoto,
     getProfileSnapshot,
     getAllPlayRecordsForHub,
+    getPlayRecordById,
     playRecordSortDate,
     getUserAchievements,
     grantAchievement,
@@ -2420,11 +2422,22 @@ window._cottageSess = (function () {
     return rec?.played_at || (rec?.created_at || '').slice(0, 10);
   }
 
+  const playRecordHubColumns = 'id, game_id, user_id, nickname, player_count, player_names, play_time_min, score_note, group_name, played_at, photo_url, review_text, created_at';
+
+  async function getPlayRecordById(id) {
+    const { data, error } = await db.from('game_play_records')
+      .select(playRecordHubColumns)
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
   // 플레이기록 허브용 — 모든 기록 조회 (200건, played_at/created_at 정렬)
   async function getAllPlayRecordsForHub(limit = 200) {
     try {
       const { data, error } = await db.from('game_play_records')
-        .select('id, game_id, user_id, nickname, player_count, player_names, play_time_min, score_note, group_name, played_at, photo_url, review_text, created_at')
+        .select(playRecordHubColumns)
         // nullsFirst:false — NULL이 선두를 먹으면 limit 절단이 엉뚱한 행을 남긴다
         .order('played_at', { ascending: false, nullsFirst: false })
         .order('created_at', { ascending: false })
