@@ -151,7 +151,7 @@ async function main() {
     const saved = sheetReview.comments.find(comment => comment.comment_text === '개별게임에서 선택한 판에 남긴 게임평');
     assert.equal(saved.record_id, '801');
     await reviewButton.click();
-    await picker.getByRole('button', { name: '게임에만 남기기' }).waitFor();
+    await picker.getByText('게임평을 남길 곳을 고르세요', { exact: true }).waitFor();
     assert.deepEqual(await choicesInSheet.allTextContents(), ['2026.11.28 · 두 번째 기록자님 기록', '게임에만 남기기']);
     await choicesInSheet.first().click();
     await pickerInput.waitFor();
@@ -326,13 +326,27 @@ async function main() {
     assert.equal(await photoPicker.isVisible(), false);
     await photoModal.getByRole('button', { name: '취소' }).click();
     assert.equal(await recordsSection.getByRole('link', { name: /게임평/ }).count(), 0);
+    await page.evaluate(() => {
+      const db = window.CottageDB;
+      const getRecords = db.getGamePlayRecords;
+      db.getGamePlayRecords = (...args) => new Promise(resolve => {
+        window.resumeReviewRecords = () => {
+          db.getGamePlayRecords = getRecords;
+          resolve(getRecords(...args));
+        };
+      });
+    });
     await reviewButton.click();
+    await picker.getByText('플레이 기록을 불러오는 중이에요.').waitFor();
     await picker.getByRole('button', { name: '게임에만 남기기', exact: true }).click();
     const modal = page.locator('#sheetCommentModal');
+    await modal.getByText('게임에만 남기기', { exact: true }).waitFor();
+    await page.evaluate(() => window.resumeReviewRecords());
     await modal.locator('#sheetCommentModalInput').fill('판과 연결하지 않는 게임평');
     assert.equal(await modal.locator('#sheetCommentPlayLink').isVisible(), false);
     await modal.getByRole('button', { name: '등록', exact: true }).click();
     await sections.getByText('판과 연결하지 않는 게임평').waitFor();
+    assert.equal(await picker.isVisible(), false);
     assert.deepEqual(await page.evaluate(async () => {
       const db = window.CottageDB;
       const reviews = await db.getGameComments('페야의늪');
@@ -352,6 +366,7 @@ async function main() {
     await switchDemoUser({ id: '999', nickname: '다른 회원' });
     await reviewButton.click();
     await picker.getByRole('button', { name: '게임에만 남기기', exact: true }).waitFor();
+    await picker.getByText('플레이 기록을 불러오는 중이에요.').waitFor({ state: 'hidden' });
     assert.equal(await picker.getByRole('button').count(), 1);
     await picker.getByRole('button', { name: '게임에만 남기기', exact: true }).click();
     await modal.locator('#sheetCommentModalInput').waitFor();

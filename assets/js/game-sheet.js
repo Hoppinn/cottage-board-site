@@ -2289,6 +2289,7 @@ function onChooseReviewRecord(button) {
   };
   if (!picker.hidden) {
     setOpen(false);
+    picker.replaceChildren();
     return;
   }
 
@@ -2296,30 +2297,32 @@ function onChooseReviewRecord(button) {
     const user = window.getKakaoUser();
     const userId = String(user.id);
     const isCurrentUser = () => button.isConnected && String(window.getKakaoUser?.()?.id || '') === userId;
-    const appendGameOnlyChoice = () => {
-      const gameOnly = document.createElement('button');
-      gameOnly.className = 'sheet-review-record-choice';
-      gameOnly.type = 'button';
-      gameOnly.textContent = '게임에만 남기기';
-      gameOnly.addEventListener('click', () => {
-        setOpen(false);
-        if (isCurrentUser()) onOpenCommentInput(button, true);
-      });
-      picker.append(gameOnly);
-      setOpen(true);
-    };
-    button.disabled = true;
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = '플레이 기록을 불러오는 중이에요.';
+    const gameOnly = document.createElement('button');
+    gameOnly.className = 'sheet-review-record-choice';
+    gameOnly.type = 'button';
+    gameOnly.textContent = '게임에만 남기기';
+    gameOnly.addEventListener('click', () => {
+      setOpen(false);
+      picker.replaceChildren();
+      if (isCurrentUser()) onOpenCommentInput(button, true);
+    });
+    picker.replaceChildren(status, gameOnly);
+    setOpen(true);
+    const isCurrentPicker = () => isCurrentUser() && gameOnly.parentElement === picker;
     try {
       const db = window.CottageDB;
       const [records, profiles] = await Promise.all([
         db.getGamePlayRecords(_gameIds(button.dataset.gameId), null),
         db.getAllProfiles(),
       ]);
-      if (!isCurrentUser()) return;
+      if (!isCurrentPicker()) return;
       const people = buildPlayParticipantNickMap(profiles);
       const eligible = records.filter(record => canWriteRecordReview(record, user, people));
       const existing = await db.getRecordComments(eligible.map(record => record.id), { userId });
-      if (!isCurrentUser()) return;
+      if (!isCurrentPicker()) return;
       const reviewed = new Set(existing.map(comment => String(comment.record_id)));
       const candidates = eligible.filter(record =>
         !reviewed.has(String(record.id)) && !(isPlayRecordAuthor(record, userId, people) && record.review_text?.trim())
@@ -2341,24 +2344,23 @@ function onChooseReviewRecord(button) {
         }, { firstReviewOnly: true });
       };
 
-      const prompt = candidates.length
-        ? '<p class="sheet-review-record-prompt">게임평을 남길 곳을 고르세요</p>'
-        : (eligible.length ? '<p role="status">참여한 판에는 이미 게임평을 남겼어요. 아래 게임평 목록에서 수정할 수 있어요.</p>' : '');
-      const choices = recordChoices.map(({ label }) =>
-        `<button class="sheet-review-record-choice" type="button">${esc(label)}</button>`
-      ).join('');
-      picker.innerHTML = prompt + choices;
-      picker.querySelectorAll('.sheet-review-record-choice').forEach((choice, index) => {
-        choice.addEventListener('click', () => writeOnRecord(recordChoices[index]));
-      });
-      appendGameOnlyChoice();
+      status.textContent = recordChoices.length
+        ? '게임평을 남길 곳을 고르세요'
+        : (eligible.length ? '참여한 판에는 이미 게임평을 남겼어요. 아래 게임평 목록에서 수정할 수 있어요.' : '');
+      status.hidden = !status.textContent;
+      status.classList.toggle('sheet-review-record-prompt', !!recordChoices.length);
+      for (const choice of recordChoices) {
+        const option = document.createElement('button');
+        option.className = gameOnly.className;
+        option.type = 'button';
+        option.textContent = choice.label;
+        option.addEventListener('click', () => writeOnRecord(choice));
+        gameOnly.before(option);
+      }
     } catch (error) {
       console.error('[게임평을 쓸 판 조회]', error);
-      if (!isCurrentUser()) return;
-      picker.innerHTML = '<p role="status">플레이 기록을 불러오지 못했어요. 다시 시도해 주세요.</p>';
-      appendGameOnlyChoice();
-    } finally {
-      button.disabled = !!picker.querySelector('.record-review-form');
+      if (!isCurrentPicker()) return;
+      status.textContent = '플레이 기록을 불러오지 못했어요. 다시 시도해 주세요.';
     }
   });
 }
