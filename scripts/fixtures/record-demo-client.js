@@ -50,6 +50,7 @@
     for (const [key, expression] of filters) {
       if (expression.startsWith('eq.') && String(row[key]) !== expression.slice(3)) return false;
       if (expression.startsWith('neq.') && String(row[key]) === expression.slice(4)) return false;
+      if (expression.startsWith('gt.') && Number(row[key]) <= Number(expression.slice(3))) return false;
       if (expression === 'is.null' && row[key] != null) return false;
       if (expression === 'not.is.null' && row[key] == null) return false;
       if (expression.startsWith('in.(') &&
@@ -63,7 +64,7 @@
     return [...rows].sort((a, b) => {
       for (const field of fields) {
         const [key, direction] = field.split('.');
-        const comparison = String(a[key] ?? '').localeCompare(String(b[key] ?? ''));
+        const comparison = String(a[key] ?? '').localeCompare(String(b[key] ?? ''), undefined, { numeric: key === 'id' });
         if (comparison) return direction === 'desc' ? -comparison : comparison;
       }
       return 0;

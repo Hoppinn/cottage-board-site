@@ -97,6 +97,23 @@ async function main() {
     assert.deepEqual(await sections.locator('[id^=sheetCommentsCount], [id^=sheetPhotosCount], [id^=sheetPlayWidget]').evaluateAll(els => els.map(el => el.id.split('-')[0])),
       ['sheetCommentsCount', 'sheetPhotosCount', 'sheetPlayWidget']);
     const recordsSection = sections.locator('[id^=sheetPlayWidget]');
+    const reviewButton = sections.getByRole('button', { name: '게임평 쓰기', exact: true });
+    const picker = sections.getByRole('group', { name: '플레이 기록 선택' });
+    await reviewButton.click();
+    await picker.waitFor();
+    const choicesInSheet = picker.getByRole('link');
+    assert.deepEqual(await choicesInSheet.allTextContents(), ['2026.11.28 · 두 번째 기록자', '2026.11.28 · 첫 번째 기록자']);
+    const buttonBox = await reviewButton.boundingBox();
+    const pickerBox = await picker.boundingBox();
+    const gap = pickerBox.y - buttonBox.y - buttonBox.height;
+    assert.ok(gap >= 0 && gap <= 14);
+    assert.ok(pickerBox.x <= buttonBox.x && pickerBox.x + pickerBox.width >= buttonBox.x + buttonBox.width);
+    await choicesInSheet.nth(1).click();
+    await page.waitForURL(/[?]record=801(?:#|$)/);
+    await page.getByRole('region', { name: '플레이 기록 상세' }).getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
+    await page.goBack();
+    await secondCard.locator('.pr-rec-thumb').click();
+    await recordsSection.getByRole('button', { name: '1건 더보기 ▾' }).waitFor();
     assert.doesNotMatch(await recordsSection.innerText(), /다른 전략|마지막 라운드|두 번째 카드에 남긴 게임평/);
     await recordsSection.getByRole('button', { name: '1건 더보기 ▾' }).click();
     const secondRecord = recordsSection.locator('.sheet-my-record-item').nth(1);
@@ -225,9 +242,31 @@ async function main() {
     assert.deepEqual(shownLinks, ['801']);
     await recordsSection.locator('.sheet-my-record-item').first().getByRole('button', { name: '사진 추가' }).click();
     assert.equal(await recordsSection.getByRole('link', { name: '게임평 추가' }).count(), 0);
-    await sections.getByRole('button', { name: '💬 남기기' }).click();
-    await page.locator('#sheetCommentModalInput').waitFor();
-    await page.locator('#sheetCommentModal').getByRole('button', { name: '취소' }).click();
+    await sections.getByRole('button', { name: '게임에만 남기기', exact: true }).click();
+    const modal = page.locator('#sheetCommentModal');
+    await modal.locator('#sheetCommentModalInput').fill('판과 연결하지 않는 게임평');
+    assert.equal(await modal.locator('#sheetCommentPlayLink').isVisible(), false);
+    await modal.getByRole('button', { name: '등록', exact: true }).click();
+    await sections.getByText('판과 연결하지 않는 게임평').waitFor();
+    assert.deepEqual(await page.evaluate(async () => {
+      const db = window.CottageDB;
+      const reviews = await db.getGameComments('페야의늪');
+      const review = reviews.find(item => item.comment_text === '판과 연결하지 않는 게임평');
+      return [review?.record_id, (await db.getAllPlayRecordsForHub()).length];
+    }), [null, 2]);
+
+    await reviewButton.click();
+    await page.waitForURL(/[?]record=801(?:#|$)/);
+    await page.getByRole('region', { name: '플레이 기록 상세' }).getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
+    await page.goto(route + '?view=home#recent-play');
+    await otherCard.locator('.pr-rec-thumb').click();
+    await reviewButton.waitFor();
+    await switchDemoUser({ id: '999', nickname: '다른 회원' });
+    await reviewButton.click();
+    await modal.locator('#sheetCommentModalInput').waitFor();
+    await modal.getByText('게임에만 남기기', { exact: true }).waitFor();
+    assert.equal(await picker.count(), 0);
+    await modal.getByRole('button', { name: '취소' }).click();
     await switchDemoUser(null);
     await secondCard.locator('.record-review-open').waitFor({ state: 'detached' });
     await recordsSection.getByRole('link', { name: '이 판에 게임평 쓰기' }).waitFor({ state: 'detached' });
@@ -250,8 +289,21 @@ async function main() {
       ];
     }), [true, true, false, true, false, false]);
     assert.equal(await page.evaluate(() => localStorage.getItem('kakao_user')), null);
+    const pageCounts = await page.evaluate(async () => {
+      const db = window.CottageDB;
+      const records = Array.from({ length: 100 }, (_, index) => ({
+        id: 1000 + index, game_id: '438442', played_at: '2026-11-29',
+      }));
+      const response = await window.fetch('https://record-demo.invalid/rest/v1/game_play_records', {
+        method: 'POST', body: JSON.stringify(records),
+      });
+      if (!response.ok) throw new Error('Could not add the pagination fixtures');
+      const all = await db.getGamePlayRecords('438442', null);
+      return [all.length, new Set(all.map(record => record.id)).size, all.some(record => record.id === 801)];
+    });
+    assert.deepEqual(pageCounts, [102, 102, true]);
     assert.deepEqual(blocked, []);
-    console.log('PASS isolated mobile review visibility, tagged and author access, exact record links, and unchanged play records');
+    console.log('PASS isolated mobile review flows, inline record choices, exact record links, and unchanged play records');
   } finally {
     await browser.close();
   }
