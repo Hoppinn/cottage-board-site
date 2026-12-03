@@ -6,7 +6,7 @@
 
 ## 0. 현재 상태
 
-- 플레이 기록 개선은 [재작업 Plan](plans/play-record-contributions-plan.md)의 4단계 착수 승인을 기다린다.
+- 플레이 기록 개선은 [재작업 Plan](plans/play-record-contributions-plan.md)의 4단계 휴대폰 확인을 기다린다. 홈 최근 플레이에서 게임 제목을 눌러 방금 보던 판의 사진과 게임평이 열리는지 확인한다.
 
 ## 1. NOW
 

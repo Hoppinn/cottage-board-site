@@ -1407,6 +1407,8 @@ async function initRecentPlay() {
       const thumb = rpThumb(r.game_id);
       const date = rpDate(r.played_at, r.created_at);
       const gameKey = window.getGameKeyById?.(r.game_id) || r.game_id;
+      const recordId = encodeURIComponent(r.id);
+      const recordHref = `./pages/game/game-reviews.html?record=${recordId}#record=${recordId}`;
       const linkedComments = linkedCommentsByRecord.get(String(r.id)) || [];
       // 이 기록이 내 것(또는 오너)인지 — 사진 삭제 권한
       const _canManagePhoto = !!(_me && ((r.user_id && String(r.user_id) === String(_me.id)) || (!r.user_id && r.nickname && r.nickname === (_me.nickname || _me.kakaoNickname)))) || isOwner;
@@ -1451,7 +1453,7 @@ async function initRecentPlay() {
             <div class="pr-rec-row-top">
               ${thumbHtml}
               <div class="pr-rec-main">
-                <span class="pr-rec-game">${esc(name)}</span>
+                <span class="pr-rec-game"><a class="pr-rec-game-link" href="${recordHref}">${esc(name)}</a></span>
                 ${playerHtml}
                 ${metaHtml}
                 ${reviewHtml}${linkedHtml}

@@ -72,6 +72,8 @@ async function main() {
     await card.getByText(/테스트회원/).first().waitFor();
     assert.ok(await card.locator('.pr-rec-review').first().evaluate(el =>
       !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    const firstTitle = card.getByRole('link', { name: '페야의늪', exact: true });
+    assert.match(await firstTitle.getAttribute('href', { timeout: 3000 }), /[?]record=802(?:#|$)/);
     const originalRecords = await page.evaluate(() => window.CottageDB.getAllPlayRecordsForHub());
     await page.locator('#recentPlayNext').click();
     const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
@@ -88,6 +90,14 @@ async function main() {
       const cards = carousel.querySelectorAll('.rp-rich-card');
       return carousel.scrollLeft >= cards[1].offsetLeft - cards[0].offsetLeft - 2;
     });
+    const secondTitle = secondCard.getByRole('link', { name: '페야의늪', exact: true });
+    await secondTitle.click();
+    await page.waitForURL(/[?]record=801(?:#|$)/);
+    const homeRecord = page.getByRole('region', { name: '플레이 기록 상세' });
+    await homeRecord.getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
+    assert.match(await homeRecord.getByRole('img', { name: '사진' }).getAttribute('src'), /heavy_strategy[.]webp$/);
+    assert.equal(await homeRecord.getByText(/두 번째 판에는 다른 전략/).count(), 0);
+    await page.goBack();
     await secondCard.locator('.pr-rec-thumb').click();
     await page.locator('.sheet-my-record-item').first().waitFor();
     const sections = page.locator('.sheet-social-group');
