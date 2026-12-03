@@ -529,7 +529,7 @@
         <button class="play-record-group-toggle" type="button" aria-controls="${id}Choices" aria-expanded="false">모임 선택</button>
         <div class="play-record-group-choices" id="${id}Choices" role="group" aria-label="기존 모임" hidden></div>
         <input class="sheet-play-detail-input" id="${id}" name="group_name" aria-label="모임명" type="text"
-          placeholder="새 모임을 추가하세요" autocomplete="off"${maxLength ? ` maxlength="${maxLength}"` : ''}>
+          placeholder="새 모임을 추가하세요 (직접 입력)" autocomplete="off"${maxLength ? ` maxlength="${maxLength}"` : ''}>
       </div>
     </div>`;
   }

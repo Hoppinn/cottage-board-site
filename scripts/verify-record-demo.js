@@ -433,7 +433,7 @@ async function main() {
       await checked.waitFor();
       assert.ok(await checked.isChecked());
       assert.equal(await name.inputValue(), startingName);
-      assert.equal(await name.getAttribute('placeholder'), '새 모임을 추가하세요');
+      assert.equal(await name.getAttribute('placeholder'), '새 모임을 추가하세요 (직접 입력)');
       await toggle.click();
       const club = choices.getByRole('button', { name: '코티지보드 동호회', exact: true });
       await club.waitFor();
