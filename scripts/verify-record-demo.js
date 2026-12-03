@@ -35,10 +35,21 @@ async function main() {
   try {
     const blocked = [];
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    let testHomeIframe = false;
     const types = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png' };
     await context.route('**/*', async request => {
       const url = new URL(request.request().url());
-      if (url.pathname === '/_record-test' && url.origin === origin) return request.fulfill(await render(url.pathname + url.search));
+      if (url.origin === origin && url.pathname === '/_record-test') {
+        const response = await render(url.pathname + url.search);
+        if (testHomeIframe && url.searchParams.get('view') === 'home') {
+          response.headers['Content-Security-Policy'] = response.headers['Content-Security-Policy']
+            .replace("frame-src 'none'", "frame-src 'self'");
+        }
+        if (testHomeIframe && url.searchParams.get('asset') === 'record-demo-client.js') {
+          response.body = response.body.replace(', #openRecordModalBtn', '');
+        }
+        return request.fulfill(response);
+      }
       if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('/@supabase/supabase-js')) {
         return request.fulfill({ contentType: 'text/javascript', body: await fs.readFile(
           'node_modules/@supabase/supabase-js/dist/umd/supabase.js') });
@@ -46,7 +57,11 @@ async function main() {
       if (url.origin === origin && /^\/(assets|game-system)\//.test(url.pathname)) {
         try {
           const file = process.cwd() + decodeURIComponent(url.pathname);
-          return request.fulfill({ contentType: types[path.extname(file)] || 'application/octet-stream', body: await fs.readFile(file) });
+          let body = await fs.readFile(file);
+          if (testHomeIframe && url.pathname === '/assets/js/index-page.js') {
+            body = body.toString().replaceAll('./pages/game/game-reviews.html?embed=1&tab=input', '/_record-test?embed=1&tab=input');
+          }
+          return request.fulfill({ contentType: types[path.extname(file)] || 'application/octet-stream', body });
         } catch {
           return request.fulfill({ status: 404, body: '' });
         }
@@ -407,8 +422,80 @@ async function main() {
       return [all.length, new Set(all.map(record => record.id)).size, all.some(record => record.id === 801)];
     });
     assert.deepEqual(pageCounts, [102, 102, true]);
+    assert.ok(await page.evaluate(async () => (await window.fetch(
+      'https://record-demo.invalid/rest/v1/game_play_records?id=gt.999', { method: 'DELETE' }
+    )).ok));
+    async function checkGroupPicker(form, startingName = '') {
+      const checked = form.getByRole('checkbox', { name: '모임 기록으로 남기기' });
+      const name = form.getByRole('textbox', { name: '모임명', exact: true });
+      const toggle = form.getByRole('button', { name: '모임 선택', exact: true });
+      const choices = form.getByRole('group', { name: '기존 모임' });
+      await checked.waitFor();
+      assert.ok(await checked.isChecked());
+      assert.equal(await name.inputValue(), startingName);
+      await toggle.click();
+      const club = choices.getByRole('button', { name: '코티지보드 동호회', exact: true });
+      await club.waitFor();
+      const buttonBox = await toggle.boundingBox();
+      const listBox = await choices.boundingBox();
+      const gap = listBox.y - buttonBox.y - buttonBox.height;
+      assert.ok(gap >= 0 && gap <= 10);
+      assert.ok(listBox.x <= buttonBox.x && listBox.x + listBox.width >= buttonBox.x + buttonBox.width);
+      await club.click();
+      assert.equal(await name.inputValue(), '코티지보드 동호회');
+      assert.equal(await choices.isVisible(), false);
+      return { checked, name };
+    }
+
+    testHomeIframe = true;
+    await page.goto(route + '?view=home&groupTest=1#recent-play');
+    await page.locator('#openRecordModalBtn').click();
+    const homeInputPanel = page.frameLocator('#recordIframeFrame').locator('#prPanelInput');
+    await checkGroupPicker(homeInputPanel);
+    testHomeIframe = false;
+
+    await page.goto(route);
+    await page.getByRole('button', { name: '기록 입력', exact: true }).click();
+    const inputPanel = page.locator('#prPanelInput');
+    const groupInput = await checkGroupPicker(inputPanel);
+    await groupInput.name.fill('');
+    await inputPanel.locator('.pr-game-name').fill('검사용 모임 선택');
+    await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
+    assert.match(await groupInput.name.evaluate(input => input.validationMessage), /모임을 선택/);
+    assert.equal(await page.evaluate(() => window.CottageDB.getGamePlayCount('검사용 모임 선택')), 0);
+    await groupInput.name.fill('직접 입력한 모임');
+    await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
+    await page.waitForFunction(async () => (await window.CottageDB.getGamePlayRecords('검사용 모임 선택'))[0]?.group_name === '직접 입력한 모임');
+    await page.getByRole('button', { name: '기록 입력', exact: true }).click();
+    assert.ok(await groupInput.checked.isChecked());
+    assert.equal(await groupInput.name.inputValue(), '');
+    await groupInput.checked.uncheck();
+    assert.equal(await groupInput.name.isVisible(), false);
+    await inputPanel.locator('.pr-game-name').fill('검사용 개인 기록');
+    await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
+    await page.waitForFunction(async () => (await window.CottageDB.getGamePlayRecords('검사용 개인 기록'))[0]?.group_name === null);
+
+    await page.goto(route + '?from=club-history&tab=input');
+    await checkGroupPicker(inputPanel, '코티지보드 동호회');
+
+    await page.goto(route + '?view=home#recent-play');
+    await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
+    await page.getByRole('button', { name: '+ 남기기', exact: true }).click();
+    const playModal = page.locator('#sheetPlayModal');
+    await checkGroupPicker(playModal);
+    await playModal.getByRole('button', { name: '2명', exact: true }).click();
+    await playModal.getByRole('button', { name: '남기기', exact: true }).click();
+    await playModal.waitFor({ state: 'hidden' });
+    await page.waitForFunction(async () => (await window.CottageDB.getGamePlayRecords('438442')).some(
+      record => record.user_id === '501' && record.group_name === '코티지보드 동호회'
+    ));
+    await page.getByRole('button', { name: '+ 남기기', exact: true }).click();
+    assert.ok(await playModal.getByRole('checkbox', { name: '모임 기록으로 남기기' }).isChecked());
+    assert.equal(await playModal.getByRole('textbox', { name: '모임명', exact: true }).inputValue(), '');
+    await playModal.getByRole('button', { name: '취소', exact: true }).click();
+
     assert.deepEqual(blocked, []);
-    console.log('PASS isolated mobile review and photo flows on the chosen record, with unchanged play record count');
+    console.log('PASS isolated mobile review, photo and meeting flows, including home iframe and personal records');
   } finally {
     await browser.close();
   }

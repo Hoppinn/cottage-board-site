@@ -2,6 +2,7 @@
 
   // GR6: 파일 내부에서만 쓰이는 상태 — window 노출 제거(IIFE 내부화)
   let _prGroups, _prRecents = [], _prMoreOutsideClickBound, _refreshAutocompleteLists;
+  let inputGroupName = '';
 
   // ── helpers ─────────────────────────────────────────────────────
 
@@ -187,6 +188,7 @@
       return;
     }
     const startInput = params.get('tab') === 'input' || hashParams.get('tab') === 'input';
+    if (startInput && params.get('from') === 'club-history') inputGroupName = window.clubPlayGroup;
     // ① embed는 홈의 프리로드(사용자가 연 적 없음)라 제외 — 열릴 땐 ③으로 잡힌다
     if (startInput && !embedded) trackRecordStart();
 
@@ -369,8 +371,6 @@
             item.addEventListener('click', ev => {
               ev.stopPropagation();
               const rec = _prRecents[Number(item.dataset.i)];
-              const grpInput = document.getElementById('prGroup');
-              if (grpInput) grpInput.value = rec.group || '';
               fillCountAndNames(rec.count, rec.names);
               closeMenu();
             });
@@ -414,15 +414,16 @@
     }
 
     const groups = await window.CottageDB?.getGroupNames() || [];
-    if (!groups.includes('코티지보드 동호회')) groups.unshift('코티지보드 동호회');
+    if (!groups.includes(window.clubPlayGroup)) groups.unshift(window.clubPlayGroup);
     _prGroups = groups;
     window._prPlayerNames = await window.CottageDB?.getPlayerNames() || [];
     const voucherHistory = await window.CottageDB?.getVoucherHistory?.(String(user.id), 1000) || [];
+    if (String(window.getKakaoUser?.()?.id || '') !== String(user.id)) return;
     const hasFirstPlayVoucher = voucherHistory.some((item) => item.reason === 'first_play' && Number(item.delta) > 0);
 
     async function refreshAutocompleteLists() {
       const fresh = await window.CottageDB?.getGroupNames() || [];
-      if (!fresh.includes('코티지보드 동호회')) fresh.unshift('코티지보드 동호회');
+      if (!fresh.includes(window.clubPlayGroup)) fresh.unshift(window.clubPlayGroup);
       _prGroups = fresh;
       window._prPlayerNames = await window.CottageDB?.getPlayerNames() || [];
       _refreshAutocompleteLists = refreshAutocompleteLists;
@@ -436,13 +437,7 @@
           <label class="pr-field-label" for="prDate">날짜</label>
           <input type="date" id="prDate" value="${todayKst()}">
         </div>
-        <div>
-          <label class="pr-field-label">그룹명 (선택)</label>
-          <div class="pr-autocomplete-wrap">
-            <input type="text" id="prGroup" placeholder="동호회명 등" autocomplete="off">
-            <div class="pr-autocomplete-list" id="prGroupAcList"></div>
-          </div>
-        </div>
+        ${window.buildPlayGroupField('prGroup')}
       </div>
 
       <div class="pr-game-rows" id="prGameRows"></div>
@@ -455,23 +450,23 @@
     // '최신 기록' 대신 '위와 동일'(위에 행이 없어 눌러도 무동작)이 붙는다.
     const resetRows = () => { rowIdx = 0; addRow(false); };
 
-    // 그룹명 자동완성
-    attachAc(document.getElementById('prGroup'), () => _prGroups || [], null, document.getElementById('prGroupAcList'));
+    const group = window.bindPlayGroupField(panel.querySelector('.play-record-group'), () => _prGroups);
+    group.reset(inputGroupName);
 
     addRow(false);
 
     document.getElementById('prAddBtn').addEventListener('click', () => addRow(false));
 
-    document.getElementById('prSaveBtn').addEventListener('click', () => _submitInputRows(user, resetRows));
+    document.getElementById('prSaveBtn').addEventListener('click', () => _submitInputRows(user, resetRows, group));
   }
 
   // 그룹명 목록은 _prGroups로 참조 — renderInputPanel의 지역 groups와 같은 배열 객체다.
   // _refreshAutocompleteLists()가 _prGroups를 새 배열로 갈아끼우지만 호출~push 사이에
   // await가 없어, push는 항상 갈아끼우기 전 배열에 닿는다(기존 동작과 동일).
-  async function _submitInputRows(user, resetRows) {
+  async function _submitInputRows(user, resetRows, group) {
     if (window.CottageDB?.isUserBanned?.()) { showToast('⛔ 이용이 제한된 계정입니다.'); return; }
     const dateVal = document.getElementById('prDate').value || todayKst();
-    const groupVal = document.getElementById('prGroup').value.trim();
+    const groupVal = group.value();
     const rows = document.querySelectorAll('#prGameRows .pr-game-row');
 
     const entries = [];
@@ -515,6 +510,7 @@
     }
 
     if (!entries.length) { alert('게임을 하나 이상 입력해주세요.'); return; }
+    if (!group.validate()) return;
 
     const btn = document.getElementById('prSaveBtn');
     btn.disabled = true; btn.textContent = '저장 중...';
@@ -547,6 +543,7 @@
       window.revokePhotoGridBlobs?.(document.getElementById('prGameRows'));
       document.getElementById('prGameRows').innerHTML = '';
       resetRows();
+      group.reset(inputGroupName);
       if (groupVal && !_prGroups.includes(groupVal)) _prGroups.push(groupVal);
       recordsLoaded = false;
       const recTab = root.querySelector('[data-tab="records"]');

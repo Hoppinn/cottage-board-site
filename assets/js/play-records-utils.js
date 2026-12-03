@@ -517,7 +517,95 @@
     anchor.parentNode.insertBefore(a, anchor);
   }
 
+  const clubPlayGroup = '코티지보드 동호회';
+
+  function buildPlayGroupField(id, maxLength) {
+    return `<div class="play-record-group">
+      <label class="sheet-play-group-check-label">
+        <input type="checkbox" data-play-group-enabled checked>
+        <span>모임 기록으로 남기기</span>
+      </label>
+      <div class="play-record-group-fields">
+        <button class="play-record-group-toggle" type="button" aria-controls="${id}Choices" aria-expanded="false">모임 선택</button>
+        <div class="play-record-group-choices" id="${id}Choices" role="group" aria-label="기존 모임" hidden></div>
+        <input class="sheet-play-detail-input" id="${id}" name="group_name" aria-label="모임명" type="text"
+          placeholder="모임명 직접 입력" autocomplete="off"${maxLength ? ` maxlength="${maxLength}"` : ''}>
+      </div>
+    </div>`;
+  }
+
+  function bindPlayGroupField(root, getGroups) {
+    const enabled = root.querySelector('[data-play-group-enabled]');
+    const fields = root.querySelector('.play-record-group-fields');
+    const toggle = root.querySelector('.play-record-group-toggle');
+    const choices = root.querySelector('.play-record-group-choices');
+    const input = fields.querySelector('input');
+
+    function setOpen(open) {
+      choices.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (!open) choices.replaceChildren();
+    }
+    function updateEnabled() {
+      fields.hidden = !enabled.checked;
+      input.disabled = !enabled.checked;
+      input.setCustomValidity('');
+      setOpen(false);
+    }
+    enabled.addEventListener('change', updateEnabled);
+    input.addEventListener('input', () => input.setCustomValidity(''));
+    toggle.addEventListener('click', async () => {
+      if (!choices.hidden) { setOpen(false); return; }
+      setOpen(true);
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = '모임을 불러오는 중이에요.';
+      choices.replaceChildren(status);
+      let names;
+      try {
+        names = await getGroups();
+      } catch (error) {
+        console.error('[플레이 기록 모임 조회]', error);
+      }
+      if (!root.isConnected || status.parentElement !== choices) return;
+      const options = [...new Set([clubPlayGroup, ...(names || [])].map(name => name.trim()).filter(Boolean))];
+      choices.replaceChildren();
+      for (const name of options) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.textContent = name;
+        option.addEventListener('click', () => {
+          input.value = name;
+          input.setCustomValidity('');
+          setOpen(false);
+          toggle.focus({ preventScroll: true });
+        });
+        choices.append(option);
+      }
+    });
+
+    return {
+      reset(name = '', useGroup = true) {
+        enabled.checked = useGroup;
+        input.value = name;
+        updateEnabled();
+      },
+      value() {
+        return enabled.checked ? input.value.trim() : null;
+      },
+      validate() {
+        input.setCustomValidity(enabled.checked && !input.value.trim()
+          ? '모임을 선택하거나 이름을 입력해 주세요. 개인 기록은 모임 설정을 꺼 주세요.'
+          : '');
+        return input.reportValidity();
+      },
+    };
+  }
+
   // 전역 노출
+  window.clubPlayGroup = clubPlayGroup;
+  window.buildPlayGroupField = buildPlayGroupField;
+  window.bindPlayGroupField = bindPlayGroupField;
   window.renderCrossBackLink = renderCrossBackLink;
   window.normalizeNick = normalizeNick;
   window.escAttr = _escAttr;   // 속성값 이스케이프(& 와 ")는 escH가 안 해준다

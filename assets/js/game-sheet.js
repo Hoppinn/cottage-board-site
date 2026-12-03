@@ -3160,12 +3160,8 @@ function getOrCreatePlayModal() {
   _bindPlayModalEvents(modal);
   document.body.appendChild(modal);
   _initPlayModalNamesInput(modal);
-  if (window.CottageDB) {
-    window.CottageDB.getGroupNames().then(names => {
-      const dl = document.getElementById('sheetPlayGroupNameList');
-      if (dl) dl.innerHTML = names.map(n => `<option value="${n}">`).join('');
-    });
-  }
+  modal._group = window.bindPlayGroupField(modal.querySelector('.play-record-group'),
+    () => window.CottageDB?.getGroupNames());
 
   return modal;
 }
@@ -3194,15 +3190,7 @@ function _buildPlayModalHtml() {
         <span class="sheet-play-date-lbl">📅 플레이 날짜</span>
         <input aria-label="플레이 날짜" class="sheet-play-detail-input" id="sheetPlayModalDate" type="date">
       </div>
-      <label class="sheet-play-group-check-label">
-        <input type="checkbox" id="sheetPlayModalGroupCheck">
-        <span>모임 기록으로 남기기</span>
-      </label>
-      <div class="sheet-play-group-name-wrap" id="sheetPlayModalGroupNameWrap" style="display:none;">
-        <input class="sheet-play-detail-input" id="sheetPlayModalGroupName"
-          type="text" placeholder="모임명 (예: 코티지동호회)" list="sheetPlayGroupNameList" maxlength="50" autocomplete="off">
-        <datalist id="sheetPlayGroupNameList"></datalist>
-      </div>
+      ${window.buildPlayGroupField('sheetPlayModalGroupName', 50)}
       <p class="sheet-play-modal-label" style="margin-top:8px;">💬 게임평 (선택)</p>
       <textarea class="sheet-play-detail-input" id="sheetPlayModalReview" rows="2" placeholder="이 게임 어떠셨나요?" maxlength="200" style="resize:none;"></textarea>
       <div class="sheet-play-photo-row">
@@ -3230,10 +3218,6 @@ function _bindPlayModalEvents(modal) {
     btn.classList.add('is-selected');
     modal.dataset.count = btn.dataset.count;
     document.getElementById('sheetPlayModalDetails').style.display = 'block';
-  });
-  modal.querySelector('#sheetPlayModalGroupCheck').addEventListener('change', e => {
-    document.getElementById('sheetPlayModalGroupNameWrap').style.display = e.target.checked ? 'block' : 'none';
-    if (!e.target.checked) document.getElementById('sheetPlayModalGroupName').value = '';
   });
   modal._photoFiles = [];
   modal.querySelector('#sheetPlayModalPhotoInput').addEventListener('change', async e => {
@@ -3277,6 +3261,7 @@ function _initPlayModalNamesInput(modal) {
 function onOpenPlayModal(gameKey) {
   const modal = getOrCreatePlayModal();
   modal.dataset.gameId = gameKey;
+  delete modal.dataset.editId;
   delete modal.dataset.count;
   modal.querySelectorAll('.sheet-player-select-btn').forEach(b => b.classList.remove('is-selected'));
   document.getElementById('sheetPlayModalDetails').style.display = 'none';
@@ -3287,10 +3272,7 @@ function onOpenPlayModal(gameKey) {
   if (!window._prPlayerNames) window.CottageDB?.getPlayerNames?.().then(n => { window._prPlayerNames = n || []; });
   document.getElementById('sheetPlayModalTime').value = '';
   document.getElementById('sheetPlayModalScore').value = '';
-  const groupCheck = document.getElementById('sheetPlayModalGroupCheck');
-  if (groupCheck) { groupCheck.checked = false; }
-  document.getElementById('sheetPlayModalGroupNameWrap').style.display = 'none';
-  document.getElementById('sheetPlayModalGroupName').value = '';
+  modal._group.reset();
   const dateInput = document.getElementById('sheetPlayModalDate');
   if (dateInput) {
     // new Date().toISOString()은 UTC라 한국시간 오전 9시 전엔 "오늘"이 하루 전으로 나온다
@@ -3360,18 +3342,7 @@ function onOpenEditPlayModal(gameKey, recordId, playerCount, playerNames, playTi
   document.getElementById('sheetPlayModalTime').value = playTimeMin || '';
   document.getElementById('sheetPlayModalScore').value = scoreNote || '';
 
-  const groupCheck = document.getElementById('sheetPlayModalGroupCheck');
-  const groupNameInput = document.getElementById('sheetPlayModalGroupName');
-  const groupWrap = document.getElementById('sheetPlayModalGroupNameWrap');
-  if (groupName) {
-    if (groupCheck) groupCheck.checked = true;
-    if (groupWrap) groupWrap.style.display = 'block';
-    if (groupNameInput) groupNameInput.value = groupName;
-  } else {
-    if (groupCheck) groupCheck.checked = false;
-    if (groupWrap) groupWrap.style.display = 'none';
-    if (groupNameInput) groupNameInput.value = '';
-  }
+  modal._group.reset(groupName || '', !!groupName);
 
   const dateInput = document.getElementById('sheetPlayModalDate');
   if (dateInput) {
@@ -3405,10 +3376,8 @@ async function onSubmitPlayModal() {
   const tv = document.getElementById('sheetPlayModalTime')?.value;
   const playTimeMin = tv ? parseInt(tv, 10) : null;
   const scoreNote = document.getElementById('sheetPlayModalScore')?.value?.trim() || null;
-  const groupCheck = document.getElementById('sheetPlayModalGroupCheck');
-  const groupName = (groupCheck?.checked
-    ? document.getElementById('sheetPlayModalGroupName')?.value?.trim()
-    : null) || null;
+  if (!editId && !modal._group.validate()) return;
+  const groupName = modal._group.value() || null;
   const playedAt = document.getElementById('sheetPlayModalDate')?.value || null;
   const reviewText = document.getElementById('sheetPlayModalReview')?.value?.trim() || null;
   const submitBtn = document.getElementById('sheetPlayModalSubmit');
