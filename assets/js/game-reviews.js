@@ -1686,7 +1686,8 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         // (014) 이 기록에 매인 남의 게임평 — 기록 주인 후기(review_text)와 같은 형식으로 뒤에 잇는다.
         const linkedComments = _recordCommentsMap.get(String(r.id)) || [];
         const linkedHtml = linkedComments.map(c => _linkedReviewHtml(c, r.id, user)).join('');
-        const reviewAction = canWriteRecordReview(r, user, _profileNickMap) ? buildRecordReviewAction(r, linkedComments) : '';
+        const canContribute = canWriteRecordReview(r, user, _profileNickMap);
+        const reviewAction = canContribute ? buildRecordReviewAction(r, linkedComments) : '';
         const photoUrls = parsePhotoUrls(r.photo_url);
         const canDelPhoto = photoUrls.length && (isMine || window.isOwner?.());
         const photoHtml = buildPhotoHtml(photoUrls, r.id, canDelPhoto);
@@ -1706,7 +1707,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         const editItems = showEdit ? `<button class="pr-rec-edit" data-id="${r.id}" type="button">✏️ 수정</button><button class="pr-rec-del" data-id="${r.id}" type="button">✕ 삭제</button>` : '';
         const _safeGKey = gameKey ? String(gameKey).replace(/'/g,"\\'") : '';
         const likeItems = _safeGKey ? `<button class="pr-rec-add-action pr-rec-like-action" data-game-id="${_safeGKey}" onclick="onPrMenuLike(this)" type="button">👍 좋아요</button><button class="pr-rec-add-action pr-rec-curious-action" data-game-id="${_safeGKey}" onclick="onPrMenuCurious(this)" type="button">🤔 궁금해요</button>` : '';
-        const addItems = _safeGKey ? `
+        const addItems = _safeGKey && canContribute ? `
           ${reviewAction ? `<button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)" type="button">💬 게임평 추가</button>` : ''}
           <button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>` : '';
         // 캡션 복사는 로그인·소유 여부를 안 본다 — 회원이 아니어도 필요하면 쓰라는 결정(2026-07-22).

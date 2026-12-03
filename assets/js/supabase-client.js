@@ -609,6 +609,34 @@ window._cottageSess = (function () {
     }
   }
 
+  async function appendPlayRecordPhotos(id, uploadedUrls) {
+    if (!id || !uploadedUrls.length) return { error: "invalid" };
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const record = await getPlayRecordById(id);
+        if (!record) return { error: "record_not_found" };
+        const existing = window.parsePhotoUrls(record.photo_url);
+        const added = [...new Set(uploadedUrls)].filter(url => !existing.includes(url));
+        if (!added.length) return { success: true };
+        const urls = [...existing, ...added];
+        const photoUrl = urls.length === 1 ? urls[0] : JSON.stringify(urls);
+        const update = db.from("game_play_records").update({ photo_url: photoUrl }).eq("id", id);
+        // 다른 탭에서 사진이 먼저 바뀌면 갱신을 건너뛰고 최신 목록에 다시 덧붙인다.
+        const unchanged = record.photo_url == null ? update.is("photo_url", null) : update.eq("photo_url", record.photo_url);
+        const { data, error } = await unchanged.select("id");
+        if (error) return { error };
+        if (data?.length) {
+          if (record.user_id) window.checkAchievements?.('record', record.user_id, {});
+          _emitRecordChanged();
+          return { success: true };
+        }
+      }
+      return { error: "photo_update_conflict" };
+    } catch (error) {
+      return { error };
+    }
+  }
+
   async function getGroupNames() {
     try {
       const { data, error } = await db
@@ -2266,6 +2294,7 @@ window._cottageSess = (function () {
     recordGamePlay,
     deleteGamePlay,
     updateGamePlay,
+    appendPlayRecordPhotos,
     getGamePlayCount,
     getPlayHighlights,
     getVisitorStats,

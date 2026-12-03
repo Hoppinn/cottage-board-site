@@ -87,6 +87,7 @@
     const match = url.pathname.match(/^\/rest\/v1\/([a-z_]+)$/);
     if (url.origin !== backend || !match) return respond({ message: 'Request unavailable in demo' }, 404);
     const table = match[1];
+    const patch = req.method === 'PATCH' && writable.has(table) ? await req.json() : null;
     const collection = data[table] || [];
     const selected = collection.filter(row => matches(row, url.searchParams));
     if (req.method === 'HEAD') return respond(null, 200, selected.length);
@@ -109,7 +110,6 @@
       }));
       next[table] = [...collection, ...affected];
     } else if (req.method === 'PATCH') {
-      const patch = await req.json();
       const replacements = new Map(selected.map(row => [row, { ...row, ...patch }]));
       affected = [...replacements.values()];
       next[table] = collection.map(row => replacements.get(row) || row);

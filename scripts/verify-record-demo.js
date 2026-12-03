@@ -77,6 +77,51 @@ async function main() {
       ['sheetCommentsCount', 'sheetPhotosCount', 'sheetPlayWidget']);
     const recordsSection = sections.locator('[id^=sheetPlayWidget]');
     assert.doesNotMatch(await recordsSection.innerText(), /다른 전략|마지막 라운드|이 판에 게임평 쓰기/);
+    const photoButton = sections.getByRole('button', { name: '📷 남기기', exact: true });
+    const photoPicker = sections.getByRole('group', { name: '사진을 남길 기록 선택' });
+    const photoModal = page.getByRole('dialog', { name: '사진 남기기' });
+    await photoButton.click();
+    await photoPicker.getByText('사진을 남길 기록을 고르세요', { exact: true }).waitFor();
+    assert.deepEqual(await photoPicker.getByRole('button').allTextContents(),
+      ['2026.11.28 · 두 번째 기록자님 기록', '2026.11.28 · 첫 번째 기록자님 기록']);
+    const photoButtonBox = await photoButton.boundingBox();
+    const photoPickerBox = await photoPicker.boundingBox();
+    const photoGap = photoPickerBox.y - photoButtonBox.y - photoButtonBox.height;
+    assert.ok(photoGap >= 0 && photoGap <= 14);
+    await photoPicker.getByRole('button', { name: /첫 번째 기록자/ }).click();
+    await photoModal.getByText('2026.11.28 · 첫 번째 기록자님 기록', { exact: true }).waitFor();
+    await photoModal.locator('#sheetPhotoModalInput').setInputFiles({ name: 'play.png', mimeType: 'image/png', buffer: png });
+    await photoModal.locator('.pr-photo-item img').waitFor();
+    await photoModal.getByRole('button', { name: '이 기록에 저장' }).click();
+    await page.getByText('이 기록에 사진을 저장했어요', { exact: true }).waitFor();
+    await photoModal.waitFor({ state: 'hidden' });
+    const addedPhotos = await page.evaluate(async () => {
+      const rows = await window.CottageDB.getAllPlayRecordsForHub();
+      return { rows, photos: window.parsePhotoUrls(rows.find(row => row.id === 801).photo_url) };
+    });
+    const originalTarget = originalRecords.find(row => row.id === 801);
+    assert.equal(addedPhotos.photos.length, 2);
+    assert.equal(addedPhotos.photos[0], originalTarget.photo_url);
+    assert.match(addedPhotos.photos[1], /^data:image\//);
+    assert.deepEqual(addedPhotos.rows.map(row => row.id === 801 ? { ...row, photo_url: originalTarget.photo_url } : row), originalRecords);
+    const concurrentPhotos = await page.evaluate(async () => {
+      const db = window.CottageDB;
+      const urlA = '/assets/images/shelf-locations/strategy.webp';
+      const urlB = '/assets/images/shelf-locations/family.webp';
+      const results = await Promise.all([
+        db.appendPlayRecordPhotos(801, [urlA]),
+        db.appendPlayRecordPhotos(801, [urlB]),
+      ]);
+      const record = await db.getPlayRecordById(801);
+      return { results, photos: window.parsePhotoUrls(record.photo_url) };
+    });
+    assert.deepEqual(concurrentPhotos.results, [{ success: true }, { success: true }]);
+    assert.deepEqual(concurrentPhotos.photos.slice(0, 2), addedPhotos.photos);
+    assert.deepEqual(concurrentPhotos.photos.slice(2).sort(), [
+      '/assets/images/shelf-locations/family.webp', '/assets/images/shelf-locations/strategy.webp',
+    ]);
+    await page.evaluate(({ id, photo_url }) => window.CottageDB.updateGamePlay(id, { photo_url }), originalTarget);
+
     const reviewButton = sections.getByRole('button', { name: '게임평 쓰기', exact: true });
     const picker = sections.getByRole('group', { name: '게임평을 남길 곳 선택' });
     const pickerInput = picker.getByRole('textbox', { name: '게임평' });
@@ -254,6 +299,11 @@ async function main() {
     assert.equal(await detail.locator('.record-review-open, [onclick^="onOpenCommentInput"]').count(), 0);
     await switchDemoUser({ id: '602', nickname: '바꾼 닉네임' });
     await detail.getByRole('button', { name: '나도 게임평 쓰기' }).waitFor();
+    const detailRow = detail.locator('.pr-rec-row[data-id="802"]');
+    await detailRow.locator('.pr-rec-more-btn').click();
+    await detailRow.getByRole('button', { name: '📷 사진 추가', exact: true }).click();
+    await photoModal.getByText('2026.11.28 · 두 번째 기록자님 기록', { exact: true }).waitFor();
+    await photoModal.getByRole('button', { name: '취소' }).click();
 
     await page.goto(route + '?view=home#recent-play');
     const otherCard = page.locator('#recentPlayBody .pr-rec-row[data-id="802"]');
@@ -265,7 +315,16 @@ async function main() {
     await page.locator('.sheet-my-record-item').first().waitFor();
     await recordsSection.getByRole('button', { name: '1건 더보기 ▾' }).click();
     assert.equal(await recordsSection.getByRole('link', { name: /게임평/ }).count(), 0);
-    await recordsSection.locator('.sheet-my-record-item').first().getByRole('button', { name: '사진 추가' }).click();
+    const recordItems = recordsSection.locator('.sheet-my-record-item');
+    assert.equal(await recordItems.first().getByRole('button', { name: '사진 추가' }).count(), 0);
+    await recordItems.nth(1).getByRole('button', { name: '사진 추가', exact: true }).click();
+    await recordItems.nth(1).getByRole('button', { name: '📷 사진 추가', exact: true }).click();
+    await photoModal.getByText('2026.11.28 · 첫 번째 기록자님 기록', { exact: true }).waitFor();
+    await photoModal.getByRole('button', { name: '취소' }).click();
+    await photoButton.click();
+    await photoModal.getByText('2026.11.28 · 첫 번째 기록자님 기록', { exact: true }).waitFor();
+    assert.equal(await photoPicker.isVisible(), false);
+    await photoModal.getByRole('button', { name: '취소' }).click();
     assert.equal(await recordsSection.getByRole('link', { name: /게임평/ }).count(), 0);
     await reviewButton.click();
     await picker.getByRole('button', { name: '게임에만 남기기', exact: true }).click();
@@ -334,7 +393,7 @@ async function main() {
     });
     assert.deepEqual(pageCounts, [102, 102, true]);
     assert.deepEqual(blocked, []);
-    console.log('PASS isolated mobile review flows, in-sheet writing on the chosen record, and unchanged play records');
+    console.log('PASS isolated mobile review and photo flows on the chosen record, with unchanged play record count');
   } finally {
     await browser.close();
   }

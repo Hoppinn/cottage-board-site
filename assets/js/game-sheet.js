@@ -1123,7 +1123,7 @@ function _openJoinConfirm(gameKey, sessions, reviewText, sourceCommentId) {
 // 그 자리에 확인 UI(.sheet-link-confirm-inline)를 펼치는 방식으로 변경 — 겉보기엔 모달 하나가
 // 유지된 채 내용만 바뀐다. [취소]는 원래 입력 화면으로 돌아간다(아무 것도 안 씀), [그냥 남기기]는
 // 원래 하려던 대로(미연동), [연동하기]는 그 자리에서 바로 기존 기록에 합친다.
-// modalEl = getOrCreateCommentModal()/getOrCreatePhotoModal()이 반환한 그 모달. Promise로
+// modalEl = getOrCreateCommentModal()이 반환한 모달. Promise로
 // 'cancel'/'plain'/'link' 중 하나를 반환.
 function _confirmLinkOrPlain(modalEl, record) {
   return new Promise(resolve => {
@@ -1248,8 +1248,9 @@ function openGameRecordSheet(gameKey) {
         <div class="sheet-comments-area">
           <div class="sheet-comments-header">
             <span class="sheet-comments-count-label" id="sheetPhotosCount-${gameKey}">사진</span>
-            <button class="sheet-comment-write-btn" data-game-id="${gameKey}" onclick="onOpenPhotoInput(this)" type="button">📷 남기기</button>
+            <button class="sheet-comment-write-btn" data-game-id="${gameKey}" onclick="onOpenPhotoInput(this)" type="button" aria-expanded="false" aria-controls="sheetPhotoRecordPicker">📷 남기기</button>
           </div>
+          <div id="sheetPhotoRecordPicker" class="sheet-review-record-picker" role="group" aria-label="사진을 남길 기록 선택" hidden></div>
           <div id="sheetPhotosArea-${gameKey}"><span class="sheet-comments-empty">불러오는 중...</span></div>
         </div>
       </div>
@@ -2265,6 +2266,20 @@ function openRecordReviewForm(action, onClose, { firstReviewOnly = false } = {})
   });
 }
 
+function playRecordChoices(records) {
+  const sortDate = window.CottageDB.playRecordSortDate;
+  const ordered = [...records].sort((a, b) => sortDate(b).localeCompare(sortDate(a)) ||
+    String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  const labels = ordered.map(record => {
+    const date = sortDate(record);
+    return `${date ? date.replaceAll('-', '.') : '날짜 미상'} · ${record.nickname ? record.nickname + '님 기록' : '작성자 미상'}`;
+  });
+  return ordered.map((record, index) => {
+    const label = labels[index];
+    return { record, label: labels.indexOf(label) === labels.lastIndexOf(label) ? label : `${label} · 기록 #${record.id}` };
+  });
+}
+
 function onChooseReviewRecord(button) {
   const picker = document.getElementById(button.getAttribute('aria-controls'));
   if (!picker || button.disabled) return;
@@ -2309,22 +2324,12 @@ function onChooseReviewRecord(button) {
       const candidates = eligible.filter(record =>
         !reviewed.has(String(record.id)) && !(isPlayRecordAuthor(record, userId, people) && record.review_text?.trim())
       );
-      const sortDate = db.playRecordSortDate;
-      candidates.sort((a, b) => sortDate(b).localeCompare(sortDate(a)) ||
-        String(b.created_at || '').localeCompare(String(a.created_at || '')));
-      const labels = candidates.map(record => {
-        const date = sortDate(record);
-        return `${date ? date.replaceAll('-', '.') : '날짜 미상'} · ${record.nickname ? record.nickname + '님 기록' : '작성자 미상'}`;
-      });
+      const recordChoices = playRecordChoices(candidates);
       const esc = window.escH;
-      const labelFor = (record, index) => {
-        const label = labels[index];
-        return labels.indexOf(label) === labels.lastIndexOf(label) ? label : `${label} · 기록 #${record.id}`;
-      };
-      const writeOnRecord = (record, index) => {
+      const writeOnRecord = ({ record, label }) => {
         if (!isCurrentUser()) { setOpen(false); return; }
         picker.innerHTML = `<div class="record-review-action" data-record-id="${esc(record.id)}">
-          <p class="sheet-review-record-context">${esc(labelFor(record, index))}</p>
+          <p class="sheet-review-record-context">${esc(label)}</p>
         </div>`;
         setOpen(true);
         button.disabled = true;
@@ -2339,12 +2344,12 @@ function onChooseReviewRecord(button) {
       const prompt = candidates.length
         ? '<p class="sheet-review-record-prompt">게임평을 남길 곳을 고르세요</p>'
         : (eligible.length ? '<p role="status">참여한 판에는 이미 게임평을 남겼어요. 아래 게임평 목록에서 수정할 수 있어요.</p>' : '');
-      const choices = candidates.map((record, index) =>
-        `<button class="sheet-review-record-choice" type="button">${esc(labelFor(record, index))}</button>`
+      const choices = recordChoices.map(({ label }) =>
+        `<button class="sheet-review-record-choice" type="button">${esc(label)}</button>`
       ).join('');
       picker.innerHTML = prompt + choices;
       picker.querySelectorAll('.sheet-review-record-choice').forEach((choice, index) => {
-        choice.addEventListener('click', () => writeOnRecord(candidates[index], index));
+        choice.addEventListener('click', () => writeOnRecord(recordChoices[index]));
       });
       appendGameOnlyChoice();
     } catch (error) {
@@ -2421,9 +2426,7 @@ function onOpenCommentInput(btn, gameOnly = false) {
       modal._myRecordCountAtOpen = all.length;
       modal._myUnlinkedRecords = all;
       modal._joinSessions = others;
-      // 새 game_comments를 매다는 것뿐이라 review_text 유무와 무관하다 — 사진 추가(onOpenPhotoInput)와
-      // 같은 기준(all)으로 통일. 예전엔 unreviewed만 써서 이미 후기를 쓴 기록만 있으면 드롭다운
-      // 자체가 안 떠 "연동 체크박스가 안 보인다"는 지적을 받았다(2026-07-27).
+      // game_comments를 연결하는 경로라 기록의 review_text 유무와 무관하게 후보에 포함한다.
       all.forEach(r => {
         const dateStr = r.played_at ? r.played_at.slice(2,10).replace(/-/g,'.') : '날짜 미상';
         const opt = document.createElement('option');
@@ -2540,188 +2543,190 @@ function getOrCreatePhotoModal() {
   modal.id = 'sheetPhotoModal';
   modal.className = 'sheet-comment-modal';
   modal.innerHTML = `
-    <div class="sheet-comment-modal-box">
-      <div class="sheet-comment-modal-normal">
-        <p class="sheet-comment-modal-title">사진 남기기</p>
-        <div class="sheet-play-photo-row" style="margin-bottom:8px;">
-          <div class="sheet-play-photo-grid" id="sheetPhotoModalGrid"></div>
-          <label class="sheet-play-photo-add-btn" id="sheetPhotoModalAddBtn">
-            📷
-            <input aria-label="사진 고르기" type="file" accept="image/*" multiple id="sheetPhotoModalInput" style="display:none;">
-          </label>
-        </div>
-        <div class="sheet-comment-play-link" id="sheetPhotoPlayLink" style="display:none;">
-          <label class="sheet-comment-play-link-label">
-            <input type="checkbox" id="sheetPhotoLinkCheck">
-            <span>기존 플레이 기록에 연동</span>
-          </label>
-          <select aria-label="연동할 플레이 기록" class="sheet-comment-play-select" id="sheetPhotoPlaySelect" style="display:none;"></select>
-        </div>
-        <div class="sheet-comment-modal-actions">
-          <button class="sheet-comment-form-cancel" onclick="onClosePhotoModal()">취소</button>
-          <button class="sheet-comment-form-submit" id="sheetPhotoModalSubmit" onclick="onSubmitPhotoModal()">등록</button>
-        </div>
+    <div class="sheet-comment-modal-box" role="dialog" aria-modal="true" aria-labelledby="sheetPhotoModalTitle">
+      <p class="sheet-comment-modal-title" id="sheetPhotoModalTitle">사진 남기기</p>
+      <p class="sheet-review-record-context" id="sheetPhotoModalContext"></p>
+      <div class="sheet-play-photo-row">
+        <div class="sheet-play-photo-grid" id="sheetPhotoModalGrid"></div>
+        <input aria-label="사진 고르기" type="file" accept="image/*" multiple id="sheetPhotoModalInput" hidden>
+        <button class="sheet-play-photo-add-btn" type="button" id="sheetPhotoModalAddBtn" aria-label="사진 고르기">📷</button>
       </div>
-      <div class="sheet-link-confirm-inline" style="display:none;"></div>
+      <p role="status" id="sheetPhotoModalStatus" hidden></p>
+      <div class="sheet-comment-modal-actions">
+        <button class="sheet-comment-form-cancel" type="button">취소</button>
+        <button class="sheet-comment-form-submit" id="sheetPhotoModalSubmit" type="button">이 기록에 저장</button>
+      </div>
     </div>
   `;
-  modal._photoFiles = [];
-  modal.querySelector('#sheetPhotoModalInput').addEventListener('change', async e => {
-    const grid = document.getElementById('sheetPhotoModalGrid');
-    const adder = window.buildPhotoItemAdder?.(grid, modal._photoFiles, 5);
-    if (!adder) return;
-    for (const f of Array.from(e.target.files || [])) await adder(f);
-    e.target.value = '';
+  const input = modal.querySelector('#sheetPhotoModalInput');
+  const grid = modal.querySelector('#sheetPhotoModalGrid');
+  const add = modal.querySelector('#sheetPhotoModalAddBtn');
+  const submit = modal.querySelector('#sheetPhotoModalSubmit');
+  add.addEventListener('click', () => input.click());
+  submit.addEventListener('click', onSubmitPhotoModal);
+  modal.querySelector('.sheet-comment-form-cancel').addEventListener('click', onClosePhotoModal);
+  input.addEventListener('change', async () => {
+    const adder = window.buildPhotoItemAdder(grid, modal._photoFiles, 5);
+    const files = Array.from(input.files || []);
+    input.value = '';
+    modal._loadingFiles = true;
+    add.disabled = submit.disabled = true;
+    try {
+      for (const file of files) await adder(file);
+    } catch (error) {
+      console.error('[사진 미리보기]', error);
+      photoModalStatus(modal, '사진을 읽지 못했어요. 다시 선택해 주세요.');
+    } finally {
+      modal._loadingFiles = false;
+      add.disabled = submit.disabled = false;
+    }
   });
-  modal.querySelector('#sheetPhotoLinkCheck').addEventListener('change', e => {
-    document.getElementById('sheetPhotoPlaySelect').style.display = e.target.checked ? 'block' : 'none';
-  });
-  modal.addEventListener('click', e => { if (e.target === modal) onClosePhotoModal(); });
+  modal.addEventListener('click', event => { if (event.target === modal) onClosePhotoModal(); });
   document.body.appendChild(modal);
   return modal;
 }
 
-function onOpenPhotoInput(btn) {
-  const gameKey = btn.dataset.gameId;
+function photoModalStatus(modal, message) {
+  const status = modal.querySelector('#sheetPhotoModalStatus');
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+function onOpenPhotoInput(button) {
   requireLogin(async () => {
-    const modal = getOrCreatePhotoModal();
-    modal.dataset.gameId = gameKey;
-    modal._photoFiles = [];
-    modal._myUnlinkedRecords = [];
-    const grid = document.getElementById('sheetPhotoModalGrid');
-    if (grid) { window.revokePhotoGridBlobs?.(grid); grid.innerHTML = ''; }
-    const linkWrap = document.getElementById('sheetPhotoPlayLink');
-    const linkCheck = document.getElementById('sheetPhotoLinkCheck');
-    const linkSelect = document.getElementById('sheetPhotoPlaySelect');
-    if (linkWrap && linkCheck && linkSelect) {
-      linkCheck.checked = false;
-      linkSelect.style.display = 'none';
-      linkSelect.innerHTML = '';
-      linkWrap.style.display = 'none';
-      const _cu = window.getKakaoUser?.();
-      if (_cu?.id && window.CottageDB) {
-        modal._opening = true;
-        const records = await window.CottageDB.getGamePlayRecords(_gameIds(gameKey));
-        if (!modal._opening) return;
-        const mine = records.filter(r => String(r.user_id) === String(_cu.id));
-        modal._myUnlinkedRecords = mine;
-        mine.forEach(r => {
-          const dateStr = r.played_at ? r.played_at.slice(2,10).replace(/-/g,'.') : '날짜 미상';
-          const opt = document.createElement('option');
-          opt.value = r.id;
-          opt.dataset.photoUrl = r.photo_url || '';
-          opt.textContent = `${dateStr}${r.group_name ? ' · ' + r.group_name : ''}${r.player_count ? ' · ' + r.player_count + '명' : ''}`;
-          linkSelect.appendChild(opt);
-        });
-        // 남의 세션도 목록에 — 선택 시 내 새 기록(사진)으로 참여
-        const others = await _getOthersSessions(gameKey);
-        modal._joinSessions = others;
-        others.forEach((s, i) => {
-          const dateStr = s.played_at ? s.played_at.slice(2,10).replace(/-/g,'.') : '날짜 미상';
-          const opt = document.createElement('option');
-          opt.value = 'join:' + i;
-          opt.dataset.join = '1';
-          opt.dataset.recIds = (s.rec_ids || []).join(',');
-          opt.textContent = `${dateStr}${s.group_name ? ' · ' + s.group_name : ''}${s.nickname ? ' · ' + s.nickname + '님' : ''} (참여)`;
-          linkSelect.appendChild(opt);
-        });
-        // 특정 기록(⋯메뉴)에서 진입 시 그 기록/세션 기본 연동
-        _preselectLinkOption(linkCheck, linkSelect, btn.dataset.recordId);
-        if (mine.length || others.length) linkWrap.style.display = 'block';
+    const user = window.getKakaoUser?.();
+    if (!user?.id || button.disabled) return;
+    const userId = String(user.id);
+    const { gameId: gameKey, recordId } = button.dataset;
+    const picker = button.getAttribute('aria-controls')
+      ? document.getElementById(button.getAttribute('aria-controls'))
+      : null;
+    const setStatus = message => {
+      if (!picker) { alert(message); return; }
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = message;
+      picker.replaceChildren(status);
+      picker.hidden = false;
+      button.setAttribute('aria-expanded', 'true');
+    };
+    const isCurrent = () => button.isConnected && String(window.getKakaoUser?.()?.id || '') === userId;
+    const closePicker = () => {
+      if (!picker) return;
+      picker.replaceChildren();
+      picker.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+    };
+    if (picker && !picker.hidden) { closePicker(); return; }
+    if (picker) picker.dataset.userId = userId;
+    const openPhotoForm = ({ record, label }) => {
+      closePicker();
+      if (!isCurrent()) return;
+      const modal = getOrCreatePhotoModal();
+      modal.dataset.gameId = gameKey;
+      modal.dataset.recordId = record.id;
+      modal.dataset.userId = userId;
+      modal._photoFiles = [];
+      modal._uploadedPhotos = new Map();
+      modal.querySelector('#sheetPhotoModalContext').textContent = label;
+      photoModalStatus(modal, '');
+      _openTrackedSheetModal(modal, 'game-photo');
+      modal.querySelector('#sheetPhotoModalAddBtn').focus();
+    };
+    button.disabled = true;
+    try {
+      const db = window.CottageDB;
+      const [records, profiles] = await Promise.all([
+        recordId ? db.getPlayRecordById(recordId).then(record => [record]) : db.getGamePlayRecords(_gameIds(gameKey), null),
+        db.getAllProfiles(),
+      ]);
+      if (!isCurrent()) return;
+      const people = buildPlayParticipantNickMap(profiles);
+      const choices = playRecordChoices(records.filter(record => record && canWriteRecordReview(record, user, people)));
+      if (!choices.length) {
+        setStatus(recordId ? '이 판에 사진을 추가할 수 없어요.' : '사진을 추가할 참여 기록이 없어요.');
+        return;
       }
+      if (choices.length === 1) { openPhotoForm(choices[0]); return; }
+      const prompt = document.createElement('p');
+      prompt.className = 'sheet-review-record-prompt';
+      prompt.textContent = '사진을 남길 기록을 고르세요';
+      picker.replaceChildren(prompt);
+      for (const choice of choices) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'sheet-review-record-choice';
+        option.textContent = choice.label;
+        option.addEventListener('click', () => openPhotoForm(choice));
+        picker.append(option);
+      }
+      picker.hidden = false;
+      button.setAttribute('aria-expanded', 'true');
+    } catch (error) {
+      console.error('[사진을 남길 판 조회]', error);
+      if (isCurrent()) setStatus('플레이 기록을 불러오지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      button.disabled = false;
     }
-    _openTrackedSheetModal(modal, 'game-photo');
   });
 }
 
 function onClosePhotoModal() {
   const modal = document.getElementById('sheetPhotoModal');
-  if (modal) { modal._opening = false; modal.style.display = 'none'; _closeTrackedSheetModal(modal); }
+  if (!modal || modal._saving || modal._loadingFiles) return;
+  modal.style.display = 'none';
+  const grid = modal.querySelector('#sheetPhotoModalGrid');
+  window.revokePhotoGridBlobs(grid);
+  grid.replaceChildren();
+  modal._photoFiles = [];
+  modal._uploadedPhotos.clear();
+  _closeTrackedSheetModal(modal);
 }
 
 async function onSubmitPhotoModal() {
   const modal = document.getElementById('sheetPhotoModal');
-  const gameKey = modal?.dataset.gameId;
-  if (!gameKey || !window.CottageDB) return;
-  const photoFiles = modal?._photoFiles || [];
-  if (!photoFiles.length) { alert('사진을 선택해 주세요.'); return; }
-  const submitBtn = document.getElementById('sheetPhotoModalSubmit');
-  if (submitBtn) submitBtn.disabled = true;
-  const _u = window.getKakaoUser?.();
-  if (!_u?.id) { if (submitBtn) submitBtn.disabled = false; return; }
-
-  const uploaded = [];
-  for (const pf of photoFiles) {
-    const url = await window.CottageDB.uploadPlayPhoto(pf, _u.id);
-    if (url) uploaded.push(url);
-  }
-  if (!uploaded.length) {
-    alert('사진 업로드에 실패했습니다. 다시 시도해 주세요.');
-    if (submitBtn) submitBtn.disabled = false;
-    return;
-  }
-
-  const linkCheck = document.getElementById('sheetPhotoLinkCheck');
-  const linkSelect = document.getElementById('sheetPhotoPlaySelect');
-  const linked = linkCheck?.checked && linkSelect?.value;
-
-  let err = null;
-  // 새 플레이기록을 만든 경우에만 record_complete를 쏜다(기존 기록에 사진만 추가한 건 제외).
-  // 생성 여부와 game_id를 분리한다 — 겸하면 game_id가 없을 때 이벤트가 조용히 누락된다.
-  let created = false, createdGameId = null;
-  const selectedOpt = linked ? linkSelect.options[linkSelect.selectedIndex] : null;
-  if (linked && selectedOpt?.dataset.join === '1') {
-    // 남의 세션에 참여 — 세션 필드 복사한 내 새 기록(사진)
-    const s = (modal._joinSessions || [])[parseInt(String(linkSelect.value).slice(5))];
-    const newPhotoUrl = uploaded.length === 1 ? uploaded[0] : JSON.stringify(uploaded);
-    const result = s ? await window.CottageDB.recordGamePlay(
-      s.game_id, s.player_count || null, s.player_names || null, null, null,
-      _u.nickname || null, _u.id, s.group_name || null, s.played_at || null, newPhotoUrl, null
-    ) : { error: 'no_session' };
-    if (result?.error) err = result.error; else { created = true; createdGameId = s?.game_id || null; }
-  } else if (linked) {
-    const existingUrls = window.parsePhotoUrls ? window.parsePhotoUrls(selectedOpt.dataset.photoUrl) : [];
-    const allUrls = [...existingUrls, ...uploaded];
-    const newPhotoUrl = allUrls.length === 1 ? allUrls[0] : JSON.stringify(allUrls);
-    const result = await window.CottageDB.updateGamePlay(linkSelect.value, { photo_url: newPhotoUrl });
-    if (result?.error) err = result.error;
-  } else if (modal._myUnlinkedRecords?.length === 1) {
-    // 체크 안 하고 등록하려는데 연동 대상(내 기록 1건)이 뻔히 있음 — 쓰기 전에 확인.
-    // 안 하면 지금까지처럼 사진만 달린 새 기록(유령 기록)이 조용히 하나 더 생긴다(2026-07-31).
-    const rec = modal._myUnlinkedRecords[0];
-    const choice = await _confirmLinkOrPlain(modal, rec);
-    if (choice === 'cancel') { if (submitBtn) submitBtn.disabled = false; return; }
-    if (choice === 'link') {
-      const existingUrls = window.parsePhotoUrls ? window.parsePhotoUrls(rec.photo_url) : [];
-      const allUrls = [...existingUrls, ...uploaded];
-      const newPhotoUrl = allUrls.length === 1 ? allUrls[0] : JSON.stringify(allUrls);
-      const result = await window.CottageDB.updateGamePlay(rec.id, { photo_url: newPhotoUrl });
-      if (result?.error) err = result.error;
-    } else {
-      const storeGameId = window.gameData?.[gameKey]?.bgg?.id || gameKey;
-      const newPhotoUrl = uploaded.length === 1 ? uploaded[0] : JSON.stringify(uploaded);
-      const result = await window.CottageDB.recordGamePlay(
-        storeGameId, null, null, null, null,
-        _u.nickname || null, _u.id, null, null, newPhotoUrl, null
-      );
-      if (result?.error) err = result.error; else { created = true; createdGameId = storeGameId; }
+  if (!modal || modal.style.display !== 'flex' || modal._saving || modal._loadingFiles) return;
+  if (!modal._photoFiles.length) { photoModalStatus(modal, '사진을 선택해 주세요.'); return; }
+  const { gameId: gameKey, recordId, userId } = modal.dataset;
+  const user = window.getKakaoUser?.();
+  const isCurrentUser = () => String(window.getKakaoUser?.()?.id || '') === userId;
+  if (!isCurrentUser()) { photoModalStatus(modal, '로그인 계정이 바뀌었어요. 사진 남기기를 다시 열어 주세요.'); return; }
+  const db = window.CottageDB;
+  const files = [...modal._photoFiles];
+  const buttons = modal.querySelectorAll('button');
+  buttons.forEach(button => { button.disabled = true; });
+  modal._saving = true;
+  photoModalStatus(modal, '사진을 저장하는 중이에요.');
+  let saved = false;
+  try {
+    const [record, profiles] = await Promise.all([db.getPlayRecordById(recordId), db.getAllProfiles()]);
+    if (!record || !isCurrentUser() || !canWriteRecordReview(record, user, buildPlayParticipantNickMap(profiles))) {
+      photoModalStatus(modal, '이 판에 사진을 추가할 수 없어요.');
+      return;
     }
-  } else {
-    const storeGameId = window.gameData?.[gameKey]?.bgg?.id || gameKey;
-    const newPhotoUrl = uploaded.length === 1 ? uploaded[0] : JSON.stringify(uploaded);
-    const result = await window.CottageDB.recordGamePlay(
-      storeGameId, null, null, null, null,
-      _u.nickname || null, _u.id, null, null, newPhotoUrl, null
-    );
-    if (result?.error) err = result.error; else { created = true; createdGameId = storeGameId; }
+    for (const file of files) {
+      if (!isCurrentUser()) throw new Error('로그인 계정 변경');
+      if (modal._uploadedPhotos.has(file)) continue;
+      const url = await db.uploadPlayPhoto(file, userId);
+      if (!url) { photoModalStatus(modal, '사진 업로드에 실패했어요. 다시 시도해 주세요.'); return; }
+      modal._uploadedPhotos.set(file, url);
+    }
+    if (!isCurrentUser()) throw new Error('로그인 계정 변경');
+    const result = await db.appendPlayRecordPhotos(recordId, files.map(file => modal._uploadedPhotos.get(file)));
+    if (result.error) throw result.error;
+    saved = true;
+  } catch (error) {
+    console.error('[사진 저장]', error);
+    photoModalStatus(modal, '사진을 저장하지 못했어요. 다시 시도해 주세요.');
+  } finally {
+    modal._saving = false;
+    buttons.forEach(button => { button.disabled = false; });
   }
-
-  if (submitBtn) submitBtn.disabled = false;
-  if (err) { console.error('[onSubmitPhotoModal] 저장 실패', err); alert('등록에 실패했습니다. 다시 시도해 주세요.'); return; }
-  if (created) window.CottageDB?.trackEvent('record_complete', { game_id: createdGameId });
+  if (!saved) return;
   onClosePhotoModal();
+  showActionToast('이 기록에 사진을 저장했어요');
+  window.refreshPlayRecordsBoard?.();
   await initSheetPhotos(gameKey);
-  window.refreshPlayRecordsBoard?.(); // 게시판 ⋯메뉴 경유 시 목록 즉시 반영(있을 때만)
 }
 
 function _closeAllMoreMenus() {
@@ -2972,7 +2977,7 @@ function togglePlayRecords(listId) {
 // 플레이기록 아이템 렌더러 — R11c에서 initPlayWidget 내부 함수를 모듈 스코프로 추출.
 // 캡처하던 gameKey·currentUserIdForPlay·myRecordIds는 인자로 전달, escH는 자기 로컬로 이동.
 // (body의 template literal이 곧 HTML 출력이라, 출력 바이트 보존 위해 본문 들여쓰기는 원본 그대로 둔다.)
-function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds) {
+function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canAddPhoto) {
   const escH = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
     const isMine = (currentUserIdForPlay && r.user_id && String(r.user_id) === String(currentUserIdForPlay))
       || (r.id && myRecordIds.has(String(r.id)));
@@ -2995,7 +3000,7 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds) {
         </div>` : ""}
       </div>
       <div class="sheet-play-record-actions">
-        <button class="sheet-rec-more-btn" type="button" aria-label="사진 추가">···</button>
+        ${canAddPhoto ? `<button class="sheet-rec-more-btn" type="button" aria-label="사진 추가">···</button>` : ''}
         ${isMine ? `<button aria-label="플레이 기록 고치기" class="sheet-play-edit-btn"
           data-game="${gameKey}" data-id="${r.id}"
           data-count="${r.player_count || ''}" data-names="${escH(r.player_names || '')}"
@@ -3005,9 +3010,9 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds) {
           type="button">✏️</button>
         <button aria-label="플레이 기록 지우기" class="sheet-play-cancel-btn" onclick="onCancelPlayRecord('${gameKey}','${r.id}')" type="button">✕</button>` : ""}
       </div>
-      <div class="sheet-rec-more-actions">
+      ${canAddPhoto ? `<div class="sheet-rec-more-actions">
         <button class="sheet-rec-add-btn" data-game-id="${gameKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>
-      </div>
+      </div>` : ''}
     </div>`;
 }
 
@@ -3030,10 +3035,12 @@ async function initPlayWidget(gameKey) {
   const myRecordIds = new Set(
     getMyPlayRecords(gameKey).map(r => String(r.id)).filter(Boolean)
   );
-  const currentUserIdForPlay = window.getKakaoUser?.()?.id || null;
+  const user = window.getKakaoUser?.();
+  const currentUserIdForPlay = user?.id || null;
+  const profileNickMap = buildPlayParticipantNickMap(profiles);
   const participantNickMap = buildPlayParticipantNickMap(profiles, allRecords);
   const renderRecord = record => buildRecordItemHtml(
-    record, gameKey, currentUserIdForPlay, myRecordIds
+    record, gameKey, currentUserIdForPlay, myRecordIds, canWriteRecordReview(record, user, profileNickMap)
   );
 
   let html = "";
@@ -3499,8 +3506,14 @@ Object.defineProperty(window, 'gameSheet', {
 });
 
 window.addEventListener('cottage-auth-changed', () => {
-  const widget = document.getElementById(`sheetPlayWidget-${_currentSheetGameKey}`);
+  const picker = document.getElementById('sheetPhotoRecordPicker');
   const userId = String(window.getKakaoUser?.()?.id || '');
+  if (picker && !picker.hidden && picker.dataset.userId !== userId) {
+    picker.replaceChildren();
+    picker.hidden = true;
+    gameSheet.querySelector('[aria-controls="sheetPhotoRecordPicker"]')?.setAttribute('aria-expanded', 'false');
+  }
+  const widget = document.getElementById(`sheetPlayWidget-${_currentSheetGameKey}`);
   if (widget && widget.dataset.reviewUserId !== userId) {
     void initPlayWidget(_currentSheetGameKey).catch(error => console.error('[플레이 기록 새로고침]', error));
   }
