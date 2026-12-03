@@ -472,17 +472,15 @@
       "rating": 0,
       "weight": 0,
       "minPlayers": 7,
-      "maxPlayers": 8,
+      "maxPlayers": 7,
       "bestPlayers": [
-        7,
-        8
+        7
       ],
       "recommendedPlayers": [
-        7,
-        8
+        7
       ],
       "notRecommendedPlayers": [],
-      "playingTime": 0,
+      "playingTime": 180,
       "minPlayTime": 0,
       "maxPlayTime": 0,
       "categories": [],
@@ -512,7 +510,8 @@
       ],
       "situationTags": [
         "group",
-        "large_group"
+        "large_group",
+        "long_stay"
       ],
       "interactionTags": [
         "social",
@@ -527,6 +526,7 @@
         "murder_mystery",
         "group",
         "large_group",
+        "long_stay",
         "social",
         "table_talk"
       ],
@@ -538,8 +538,8 @@
       ],
       "summaryKo": "DNA 나선 모양의 타워를 균형 있게 쌓아올리는 게임.",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "2045년, 우주 엘리베이터 완공식 날에 일곱 사람이 생명과학 연구소에 모입니다. 이들을 불러 모은 신약 개발자가 잠긴 방에서 사라지고, 일행은 그의 행방을 추적합니다.\n<a href=\"https://www.groupsne.co.jp/products/bg/mpb/mpb17.html\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -24336,12 +24336,12 @@
       "year": "",
       "rating": 0,
       "weight": 0,
-      "minPlayers": 0,
-      "maxPlayers": 0,
+      "minPlayers": 8,
+      "maxPlayers": 9,
       "bestPlayers": [],
       "recommendedPlayers": [],
       "notRecommendedPlayers": [],
-      "playingTime": 0,
+      "playingTime": 180,
       "minPlayTime": 0,
       "maxPlayTime": 0,
       "categories": [],
@@ -24369,7 +24369,11 @@
         "deduction",
         "murder_mystery"
       ],
-      "situationTags": [],
+      "situationTags": [
+        "group",
+        "large_group",
+        "long_stay"
+      ],
       "interactionTags": [
         "social",
         "table_talk"
@@ -24381,6 +24385,9 @@
         "immersive",
         "deduction",
         "murder_mystery",
+        "group",
+        "large_group",
+        "long_stay",
         "social",
         "table_talk"
       ],
@@ -24392,8 +24399,8 @@
       ],
       "summaryKo": "",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "한 청년이 유령이 되어 자신의 장례식을 지켜봅니다. 죽기 직전의 기억을 잃은 그는 장례식에 모인 옛 친구들과 함께, 오래전 여름에 섬에서 있었던 일을 되짚습니다.\n<a href=\"https://www.mamumi.site/game-info/196\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -31665,7 +31672,7 @@
         5
       ],
       "notRecommendedPlayers": [],
-      "playingTime": 0,
+      "playingTime": 150,
       "minPlayTime": 0,
       "maxPlayTime": 0,
       "categories": [],
@@ -31695,7 +31702,8 @@
       ],
       "situationTags": [
         "group",
-        "large_group"
+        "large_group",
+        "long_stay"
       ],
       "interactionTags": [
         "social",
@@ -31710,6 +31718,7 @@
         "murder_mystery",
         "group",
         "large_group",
+        "long_stay",
         "social",
         "table_talk"
       ],
@@ -31721,8 +31730,8 @@
       ],
       "summaryKo": "",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "자정, 한 소년이 예정된 시각보다 일찍 타임머신에 오릅니다. 기계 곁에서 라이노 교수가 숨진 채 발견되고, 남은 사람들은 그날의 행적을 맞춰 봅니다.\n<a href=\"https://www.mamumi.site/game-info/93\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -57049,7 +57058,7 @@
         5
       ],
       "notRecommendedPlayers": [],
-      "playingTime": 0,
+      "playingTime": 120,
       "minPlayTime": 0,
       "maxPlayTime": 0,
       "categories": [],
@@ -57079,7 +57088,8 @@
       ],
       "situationTags": [
         "group",
-        "large_group"
+        "large_group",
+        "long_stay"
       ],
       "interactionTags": [
         "social",
@@ -57094,6 +57104,7 @@
         "murder_mystery",
         "group",
         "large_group",
+        "long_stay",
         "social",
         "table_talk"
       ],
@@ -57105,8 +57116,8 @@
       ],
       "summaryKo": "주사위 론델로 자원을 모아 분석 엔진을 완성하고 명성을 겨루는 게임.",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "서로 다른 다섯 종족이 살아가는 리스피아 대륙. 평화 협정을 위해 각 종족의 대표가 모인 자리에서 인간의 왕 에이다가 죽고, 남은 대표들은 사건의 진실을 밝혀야 합니다.\n<a href=\"https://mmrank.app/works/w-705ffcca8a\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -61034,12 +61045,12 @@
       "year": "",
       "rating": 0,
       "weight": 0,
-      "minPlayers": 0,
-      "maxPlayers": 0,
+      "minPlayers": 6,
+      "maxPlayers": 8,
       "bestPlayers": [],
       "recommendedPlayers": [],
       "notRecommendedPlayers": [],
-      "playingTime": 0,
+      "playingTime": 180,
       "minPlayTime": 0,
       "maxPlayTime": 0,
       "categories": [],
@@ -61067,7 +61078,11 @@
         "deduction",
         "murder_mystery"
       ],
-      "situationTags": [],
+      "situationTags": [
+        "group",
+        "large_group",
+        "long_stay"
+      ],
       "interactionTags": [
         "social",
         "table_talk"
@@ -61079,6 +61094,9 @@
         "immersive",
         "deduction",
         "murder_mystery",
+        "group",
+        "large_group",
+        "long_stay",
         "social",
         "table_talk"
       ],
@@ -61090,8 +61108,8 @@
       ],
       "summaryKo": "",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "마왕과의 최후 결전을 앞둔 용사 일행이 변방의 여관에 모입니다. 그곳에서 용사가 죽자, 일행은 토벌을 계속하기에 앞서 누가 무슨 이유로 그를 죽였는지 추리합니다.\n<a href=\"https://www.mamumi.site/game-info/197\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -75005,7 +75023,7 @@
       "year": "",
       "rating": 0,
       "weight": 0,
-      "minPlayers": 2,
+      "minPlayers": 1,
       "maxPlayers": 4,
       "bestPlayers": [
         2,
@@ -75018,7 +75036,7 @@
         4
       ],
       "notRecommendedPlayers": [],
-      "playingTime": 0,
+      "playingTime": 120,
       "minPlayTime": 0,
       "maxPlayTime": 0,
       "categories": [],
@@ -75048,7 +75066,8 @@
       ],
       "situationTags": [
         "couple",
-        "group"
+        "group",
+        "long_stay"
       ],
       "interactionTags": [
         "social",
@@ -75063,6 +75082,7 @@
         "murder_mystery",
         "couple",
         "group",
+        "long_stay",
         "social",
         "table_talk"
       ],
@@ -75074,8 +75094,8 @@
       ],
       "summaryKo": "",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "《진홍의 골동품》과 《그랜드 호텔 듀엣》을 담은 협력 추리 시리즈입니다. 쿠로키 가문이 경찰 대신 의뢰한 사건과 휴양지 호텔에서 벌어진 사건을 맡습니다. 플레이 시간은 사건 한 편 기준입니다.\n<a href=\"https://www.mamumi.site/game-info/336\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처 1</a> · <a href=\"https://www.mamumi.site/game-info/178\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처 2</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -75115,7 +75135,7 @@
       "year": "",
       "rating": 0,
       "weight": 0,
-      "minPlayers": 2,
+      "minPlayers": 1,
       "maxPlayers": 4,
       "bestPlayers": [
         2,
@@ -75128,7 +75148,7 @@
         4
       ],
       "notRecommendedPlayers": [],
-      "playingTime": 0,
+      "playingTime": 120,
       "minPlayTime": 0,
       "maxPlayTime": 0,
       "categories": [],
@@ -75158,7 +75178,8 @@
       ],
       "situationTags": [
         "couple",
-        "group"
+        "group",
+        "long_stay"
       ],
       "interactionTags": [
         "social",
@@ -75173,6 +75194,7 @@
         "murder_mystery",
         "couple",
         "group",
+        "long_stay",
         "social",
         "table_talk"
       ],
@@ -75184,8 +75206,8 @@
       ],
       "summaryKo": "거대한 도시 지도에서 숨겨진 단서를 찾아 16가지 범죄 사건을 해결하는 게임.",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "《살인 랜드로 초대합니다》와 《너무도 많이 죽은 남자》를 담은 협력 추리 시리즈입니다. 두 번째 사건은 핼러윈 밤 시부야에서 드라큘라 차림의 남자가 숨진 채 발견되며 시작합니다. 플레이 시간은 사건 한 편 기준입니다.\n<a href=\"https://www.mamumi.site/game-info/160\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처 1</a> · <a href=\"https://mummyrok.vercel.app/mysteries?publisher=%EB%94%9C%EB%9D%BC%EC%9D%B4%ED%8A%B8\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처 2</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -75224,12 +75246,12 @@
       "year": "",
       "rating": 0,
       "weight": 0,
-      "minPlayers": 0,
-      "maxPlayers": 0,
+      "minPlayers": 1,
+      "maxPlayers": 4,
       "bestPlayers": [],
       "recommendedPlayers": [],
       "notRecommendedPlayers": [],
-      "playingTime": 0,
+      "playingTime": 120,
       "minPlayTime": 0,
       "maxPlayTime": 0,
       "categories": [],
@@ -75257,7 +75279,10 @@
         "deduction",
         "murder_mystery"
       ],
-      "situationTags": [],
+      "situationTags": [
+        "group",
+        "long_stay"
+      ],
       "interactionTags": [
         "social",
         "table_talk"
@@ -75269,6 +75294,8 @@
         "immersive",
         "deduction",
         "murder_mystery",
+        "group",
+        "long_stay",
         "social",
         "table_talk"
       ],
@@ -75280,8 +75307,8 @@
       ],
       "summaryKo": "거대한 도시 지도에서 숨겨진 범죄의 증거를 찾아 사건을 해결하는 관찰력 추리 게임",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "《얼굴 없는 앨리스》와 《황혼에 웃는 소녀》를 담은 협력 추리 시리즈입니다. 19세기 런던에서 배우로 추정되는 시신이 발견된 사건과 1999년 일본의 한 주거 단지에서 시작된 수사를 맡습니다. 플레이 시간은 사건 한 편 기준입니다.\n<a href=\"https://murdermysterylog.com/detail/143\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처 1</a> · <a href=\"https://www.mamumi.site/game-info/159\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처 2</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",
@@ -75320,12 +75347,12 @@
       "year": "",
       "rating": 0,
       "weight": 0,
-      "minPlayers": 0,
-      "maxPlayers": 0,
+      "minPlayers": 1,
+      "maxPlayers": 4,
       "bestPlayers": [],
       "recommendedPlayers": [],
       "notRecommendedPlayers": [],
-      "playingTime": 0,
+      "playingTime": 120,
       "minPlayTime": 0,
       "maxPlayTime": 0,
       "categories": [],
@@ -75353,7 +75380,10 @@
         "deduction",
         "murder_mystery"
       ],
-      "situationTags": [],
+      "situationTags": [
+        "group",
+        "long_stay"
+      ],
       "interactionTags": [
         "social",
         "table_talk"
@@ -75365,6 +75395,8 @@
         "immersive",
         "deduction",
         "murder_mystery",
+        "group",
+        "long_stay",
         "social",
         "table_talk"
       ],
@@ -75376,8 +75408,8 @@
       ],
       "summaryKo": "범죄 도시의 지도에서 단서를 찾아 범죄 사건을 해결하는 협력 추리 게임.",
       "comment": {
-        "text": "",
-        "source": "none"
+        "text": "《사신들의 진혼가》와 《레드 스마일》을 담은 협력 추리 시리즈입니다. 사전에 뒷일을 부탁받은 탐정단이 시신을 발견한 사건과, 미국의 한 작은 마을을 무대로 한 연쇄살인 사건을 조사합니다. 플레이 시간은 사건 한 편 기준입니다.\n<a href=\"https://www.mamumi.site/game-info/343\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처 1</a> · <a href=\"https://www.mamumi.site/game-info/342\" target=\"_blank\" rel=\"noopener noreferrer\">소개 출처 2</a>",
+        "source": "manual"
       },
       "ruleSummary": {
         "text": "",

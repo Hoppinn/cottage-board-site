@@ -28,5 +28,50 @@
     "minPlayers": 4,
     "maxPlayers": 4,
     "playingTime": 120
+  },
+  "게놈의탑": {
+    "minPlayers": 7,
+    "maxPlayers": 7,
+    "playingTime": 180
+  },
+  "끝나지않는한여름미스터리파티시리즈": {
+    "minPlayers": 8,
+    "maxPlayers": 9,
+    "playingTime": 180
+  },
+  "라이노교수가아는다가오는죽음": {
+    "minPlayers": 5,
+    "maxPlayers": 5,
+    "playingTime": 150
+  },
+  "에이다": {
+    "minPlayers": 5,
+    "maxPlayers": 5,
+    "playingTime": 120
+  },
+  "용사가죽었다미스터리파티시리즈": {
+    "minPlayers": 6,
+    "maxPlayers": 8,
+    "playingTime": 180
+  },
+  "탁상탐정단1": {
+    "minPlayers": 1,
+    "maxPlayers": 4,
+    "playingTime": 120
+  },
+  "탁상탐정단2": {
+    "minPlayers": 1,
+    "maxPlayers": 4,
+    "playingTime": 120
+  },
+  "탁상탐정단3": {
+    "minPlayers": 1,
+    "maxPlayers": 4,
+    "playingTime": 120
+  },
+  "탁상탐정단4": {
+    "minPlayers": 1,
+    "maxPlayers": 4,
+    "playingTime": 120
   }
 }
