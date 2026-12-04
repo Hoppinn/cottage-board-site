@@ -3108,7 +3108,6 @@ const introVoucherCardHtml = _introVoucher
         </div>
         <div class="mb-date-intent"><span class="mb-past-group">${escH(context)}</span></div>
         <div class="mb-date-games">
-          <div class="mb-date-games-label">플레이한 게임</div>
           <ul class="mb-past-games">${meeting.plays.map(play => {
             const thumbnail = window.gameData?.[_getGameKeyById(play.game_id)]?.images?.thumbnail;
             const people = (play.player_names || '').split(',').map(name => name.trim()).filter(Boolean);
