@@ -695,14 +695,14 @@
         <button class="play-score-mode" type="button" aria-controls="${id}-ranked" aria-expanded="false">순위별 입력</button>
       </div>
       <textarea class="pr-score" id="${id}" placeholder="예: 83 / 75점" rows="2"${maxLength ? ` maxlength="${maxLength}"` : ''}></textarea>
-    </div>
-    <div class="play-score-ranked" id="${id}-ranked" role="group" aria-label="순위별 점수" hidden>
-      <div class="play-score-rank-list">
-        ${[1, 2, 3, 4, 5, 6, 7, 8].map(rank => `<label class="play-score-rank" hidden>
-          <span>${rank}등</span><input type="text" inputmode="decimal" aria-label="${rank}등 점수"><span aria-hidden="true">점</span>
-        </label>`).join('')}
+      <div class="play-score-ranked" id="${id}-ranked" role="group" aria-label="순위별 점수" hidden>
+        <div class="play-score-rank-list">
+          ${[1, 2, 3, 4, 5, 6, 7, 8].map(rank => `<label class="play-score-rank" hidden>
+            <span>${rank}등</span><input type="text" inputmode="decimal" aria-label="${rank}등 점수"><span aria-hidden="true">점</span>
+          </label>`).join('')}
+        </div>
+        <button class="play-score-add" type="button">+ 순위 추가</button>
       </div>
-      <button class="play-score-add" type="button">+ 순위 추가</button>
     </div>`;
   }
 

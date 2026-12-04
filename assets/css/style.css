@@ -10161,6 +10161,12 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 }
 
 .play-score-field { min-width: 0; }
+.pr-detail-grid:has(> .play-score-field > .play-score-ranked:not([hidden])) > * {
+  grid-column: 1 / -1;
+}
+.play-record-entry .pr-detail-grid:has(> .play-score-field) > :first-child > .pr-field-label {
+  min-height: 18px;
+}
 .play-score-heading {
   display: flex;
   align-items: baseline;
@@ -10185,7 +10191,6 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 }
 .play-score-mode { min-height: 18px; }
 .play-score-ranked {
-  grid-column: 1 / -1;
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--entry-field-radius, 9px);
@@ -10215,4 +10220,4 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   text-align: end;
 }
 .play-score-add { display: block; min-height: 30px; margin-top: 5px; }
-.play-score-field [hidden], .play-score-ranked[hidden], .play-score-ranked [hidden] { display: none; }
+.play-score-field [hidden] { display: none; }
