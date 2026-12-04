@@ -466,6 +466,30 @@ async function main() {
       }), [0, 0, 0]);
     }
 
+    async function assertRecordCardOrder(form) {
+      const card = form.locator('.pr-game-row').first();
+      const bounds = await card.evaluate(el => {
+        const box = selector => el.querySelector(selector).getBoundingClientRect().toJSON();
+        return {
+          load: box('.pr-last-record-btn'),
+          count: box('.pr-count-toggles'),
+          people: box('.pr-names-wrap'),
+          game: box('.pr-game-name'),
+          time: box('.pr-time'),
+          score: box('.pr-score'),
+          photo: box('.pr-photo-trigger'),
+          review: box('.pr-review'),
+        };
+      });
+      assert.ok(bounds.load.bottom <= bounds.count.top);
+      assert.ok(Math.abs(bounds.count.top - bounds.people.top) <= 2);
+      assert.ok(bounds.count.right <= bounds.people.left);
+      assert.ok(Math.max(bounds.count.bottom, bounds.people.bottom) < bounds.game.top);
+      assert.ok(bounds.game.bottom <= bounds.time.top && bounds.game.bottom <= bounds.score.top);
+      assert.ok(Math.max(bounds.time.bottom, bounds.score.bottom) <= bounds.photo.top);
+      assert.ok(bounds.photo.bottom <= bounds.review.top);
+    }
+
     async function checkGroupPicker(form, startingName = '') {
       const checked = form.getByRole('checkbox', { name: '모임 기록으로 남기기' });
       const name = form.locator('.play-record-group-manual');
@@ -514,6 +538,7 @@ async function main() {
     await homeInputPanel.locator('.play-record-group-toggle').click();
     await checkGroupPicker(homeInputPanel);
     await assertRecordFormFits(homeInputPanel);
+    await assertRecordCardOrder(homeInputPanel);
     await homeInputPanel.getByRole('button', { name: '지난 기록에서 인원수와 참여자 불러오기', exact: true }).click();
     await homeInputPanel.getByRole('button', { name: '2명 · 두 번째 기록자, 테스트회원', exact: true }).click();
     assert.equal(await homeInputPanel.locator('.pr-count-btn.is-on').innerText(), '2명');
@@ -526,6 +551,7 @@ async function main() {
     const groupInput = await checkGroupPicker(inputPanel);
     await page.locator('#prPanelRecords .pr-rec-row[data-id="802"]').waitFor({ state: 'attached' });
     await assertRecordFormFits(inputPanel);
+    await assertRecordCardOrder(inputPanel);
     await page.evaluate(() => {
       window.refreshPlayRecordsBoard();
       const db = window.CottageDB;

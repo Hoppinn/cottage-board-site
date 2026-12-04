@@ -8263,6 +8263,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-game-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .pr-game-row { background: var(--card-bg,#fff); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
 .pr-row-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.pr-game-row > .pr-detail-grid + .pr-row-head { margin-top: 12px; }
 .pr-row-head .pr-autocomplete-wrap { min-width: 0; }
 .pr-row-head .pr-game-name { display: block; width: 100%; min-width: 0; box-sizing: border-box; }
 .pr-row-head input { flex: 1; border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 14px; font-family: inherit; background: var(--bg); }

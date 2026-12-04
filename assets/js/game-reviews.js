@@ -265,13 +265,6 @@
     div.className = 'pr-game-row';
     const menuId = `prLastRecordMenu-${rowIdx}`;
     div.innerHTML = `
-      <div class="pr-row-head">
-        <div class="pr-autocomplete-wrap">
-          <input type="text" class="pr-game-name" placeholder="게임명 검색" autocomplete="off">
-          <div class="pr-autocomplete-list"></div>
-        </div>
-        <button class="pr-rm-btn" type="button" title="삭제">✕</button>
-      </div>
       <div class="pr-last-record-wrap">
         <button class="pr-same-as-above-btn pr-last-record-btn" type="button" aria-controls="${menuId}" aria-expanded="false">지난 기록에서 인원수와 참여자 불러오기</button>
         <div class="pr-last-record-menu" id="${menuId}" hidden></div>
@@ -285,16 +278,25 @@
           </div>
         </div>
         <div>
-          <label class="pr-field-label">플레이시간(분)</label>
-          <input type="number" class="pr-time" placeholder="–" min="1">
-        </div>
-        <div>
           <label class="pr-field-label">참여자</label>
           <div class="tag-input-wrap pr-names-wrap">
             <div class="tag-chips"></div>
             <input type="text" class="tag-text-input" placeholder="이름 입력 후 엔터">
             <input type="hidden" class="pr-names">
           </div>
+        </div>
+      </div>
+      <div class="pr-row-head">
+        <div class="pr-autocomplete-wrap">
+          <input type="text" class="pr-game-name" placeholder="게임명 검색" autocomplete="off">
+          <div class="pr-autocomplete-list"></div>
+        </div>
+        <button class="pr-rm-btn" type="button" title="삭제">✕</button>
+      </div>
+      <div class="pr-detail-grid">
+        <div>
+          <label class="pr-field-label">플레이시간(분)</label>
+          <input type="number" class="pr-time" placeholder="–" min="1">
         </div>
         <div>
           <label class="pr-field-label">점수·메모</label>
@@ -314,7 +316,7 @@
       div.querySelector('.pr-game-name'),
       () => (window.COTTAGE_GAMES || []).map(g => g.display || g.titleKo || g.titleEn || '').filter(Boolean),
       null,
-      div.querySelector('.pr-autocomplete-list')
+      div.querySelector('.pr-row-head .pr-autocomplete-list')
     );
 
     div.querySelectorAll('.pr-count-btn').forEach(btn => {
