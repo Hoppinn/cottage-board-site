@@ -10059,16 +10059,12 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .notif-record-entry { margin-top: 6px; }
 .notif-inline-link.notif-record-link { display: inline-block; white-space: normal; }
 .notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
-#reviewPageHeader[hidden] { display: none; }
-.pr-focused-record > h1, .pr-focused-record > p { margin-inline: 12px; }
-.pr-focused-record > h1 { font-size: 1.5em; }
-.pr-meeting-records .pr-rec-row.is-meeting-target {
+.pr-rec-row.is-record-target {
   outline: 2px solid #b48161;
   outline-offset: -2px;
   border-radius: 8px;
   scroll-margin-block: 36px;
 }
-.pr-focused-reviews { margin-top: 8px; }
 
 .record-review-open {
   display: inline-flex;

@@ -39,8 +39,8 @@
       { user_id: '603', nickname: '샘플 참여자' },
     ],
     play_meeting_records: [
-      { record_id: 801, session_id: '00000000-0000-0000-0000-000000000001', session: { id: '00000000-0000-0000-0000-000000000001', meeting_date: date, group_name: group, starts_at: '11:00:00', session_label: '오전 모임' } },
-      { record_id: 802, session_id: '00000000-0000-0000-0000-000000000002', session: { id: '00000000-0000-0000-0000-000000000002', meeting_date: date, group_name: group, starts_at: '15:00:00', session_label: '오후 모임' } },
+      { record_id: 801, session: { id: 'morning', meeting_date: date, group_name: group, starts_at: '11:00:00', session_label: '오전 모임' } },
+      { record_id: 802, session: { id: 'afternoon', meeting_date: date, group_name: group, starts_at: '15:00:00', session_label: '오후 모임' } },
     ],
   };
 
@@ -55,8 +55,6 @@
       if (expression.startsWith('eq.') && String(row[key]) !== expression.slice(3)) return false;
       if (expression.startsWith('neq.') && String(row[key]) === expression.slice(4)) return false;
       if (expression.startsWith('gt.') && Number(row[key]) <= Number(expression.slice(3))) return false;
-      if (expression.startsWith('gte.') && String(row[key] || '') < expression.slice(4)) return false;
-      if (expression.startsWith('lt.') && String(row[key] || '') >= expression.slice(3)) return false;
       if (expression === 'is.null' && row[key] != null) return false;
       if (expression === 'not.is.null' && row[key] == null) return false;
       if (expression.startsWith('in.(') &&
@@ -99,12 +97,6 @@
     if (req.method === 'HEAD') return respond(null, 200, selected.length);
     if (req.method === 'GET') {
       const rows = ordered(selected, url.searchParams.get('order'));
-      if (table === 'game_play_records' && url.searchParams.get('select')?.includes('meeting_link:')) {
-        for (const [index, record] of rows.entries()) {
-          const link = data.play_meeting_records?.find(item => item.record_id === record.id);
-          rows[index] = { ...record, meeting_link: link ? { session_id: link.session_id } : null };
-        }
-      }
       const limit = Number(url.searchParams.get('limit') || rows.length);
       return respond(rows.slice(0, limit), 200, selected.length);
     }

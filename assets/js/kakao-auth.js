@@ -1545,18 +1545,9 @@ function _bindMeetingSubsheet(subBody, ctx) {
           subBody.querySelectorAll('.meeting-record-open').forEach(button => {
             button.addEventListener('click', () => {
               const params = new URLSearchParams({ embed: '1', record: button.dataset.recordId });
-              const meeting = button.closest('[data-record-meeting-date]');
-              if (meeting) {
-                params.set('meetingDate', meeting.dataset.recordMeetingDate);
-                params.set('meetingGroup', meeting.dataset.recordMeetingGroup);
-                if (meeting.dataset.recordMeetingId) params.set('meetingId', meeting.dataset.recordMeetingId);
-                if (meeting.dataset.recordMeetingLabel) params.set('meetingLabel', meeting.dataset.recordMeetingLabel);
-                const ids = [...meeting.querySelectorAll('.meeting-record-open')].map(row => row.dataset.recordId);
-                params.set('meetingRecords', ids.join(','));
-              }
               _openBoardFrameModal({
                 src: `/pages/game/game-reviews.html?${params}#${params}`,
-                title: meeting ? '모임 기록' : '플레이 기록 상세',
+                title: '플레이 기록',
                 source: button,
               });
             });
@@ -3111,10 +3102,7 @@ const introVoucherCardHtml = _introVoucher
     const sessionLabel = [meeting.starts_at?.slice(0, 5), meeting.session_label].filter(Boolean).join(' · ');
     const context = [meeting.group_name, sessionLabel].filter(Boolean).join(' · ');
     return `<li class="meeting-play-session">
-      <article class="mb-date-card mb-date-card--past"
-        data-record-meeting-id="${escH(meeting.id || '')}" data-record-meeting-date="${escH(meeting.meeting_date)}"
-        data-record-meeting-group="${escH(meeting.group_name)}"
-        data-record-meeting-label="${escH(sessionLabel)}">
+      <article class="mb-date-card mb-date-card--past">
         <div class="mb-date-card-head">
           <span class="mb-date-card-main"><strong><time datetime="${escH(meeting.meeting_date)}" title="${escH(fmt(date))}">${escH(dateLabel)}</time></strong></span>
           <span class="mb-past-play-count">${meeting.plays.length}판</span>

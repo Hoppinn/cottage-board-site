@@ -112,7 +112,6 @@
 
   // ── entry point ──────────────────────────────────────────────────
 
-  const headerEl = document.getElementById('reviewPageHeader');
   const root = document.getElementById('reviewRoot');
 
   // record_start는 '사용자가 기록 입력 화면에 실제로 들어온 시점'에만 쏜다.
@@ -175,32 +174,9 @@
     if (!embedded && !document.body.classList.contains('embed-mode')) window.renderCrossBackLink?.();
     const hashParams = new URLSearchParams(location.hash.slice(1));
     const recordParam = params.get('record') ?? hashParams.get('record');
-    if (recordParam !== null) {
-      focusedRecordId = /^\d+$/.test(recordParam) ? recordParam : '';
-      if (!focusedRecordId) {
-        root.innerHTML = recordBackLink + '<p class="pr-empty">해당 플레이 기록을 찾을 수 없어요.</p>';
-        return;
-      }
-      const meetingDate = params.get('meetingDate') ?? hashParams.get('meetingDate');
-      const meetingGroup = params.get('meetingGroup') ?? hashParams.get('meetingGroup');
-      if (meetingGroup && /^\d{4}-\d{2}-\d{2}$/.test(meetingDate || '') && Number.isFinite(Date.parse(meetingDate))) {
-        const sessionId = params.get('meetingId') ?? hashParams.get('meetingId');
-        meetingContext = {
-          date: meetingDate,
-          groupName: meetingGroup,
-          sessionId: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sessionId || '') ? sessionId : '',
-          label: params.get('meetingLabel') ?? hashParams.get('meetingLabel') ?? '',
-          recordIds: (params.get('meetingRecords') ?? hashParams.get('meetingRecords') ?? '')
-            .split(',').filter(id => /^\d+$/.test(id)).slice(0, 100),
-        };
-      }
-      document.title = meetingContext ? '모임 기록 | 코티지보드' : '플레이 기록 상세 | 코티지보드';
-      if (headerEl) headerEl.hidden = true;
-      root.innerHTML = '<div id="prPanelRecords" class="pr-panel is-active"></div>';
-      loadRecords();
-      return;
-    }
-    const startInput = params.get('tab') === 'input' || hashParams.get('tab') === 'input';
+    recordTargetRequested = recordParam !== null;
+    focusedRecordId = /^\d+$/.test(recordParam || '') ? recordParam : '';
+    const startInput = !recordTargetRequested && (params.get('tab') === 'input' || hashParams.get('tab') === 'input');
     if (startInput && params.get('from') === 'club-history') inputGroupName = window.clubPlayGroup;
     // ① embed는 홈의 프리로드(사용자가 연 적 없음)라 제외 — 열릴 땐 ③으로 잡힌다
     if (startInput && !embedded) trackRecordStart();
@@ -532,9 +508,8 @@
   let recordsData = null;
   let currentView = 'date';
   let focusedRecordId = '';
-  let meetingContext = null;
-  let meetingTargetShown = false;
-  const recordBackLink = '<p><a href="?tab=records">← 전체 기록 보기</a></p>';
+  let recordTargetRequested = false;
+  let recordTargetShown = false;
   // 회원 전체의 현재 닉네임·본명 → userId. loadRecords에서 1회 채운다(renderRecords는 7곳에서 불리는
   // 동기 재렌더라 그 안에서 조회하면 안 됨). 참여자 태그 클릭 진입점이 이 맵을 쓴다.
   let _profileNickMap = new Map();
@@ -554,18 +529,18 @@
   let _pendingBoardState = null;
   let latestRecordsLoad = 0;
 
-  async function loadFocusedRecords() {
+  async function loadHubRecords() {
     const db = window.CottageDB;
-    if (meetingContext) {
-      try {
-        const records = await db.getMeetingPlayRecords(meetingContext);
-        if (records.some(record => String(record.id) === focusedRecordId)) return records;
-      } catch (error) {
-        console.error('[loadFocusedRecords:meeting]', error);
-      }
+    const records = await db.getAllPlayRecordsForHub();
+    if (!focusedRecordId || records.some(record => String(record.id) === focusedRecordId)) return records;
+    // Links to older plays must still work after the default board fetch window moves on.
+    try {
+      const record = await db.getPlayRecordById(focusedRecordId);
+      return record ? [...records, record] : records;
+    } catch (error) {
+      console.error('[loadHubRecords:target]', error);
+      return records;
     }
-    const record = await db.getPlayRecordById(focusedRecordId);
-    return record ? [record] : [];
   }
 
   async function loadRecords() {
@@ -580,9 +555,7 @@
 
     try {
       const [_recs, _profiles] = await Promise.all([
-        focusedRecordId
-          ? loadFocusedRecords()
-          : window.CottageDB.getAllPlayRecordsForHub(),
+        loadHubRecords(),
         window.CottageDB?.getAllProfiles?.() || Promise.resolve([]),
       ]);
       if (load !== latestRecordsLoad) return;
@@ -607,7 +580,7 @@
       console.error(err);
       recordsLoaded = false;
       recordsData = null;
-      panel.innerHTML = (focusedRecordId ? recordBackLink : '') + '<p class="pr-empty">불러오기 실패</p>';
+      panel.innerHTML = '<p class="pr-empty">불러오기 실패</p>';
     }
   }
 
@@ -617,7 +590,7 @@
     const panel = document.getElementById('prPanelRecords');
     const active = panel?.classList.contains('is-active');
     // DOM을 "불러오는 중"으로 지우기 전에 펼침·스크롤을 캡처 → 재렌더 끝에서 복원(사진 추가 등 리로드 경로)
-    if (active && panel) _pendingBoardState = _saveViewState(panel);
+    if (active && recordsData !== null && !_pendingBoardState) _pendingBoardState = _saveViewState(panel);
     recordsLoaded = false;
     recordsData = null;
     if (active) loadRecords();
@@ -714,7 +687,7 @@
     const user = window.getKakaoUser?.();
     panel.querySelectorAll('.pr-rec-row').forEach(row => {
       if (String(row.dataset.id) !== k) return;
-      const main = row.querySelector('.pr-focused-reviews') || row.querySelector('.pr-rec-main');
+      const main = row.querySelector('.pr-rec-main');
       if (!main) return;
       if ([...main.querySelectorAll('.pr-rec-review--linked')].some(review => review.dataset.commentId === String(comment.id))) return;
       const action = main.querySelector('.record-review-action');
@@ -758,8 +731,11 @@
       const restoredMonth = [...panel.querySelectorAll('.pr-session--bydate')]
         .find(el => _openSess.has(el.querySelector('.pr-session-date')?.textContent?.trim()));
       if (restoredMonth) {
-        panel.querySelectorAll('.pr-session--bydate').forEach(el => el.classList.remove('is-open'));
-        restoredMonth.classList.add('is-open');
+        panel.querySelectorAll('.pr-session--bydate').forEach(el => {
+          const open = el === restoredMonth;
+          el.classList.toggle('is-open', open);
+          el.querySelector('.pr-session-toggle')?.setAttribute('aria-expanded', String(open));
+        });
       }
     }
     panel.querySelectorAll('.pr-session').forEach(el => {
@@ -767,10 +743,13 @@
       if (_openSess.has(el.querySelector('.pr-session-date')?.textContent?.trim())) el.classList.add('is-open');
     });
     if (embeddedDateView) {
-      panel.querySelectorAll('.pr-sub-session').forEach(el => el.classList.remove('is-open'));
-      const restoredSub = [...panel.querySelectorAll('.pr-sub-session')]
-        .find(el => _openSub.has(el.dataset.date));
-      restoredSub?.classList.add('is-open');
+      const dates = [...panel.querySelectorAll('.pr-sub-session')];
+      const restoredSub = dates.find(el => _openSub.has(el.dataset.date));
+      dates.forEach(el => {
+        const open = el === restoredSub;
+        el.classList.toggle('is-open', open);
+        el.querySelector('.pr-sub-toggle')?.setAttribute('aria-expanded', String(open));
+      });
     } else {
       panel.querySelectorAll('.pr-sub-session').forEach(el => {
         if (_openSub.has(el.dataset.date)) el.classList.add('is-open');
@@ -985,62 +964,36 @@
       }
     }
 
-    const toggleHtml = focusedRecordId ? recordBackLink : `<div class="pr-view-toggle">
+    const toggleHtml = `<div class="pr-view-toggle">
       <button class="pr-vt-btn ${currentView === 'date' ? 'is-active' : ''}" data-view="date">날짜별</button>
       <button class="pr-vt-btn ${currentView === 'group' ? 'is-active' : ''}" data-view="group">모임별</button>
       <button class="pr-vt-btn ${currentView === 'game' ? 'is-active' : ''}" data-view="game">게임별</button>
     </div>`;
 
+    const targetRecord = recordTargetRequested && data?.find(record => String(record.id) === focusedRecordId);
+    const missingTarget = recordTargetRequested && !targetRecord
+      ? '<p class="pr-empty">해당 플레이 기록을 찾을 수 없어요.</p>' : '';
     if (!data?.length) {
-      const message = focusedRecordId ? '해당 플레이 기록을 찾을 수 없어요.' : '아직 기록이 없어요.';
-      panel.innerHTML = toggleHtml + `<p class="pr-empty">${message}</p>`;
+      panel.innerHTML = toggleHtml + (missingTarget || '<p class="pr-empty">아직 기록이 없어요.</p>');
       bindToggle(panel);
       return;
     }
 
-    let contentHtml;
-    if (meetingContext) {
-      const { date, groupName, label } = meetingContext;
-      const caption = [formatKstDateWithDay(date), label].filter(Boolean).join(' · ');
-      contentHtml = `<section class="pr-focused-record pr-meeting-records" aria-label="모임 기록">
-        <h1>${escH(groupName)}</h1>
-        <p>${escH(caption)}</p>
-        ${buildSessionBody(_byEntryOrderAsc(data), user, new Map(), groupName)}
-      </section>`;
-    } else if (focusedRecordId) {
-      const record = data[0];
-      const date = window.CottageDB.playRecordSortDate(record);
-      contentHtml = `<section class="pr-focused-record" aria-label="플레이 기록 상세">
-        <h1>${escH(getGameName(record.game_id))}</h1>
-        <p>${escH(formatKstDateWithDay(date))}</p>
-        ${buildSessionBody(data, user, new Map(), record.group_name || '모임 미선택', true)}
-      </section>`;
-    } else {
-      contentHtml = currentView === 'date'
-        ? renderDateView(data, user)
-        : currentView === 'group'
-          ? renderGroupView(data, user)
-          : renderGameView(data, user);
-    }
+    const initialDate = targetRecord && !recordTargetShown
+      ? window.CottageDB.playRecordSortDate(targetRecord) || '?' : '';
+    const contentHtml = currentView === 'date'
+      ? renderDateView(data, user, initialDate)
+      : currentView === 'group' ? renderGroupView(data, user) : renderGameView(data, user);
 
-    panel.innerHTML = toggleHtml + contentHtml;
-    if (meetingContext) {
+    panel.innerHTML = toggleHtml + missingTarget + contentHtml;
+    if (targetRecord) {
       const target = panel.querySelector(`.pr-rec-row[data-id="${focusedRecordId}"]`);
       if (target) {
-        target.classList.add('is-meeting-target');
-        if (!meetingTargetShown) {
-          meetingTargetShown = true;
-          requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest' }));
+        target.classList.add('is-record-target');
+        if (!recordTargetShown && currentView === 'date') {
+          recordTargetShown = true;
+          requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest', behavior: 'instant' }));
         }
-      }
-    }
-    // The first asynchronous data render must settle the default month after
-    // records exist. Restored editing state remains authoritative on later renders.
-    if (!_restoreState && currentView === 'date') {
-      const months = [...panel.querySelectorAll('.pr-session--bydate')];
-      if (months.length) {
-        months.forEach(session => session.classList.remove('is-open'));
-        months[0].classList.add('is-open');
       }
     }
     bindToggle(panel);
@@ -1502,7 +1455,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     return html;
   }
 
-  function renderDateView(data, user) {
+  function renderDateView(data, user, initialDate = '') {
     // 전체 기록 기준 game_id별 날짜순 누적 플레이 순서 계산
     const _orderMap = new Map();
     {
@@ -1541,7 +1494,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
       if (b[0] === '?') return -1;
       return b[0].localeCompare(a[0]);
     });
-    const latestYm = sortedMonths.find(([ym]) => ym !== '?')?.[0] || sortedMonths[0]?.[0];
+    const latestYm = initialDate ? initialDate.slice(0, 7) : sortedMonths[0]?.[0];
 
     let html = '';
     for (const [ym, dateMap] of sortedMonths) {
@@ -1559,7 +1512,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         <div class="pr-session-body">`;
 
       const sortedDates = [...dateMap.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-      const latestDate = sortedDates[0]?.[0];
+      const latestDate = initialDate || sortedDates[0]?.[0];
 
       for (const [dateStr, groupMap] of sortedDates) {
         const isLatestDate = dateStr === latestDate && isLatestMonth;
@@ -1624,7 +1577,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     return html;
   }
 
-  function buildSessionBody(recs, user, orderMap = new Map(), moimLabel = '', focused = false) {
+  function buildSessionBody(recs, user, orderMap = new Map(), moimLabel = '') {
     // 이 날+이 모임 전체 캡션 — 게임별 행 메뉴가 아니라 날짜·모임 헤더(.pr-moim-header/.pr-sub-hd)의
     // ⋯ 메뉴에 심는다(2026-07-27 역할분리). 행마다의 캡션은 아래 각 행에서 [r] 하나로 따로 만든다.
     const _dayCaption = window.escAttr(window.buildRecordCaption?.(recs, getGameName) || '');
@@ -1690,14 +1643,13 @@ const toggle = hd?.querySelector('.pr-session-toggle');
           <div class="pr-rec-row-top">
             ${thumbHtml}
             <div class="pr-rec-main">
-              ${focused ? '' : `<span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>`}
+              <span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>
               <div class="pr-rec-meta">${dateline}</div>
-              ${focused ? '' : reviewHtml + linkedHtml + reviewAction}
+              ${reviewHtml}${linkedHtml}${reviewAction}
             </div>
             ${moreMenu ? `<div class="pr-rec-actions">${moreMenu}</div>` : ''}
           </div>
           ${photoHtml}
-          ${focused ? `<div class="pr-focused-reviews">${reviewHtml}${linkedHtml}${reviewAction}</div>` : ''}
         </div>`;
       }).join('');
 
