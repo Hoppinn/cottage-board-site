@@ -40055,14 +40055,14 @@ const gameData = {
     "title": {
       "display": "반지전쟁",
       "owned": "반지전쟁",
-      "bgg": "War of the Ring"
+      "bgg": "War of the Ring: Second Edition"
     },
     "bgg": {
-      "id": "9609",
-      "matchStatus": "auto-confirmed",
-      "year": "2004",
-      "rating": 7.78034,
-      "weight": 3.8496,
+      "id": "115746",
+      "matchStatus": "forced",
+      "year": "2011",
+      "rating": 8.55245,
+      "weight": 4.23,
       "minPlayers": 2,
       "maxPlayers": 4,
       "bestPlayers": [
@@ -40071,56 +40071,55 @@ const gameData = {
       "recommendedPlayers": [
         2
       ],
-      "notRecommendedPlayers": [
-        1,
-        3,
-        4,
-        4
-      ],
-      "playingTime": 120,
-      "minPlayTime": 120,
-      "maxPlayTime": 120,
+      "notRecommendedPlayers": [],
+      "playingTime": 240,
+      "minPlayTime": 150,
+      "maxPlayTime": 240,
       "categories": [
-        "Adventure",
         "Fantasy",
-        "Fighting",
         "Novel-based",
         "Territory Building",
         "Wargame"
       ],
       "categoriesKo": [
-        "어드벤처",
         "판타지",
-        "격투",
         "소설 원작",
         "영토 건설",
         "워게임"
       ],
       "mechanics": [
-        "Action Points",
         "Area Majority / Influence",
         "Area Movement",
         "Campaign / Battle Card Driven",
+        "Card Play Conflict Resolution",
         "Dice Rolling",
         "Events",
-        "Hand Management"
+        "Hand Management",
+        "Movement Points",
+        "Team-Based Game",
+        "Variable Player Powers",
+        "Variable Set-up"
       ],
       "mechanicsKo": [
-        "액션 포인트",
         "영역 지배",
         "영역 이동",
         "캠페인 카드 구동",
+        "카드로 분쟁 해결",
         "주사위 굴리기",
         "이벤트",
-        "패 관리"
+        "패 관리",
+        "이동 포인트",
+        "팀 대결",
+        "비대칭 능력",
+        "가변 초기 배치"
       ],
       "designers": [
         "Roberto Di Meglio",
         "Marco Maggi",
         "Francesco Nepitello"
       ],
-      "description": "In War of the Ring, one player takes control of the Free Peoples (FP), the other player controls Shadow Armies (SA).\n\nInitially, the Free People Nations are reluctant to take arms against Sauron, so they must be attacked by Sauron or persuaded by Gandalf or other Companions, before they start to fight properly: this is represented by the Political Track, which shows if a Nation is ready to fight in the War of the Ring or not.\n\nThe game can be won by a military victory, if Sauron conquers a certain number of Free People cities and strongholds or vice-versa. But the true hope of the Free Peoples lies with the quest of the Ringbearer: while the armies clash across Middle Earth, the Fellowship of the Ring is trying to get secretly to Mount Doom to destroy the One Ring. Sauron is not aware of the real intention of his enemies but is looking across Middle Earth for the precious Ring, so that the Fellowship is going to face numerous dangers, represented by the rules of The Hunt for the Ring. But the Companions can spur the Free Peoples to the fight against Sauron, so the Free People player must balance the need to protect the Ringbearer from harm, against the attempt to raise a proper defense against the armies of the Shadow, so that they do not overrun Middle Earth before the Ringbearer completes his quest.\n\nEach game turn revolves around the roll of Action Dice: each die corresponds to an action that a player can do during a turn. Depending on the face rolled on each die, different actions are possible (moving armies, characters, recruiting troops, advancing a Political Track).\n\nAction dice can also be used to draw or play Event Cards. Event Cards are played to represent specific events from the story (or events that could possibly have happened) that cannot be portrayed through normal gameplay. Each Event Card can also create an unexpected turn in the game, allowing special actions or altering the course of a battle.\n\nReimplemented by:\n\n    War of the Ring Collector's Edition\n    War of the Ring: Second Edition\n\n\nUpgrade to the 2nd edition (Card Pack) \n\n    War of the Ring (second edition): Upgrade Kit",
-      "descriptionKo": "'반지전쟁'에서 한 플레이어는 자유민족(FP)을, 다른 플레이어는 어둠의 군대(SA)를 조종합니다.\n\n초기에 자유민족은 사우론에 맞서 무기를 들기를 꺼리므로, 사우론의 공격을 받거나 간달프 등의 동료들에게 설득당해야만 제대로 싸우기 시작합니다. 이는 정치 트랙으로 표현되며, 각 국가가 반지전쟁에 참전할 준비가 되었는지를 나타냅니다.\n\n게임은 사우론이 자유민족의 일정 수의 도시와 요새를 점령하거나 그 반대의 경우 군사 승리로 끝날 수 있습니다. 하지만 자유민족의 진정한 희망은 반지의 제왕의 퀘스트에 있습니다. 군대들이 중간계 전역에서 전투를 벌이는 동안, 반지원정대는 몰래 모르도르 산으로 가 일의 반지를 파괴하려 합니다. 사우론은 적의 진정한 의도를 모르고 소중한 반지만 찾고 있어, 반지원정대는 '반지의 사냥' 규칙으로 표현되는 수많은 위험에 직면합니다.\n\n각 턴은 행동 주사위 굴림을 중심으로 진행됩니다. 각 주사위는 턴 중에 실행 가능한 행동에 해당합니다. 주사위 면에 따라 군대 이동, 캐릭터 이동, 병력 모집, 정치 트랙 진행 등의 다양한 행동이 가능합니다.\n\n행동 주사위는 이벤트 카드를 뽑거나 사용하는 데도 쓰입니다. 이벤트 카드는 게임의 이야기에서 영감을 얻은 특정 사건들을 표현하며, 예상 밖의 전개를 만들거나 전투 과정을 바꿀 수 있습니다."
+      "description": "The Free Peoples and the Shadow Armies contest Middle-earth. The Shadow can win by conquering strongholds or corrupting the Ring-bearer, while the Fellowship can win by carrying the One Ring to Mount Doom and destroying it. Action dice and event cards drive army movements, recruitment, politics, and the Fellowship's journey.",
+      "descriptionKo": "자유민족과 암흑군단이 중간계의 운명을 두고 맞섭니다. 암흑군단은 요새를 점령하거나 반지 운반자를 타락시키려 하고, 반지원정대는 운명의 산에 도달해 절대반지를 파괴하려 합니다. 행동 주사위와 사건 카드로 군대를 움직이고 병력을 모으며, 자유민족을 설득해 참전시키거나 반지원정대의 여정을 이어갑니다."
     },
     "cottage": {
       "status": "active",
@@ -40130,35 +40129,35 @@ const gameData = {
       "difficultyId": "hardcore",
       "difficultyWeight": 4.23,
       "moodTags": [
-        "immersive",
-        "tense"
+        "immersive"
       ],
       "playTags": [
         "strategy",
         "card_play"
       ],
       "situationTags": [
+        "group",
         "experienced",
         "long_stay",
-        "couple",
-        "group"
+        "couple"
       ],
       "interactionTags": [
         "competitive",
+        "team",
         "silent_focus"
       ],
       "relationshipTags": [],
       "manualTags": [],
       "autoTags": [
         "immersive",
-        "tense",
         "strategy",
         "card_play",
+        "group",
         "experienced",
         "long_stay",
         "couple",
-        "group",
         "competitive",
+        "team",
         "silent_focus"
       ],
       "displayTags": [
@@ -40166,7 +40165,7 @@ const gameData = {
         "빠져들게",
         "경쟁형"
       ],
-      "summaryKo": "주사위 굴림으로 군사 작전과 반지원정대의 모르도르 침투를 동시에 진행하는 게임.",
+      "summaryKo": "중간계에서 벌어지는 전쟁과 반지원정대의 여정을 행동 주사위로 풀어가는 비대칭 전략 게임.",
       "comment": {
         "text": "",
         "source": "none"
@@ -40183,8 +40182,8 @@ const gameData = {
       "youtubeUrl": ""
     },
     "images": {
-      "main": "https://cf.geekdo-images.com/JmdqlBJBynZMOciZzkVIkw__original/img/9LYzTUmOTO2enhJvqauMt6odC5Y=/0x0/filters:format(jpeg)/pic725882.jpg",
-      "thumbnail": "https://cf.geekdo-images.com/JmdqlBJBynZMOciZzkVIkw__small/img/PgSR-5Hd8W6YBrLJLSvOBKH3Sls=/fit-in/200x150/filters:strip_icc()/pic725882.jpg",
+      "main": "https://cf.geekdo-images.com/images/pic1215633.jpg",
+      "thumbnail": "https://cf.geekdo-images.com/ImPgGag98W6gpV1KV812aA__thumb/img/X-lBBdG4uO6LT0y1vXxCN4jdR4M=/fit-in/200x150/filters:strip_icc()/pic1215633.jpg",
       "source": "bgg",
       "type": "jpg"
     },

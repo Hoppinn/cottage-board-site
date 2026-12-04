@@ -1857,12 +1857,9 @@
     "scoreGap": 20
   },
   "반지전쟁": {
-    "status": "auto-confirmed",
-    "bggId": "9609",
-    "ownedName": "반지전쟁",
-    "bggName": "War of the Ring",
-    "score": 119,
-    "scoreGap": 10
+    "status": "forced",
+    "bggId": "115746",
+    "ownedName": "반지전쟁"
   },
   "배틀쉽": {
     "status": "forced",

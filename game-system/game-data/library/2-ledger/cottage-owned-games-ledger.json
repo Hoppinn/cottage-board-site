@@ -6248,14 +6248,14 @@
   {
     "id": "반지전쟁",
     "ownedName": "반지전쟁",
-    "titleEn": "War of the Ring",
-    "bggId": "9609",
-    "matchStatus": "auto-confirmed",
+    "titleEn": "War of the Ring: Second Edition",
+    "bggId": "115746",
+    "matchStatus": "forced",
     "status": "ready",
     "location": "2인",
-    "difficulty": 3.8496,
+    "difficulty": 4.23,
     "difficultyWeight": 4.23,
-    "rating": 7.78034,
+    "rating": 8.55245,
     "bestPlayers": [
       2
     ],
