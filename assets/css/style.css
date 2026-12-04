@@ -8272,6 +8272,8 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-same-as-above-btn:hover { background: #ecddd4; }
 /* '최신 기록' 드롭다운 — 최근 세팅 직접 선택(순회 오버슈트 방지). 자동완성 목록 톤에 맞춤 */
 .pr-last-record-wrap { margin-bottom: 6px; }
+.pr-game-row:first-child > .pr-copy-above-btn,
+.pr-game-row:not(:first-child) > .pr-last-record-wrap { display: none; }
 .pr-last-record-wrap .pr-same-as-above-btn { margin-bottom: 0; }
 .pr-last-record-menu { margin-top: 4px; background: var(--card-bg,#fff); border: 1px solid var(--border); border-radius: 6px; max-height: 200px; overflow-y: auto; }
 .pr-last-record-menu > p { margin: 8px 10px; font-size: 12px; }

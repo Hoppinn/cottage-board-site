@@ -260,12 +260,10 @@
     return [...setups.values()];
   }
 
-  // rowIdx는 호출자(renderInputPanel)가 증가시켜 넘긴다. 1번 행에만 '지난 기록에서 인원수와 참여자 불러오기' 버튼이
-  // 붙으므로, 행을 비우고 다시 시작할 때는 호출자가 카운터도 되돌려야 한다(resetRows).
-  function _buildGameRow(rowIdx, focusInput, group) {
+  function _buildGameRow(rowIdx, group) {
     const div = document.createElement('div');
     div.className = 'pr-game-row';
-    div.dataset.row = rowIdx;
+    const menuId = `prLastRecordMenu-${rowIdx}`;
     div.innerHTML = `
       <div class="pr-row-head">
         <div class="pr-autocomplete-wrap">
@@ -274,9 +272,11 @@
         </div>
         <button class="pr-rm-btn" type="button" title="삭제">✕</button>
       </div>
-      ${rowIdx === 1
-        ? `<div class="pr-last-record-wrap"><button class="pr-same-as-above-btn pr-last-record-btn" type="button" aria-controls="prLastRecordMenu" aria-expanded="false">지난 기록에서 인원수와 참여자 불러오기</button><div class="pr-last-record-menu" id="prLastRecordMenu" hidden></div></div>`
-        : `<button class="pr-same-as-above-btn" type="button">↑ 위와 동일 (인원·참여자)</button>`}
+      <div class="pr-last-record-wrap">
+        <button class="pr-same-as-above-btn pr-last-record-btn" type="button" aria-controls="${menuId}" aria-expanded="false">지난 기록에서 인원수와 참여자 불러오기</button>
+        <div class="pr-last-record-menu" id="${menuId}" hidden></div>
+      </div>
+      <button class="pr-same-as-above-btn pr-copy-above-btn" type="button">↑ 위와 동일 (인원·참여자)</button>
       <div class="pr-detail-grid">
         <div>
           <label class="pr-field-label">인원수</label>
@@ -335,7 +335,7 @@
       photoInput.value = '';
     });
 
-    initTagInput(div.querySelector('.pr-names-wrap'), div.querySelector('.pr-names'), undefined, name => {
+    const setParticipantNames = initTagInput(div.querySelector('.pr-names-wrap'), div.querySelector('.pr-names'), undefined, name => {
       if (window._prPlayerNames && !window._prPlayerNames.includes(name)) {
         window._prPlayerNames.push(name);
       }
@@ -362,102 +362,91 @@
       div.querySelector('.pr-names-wrap')
     );
 
-    const sameBtn = div.querySelector('.pr-same-as-above-btn');
-    if (sameBtn) {
-      const fillCountAndNames = (count, namesStr) => {
-        div.querySelectorAll('.pr-count-btn').forEach(b => b.classList.remove('is-on'));
-        if (count) div.querySelector(`.pr-count-btn[data-n="${count}"]`)?.classList.add('is-on');
-        const chipsWrap = div.querySelector('.tag-chips');
-        const textInput = div.querySelector('.tag-text-input');
-        const hiddenInput = div.querySelector('.pr-names');
-        chipsWrap.querySelectorAll('.tag-chip').forEach(c => c.remove());
-        hiddenInput.value = '';
-        (namesStr || '').split(',').forEach(name => {
-          name = name.trim(); if (!name) return;
-          textInput.value = name;
-          textInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-        });
-        div.querySelector('.pr-names-wrap .pr-autocomplete-list')?.classList.remove('is-open');
-      };
+    const gameNameInput = div.querySelector('.pr-game-name');
+    const fillCountAndNames = (count, names) => {
+      div.querySelectorAll('.pr-count-btn').forEach(button => {
+        button.classList.toggle('is-on', button.dataset.n === String(count));
+      });
+      setParticipantNames(names);
+      div.querySelector('.pr-names-wrap .pr-autocomplete-list')?.classList.remove('is-open');
+      gameNameInput.focus();
+    };
 
-      if (sameBtn.classList.contains('pr-last-record-btn')) {
-        const menu = div.querySelector('.pr-last-record-menu');
-        const closeMenu = () => {
-          menu.hidden = true;
-          menu.replaceChildren();
-          sameBtn.setAttribute('aria-expanded', 'false');
-          document.removeEventListener('click', onDocClick);
-          document.removeEventListener('keydown', onEsc);
-        };
-        const onDocClick = e => { if (!e.target.closest('.pr-last-record-wrap')) closeMenu(); };
-        const onEsc = e => {
-          if (e.key === 'Escape') {
-            closeMenu();
-            sameBtn.focus({ preventScroll: true });
-          }
-        };
-        sameBtn.addEventListener('click', async e => {
-          e.stopPropagation();
-          if (!menu.hidden) { closeMenu(); return; }
-          const user = window.getKakaoUser?.();
-          const selectedGroup = group.value();
-          const status = document.createElement('p');
-          status.setAttribute('role', 'status');
-          status.textContent = '지난 기록을 불러오는 중이에요.';
-          menu.replaceChildren(status);
-          menu.hidden = false;
-          sameBtn.setAttribute('aria-expanded', 'true');
-          document.addEventListener('click', onDocClick);
-          document.addEventListener('keydown', onEsc);
-          if (selectedGroup === '') {
-            status.textContent = '모임을 먼저 선택하거나 모임명을 입력해 주세요.';
-            return;
-          }
-          try {
-            const recentSetups = await getRecentRecordSetups(user, selectedGroup);
-            if (!menu.isConnected || status.parentElement !== menu) return;
-            if (group.value() !== selectedGroup || String(window.getKakaoUser?.()?.id || '') !== String(user?.id || '')) {
-              closeMenu();
-              return;
-            }
-            if (!recentSetups.length) {
-              status.textContent = selectedGroup ? '이 모임에서 가져올 지난 기록이 없어요.' : '가져올 지난 개인 기록이 없어요.';
-              return;
-            }
-            menu.replaceChildren(...recentSetups.map(rec => {
-              const option = document.createElement('button');
-              option.type = 'button';
-              option.className = 'pr-last-record-item';
-              option.textContent = [rec.count ? `${rec.count}명` : '', rec.names].filter(Boolean).join(' · ');
-              option.addEventListener('click', () => {
-                if (group.value() !== selectedGroup) { closeMenu(); return; }
-                fillCountAndNames(rec.count, rec.names);
-                closeMenu();
-                sameBtn.focus({ preventScroll: true });
-              });
-              return option;
-            }));
-          } catch (error) {
-            console.error('[지난 플레이 기록 조회]', error);
-            if (status.parentElement === menu) status.textContent = '지난 기록을 불러오지 못했어요.';
-          }
-        });
-      } else {
-        sameBtn.addEventListener('click', () => {
-          // 행 2+: 바로 위 행에서 복사
-          const allRows = [...document.querySelectorAll('#prGameRows .pr-game-row')];
-          const curIdx = allRows.indexOf(div);
-          if (curIdx <= 0) return;
-          const aboveRow = allRows[curIdx - 1];
-          const activeCountBtn = aboveRow.querySelector('.pr-count-btn.is-on');
-          fillCountAndNames(activeCountBtn?.dataset.n, aboveRow.querySelector('.pr-names').value);
-        });
+    const recentButton = div.querySelector('.pr-last-record-btn');
+    const menu = div.querySelector('.pr-last-record-menu');
+    const closeMenu = () => {
+      menu.hidden = true;
+      menu.replaceChildren();
+      recentButton.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onEsc);
+    };
+    const onDocClick = e => { if (!e.target.closest('.pr-last-record-wrap')) closeMenu(); };
+    const onEsc = e => {
+      if (e.key === 'Escape') {
+        closeMenu();
+        recentButton.focus({ preventScroll: true });
       }
-    }
+    };
+    recentButton.addEventListener('click', async e => {
+      e.stopPropagation();
+      if (!menu.hidden) { closeMenu(); return; }
+      const user = window.getKakaoUser?.();
+      const selectedGroup = group.value();
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = '지난 기록을 불러오는 중이에요.';
+      menu.replaceChildren(status);
+      menu.hidden = false;
+      recentButton.setAttribute('aria-expanded', 'true');
+      document.addEventListener('click', onDocClick);
+      document.addEventListener('keydown', onEsc);
+      if (selectedGroup === '') {
+        status.textContent = '모임을 먼저 선택하거나 모임명을 입력해 주세요.';
+        return;
+      }
+      try {
+        const recentSetups = await getRecentRecordSetups(user, selectedGroup);
+        if (!menu.isConnected || status.parentElement !== menu) return;
+        if (group.value() !== selectedGroup || String(window.getKakaoUser?.()?.id || '') !== String(user?.id || '')) {
+          closeMenu();
+          return;
+        }
+        if (!recentSetups.length) {
+          status.textContent = selectedGroup ? '이 모임에서 가져올 지난 기록이 없어요.' : '가져올 지난 개인 기록이 없어요.';
+          return;
+        }
+        menu.replaceChildren(...recentSetups.map(rec => {
+          const option = document.createElement('button');
+          option.type = 'button';
+          option.className = 'pr-last-record-item';
+          option.textContent = [rec.count ? `${rec.count}명` : '', rec.names].filter(Boolean).join(' · ');
+          option.addEventListener('click', () => {
+            if (group.value() !== selectedGroup) { closeMenu(); return; }
+            closeMenu();
+            fillCountAndNames(rec.count, rec.names);
+          });
+          return option;
+        }));
+      } catch (error) {
+        console.error('[지난 플레이 기록 조회]', error);
+        if (status.parentElement === menu) status.textContent = '지난 기록을 불러오지 못했어요.';
+      }
+    });
 
-    div.querySelector('.pr-rm-btn').addEventListener('click', () => { window.revokePhotoGridBlobs?.(div); div.remove(); });
+    div.querySelector('.pr-copy-above-btn').addEventListener('click', () => {
+      const aboveRow = div.previousElementSibling;
+      if (!aboveRow) return;
+      const activeCountBtn = aboveRow.querySelector('.pr-count-btn.is-on');
+      fillCountAndNames(activeCountBtn?.dataset.n, aboveRow.querySelector('.pr-names').value);
+    });
+
+    div.querySelector('.pr-rm-btn').addEventListener('click', () => {
+      closeMenu();
+      window.revokePhotoGridBlobs?.(div);
+      div.remove();
+    });
     document.getElementById('prGameRows').appendChild(div);
-    if (focusInput) div.querySelector('.pr-game-name').focus();
   }
 
   async function renderInputPanel() {
@@ -508,22 +497,17 @@
     group.reset(inputGroupName);
 
     let rowIdx = 0;
-    const addRow = focusInput => _buildGameRow(++rowIdx, focusInput, group);
-    // 저장 후엔 행을 1번부터 다시 시작 — 안 그러면 새 첫 행이 2번째 이상으로 취급돼
-    // '지난 기록에서 인원수와 참여자 불러오기' 대신 '위와 동일'(위에 행이 없어 눌러도 무동작)이 붙는다.
-    const resetRows = () => { rowIdx = 0; addRow(false); };
+    const addRow = () => _buildGameRow(++rowIdx, group);
+    addRow();
 
-    addRow(false);
-
-    document.getElementById('prAddBtn').addEventListener('click', () => addRow(false));
-
-    document.getElementById('prSaveBtn').addEventListener('click', () => _submitInputRows(user, resetRows, group));
+    document.getElementById('prAddBtn').addEventListener('click', addRow);
+    document.getElementById('prSaveBtn').addEventListener('click', () => _submitInputRows(user, addRow, group));
   }
 
   // 그룹명 목록은 _prGroups로 참조 — renderInputPanel의 지역 groups와 같은 배열 객체다.
   // _refreshAutocompleteLists()가 _prGroups를 새 배열로 갈아끼우지만 호출~push 사이에
   // await가 없어, push는 항상 갈아끼우기 전 배열에 닿는다(기존 동작과 동일).
-  async function _submitInputRows(user, resetRows, group) {
+  async function _submitInputRows(user, addRow, group) {
     if (window.CottageDB?.isUserBanned?.()) { showToast('⛔ 이용이 제한된 계정입니다.'); return; }
     const dateVal = document.getElementById('prDate').value || todayKst();
     const groupVal = group.value();
@@ -602,7 +586,7 @@
       window.CottageDB?.trackEvent('record_complete');
       window.revokePhotoGridBlobs?.(document.getElementById('prGameRows'));
       document.getElementById('prGameRows').innerHTML = '';
-      resetRows();
+      addRow();
       group.reset(inputGroupName);
       if (groupVal && !_prGroups.includes(groupVal)) _prGroups.push(groupVal);
       recordsLoaded = false;

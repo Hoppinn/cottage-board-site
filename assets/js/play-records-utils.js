@@ -364,6 +364,12 @@
     });
     wrap.addEventListener('click', () => text.focus());
     if (initialValue) initialValue.split(',').forEach(v => addTag(v));
+    return value => {
+      chips.replaceChildren();
+      text.value = '';
+      updateHidden();
+      (value || '').split(',').forEach(addTag);
+    };
   }
 
   // PU2: root(그리드/행/폼) 안의 blob: URL 전부 해제 — innerHTML='' 또는 .remove()로
