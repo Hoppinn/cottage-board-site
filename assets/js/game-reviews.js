@@ -229,7 +229,7 @@
 
   // ── 기록 입력 탭 ─────────────────────────────────────────────
 
-  async function getRecentRecordSetups(user) {
+  async function getRecentRecordSetups(user, selectedGroup) {
     if (!user?.id) return [];
     const db = window.CottageDB;
     const [records, people] = recordsData
@@ -239,7 +239,8 @@
         db.getAllProfiles().then(profiles => buildPlayParticipantNickMap(profiles)),
       ]);
     const nickname = window.normalizeNick(user.nickname);
-    const eligible = records.filter(record =>
+    const sameGroup = records.filter(record => (record.group_name?.trim() || null) === selectedGroup);
+    const eligible = sameGroup.filter(record =>
       canWriteRecordReview(record, user, people) ||
       (nickname && !people.has(nickname) && (record.player_names || '').split(',').some(
         name => window.normalizeNick(name) === nickname
@@ -250,12 +251,11 @@
 
     const setups = new Map();
     for (const record of eligible) {
-      const group = record.group_name?.trim() || '';
       const names = record.player_names?.trim() || '';
       const count = record.player_count;
-      if (!group && !names && !count) continue;
-      const key = JSON.stringify([group, count, names]);
-      if (!setups.has(key)) setups.set(key, { group, count, names });
+      if (!names && !count) continue;
+      const key = JSON.stringify([count, names]);
+      if (!setups.has(key)) setups.set(key, { count, names });
     }
     return [...setups.values()];
   }
@@ -400,6 +400,7 @@
           e.stopPropagation();
           if (!menu.hidden) { closeMenu(); return; }
           const user = window.getKakaoUser?.();
+          const selectedGroup = group.value();
           const status = document.createElement('p');
           status.setAttribute('role', 'status');
           status.textContent = '지난 기록을 불러오는 중이에요.';
@@ -408,21 +409,28 @@
           sameBtn.setAttribute('aria-expanded', 'true');
           document.addEventListener('click', onDocClick);
           document.addEventListener('keydown', onEsc);
+          if (selectedGroup === '') {
+            status.textContent = '모임을 먼저 선택하거나 모임명을 입력해 주세요.';
+            return;
+          }
           try {
-            const recentSetups = await getRecentRecordSetups(user);
+            const recentSetups = await getRecentRecordSetups(user, selectedGroup);
             if (!menu.isConnected || status.parentElement !== menu) return;
-            if (String(window.getKakaoUser?.()?.id || '') !== String(user?.id || '')) { closeMenu(); return; }
+            if (group.value() !== selectedGroup || String(window.getKakaoUser?.()?.id || '') !== String(user?.id || '')) {
+              closeMenu();
+              return;
+            }
             if (!recentSetups.length) {
-              status.textContent = '가져올 지난 기록이 없어요.';
+              status.textContent = selectedGroup ? '이 모임에서 가져올 지난 기록이 없어요.' : '가져올 지난 개인 기록이 없어요.';
               return;
             }
             menu.replaceChildren(...recentSetups.map(rec => {
               const option = document.createElement('button');
               option.type = 'button';
               option.className = 'pr-last-record-item';
-              option.textContent = [rec.group || '모임 미선택', rec.count ? `${rec.count}명` : '', rec.names].filter(Boolean).join(' · ');
+              option.textContent = [rec.count ? `${rec.count}명` : '', rec.names].filter(Boolean).join(' · ');
               option.addEventListener('click', () => {
-                if (rec.group) group.reset(rec.group);
+                if (group.value() !== selectedGroup) { closeMenu(); return; }
                 fillCountAndNames(rec.count, rec.names);
                 closeMenu();
                 sameBtn.focus({ preventScroll: true });

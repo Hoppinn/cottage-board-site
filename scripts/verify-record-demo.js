@@ -503,6 +503,10 @@ async function main() {
     await page.goto(route + '?view=home&groupTest=1#recent-play');
     await page.locator('#openRecordModalBtn').click();
     const homeInputPanel = page.frameLocator('#recordIframeFrame').locator('#prPanelInput');
+    const homeRecentRecords = homeInputPanel.getByRole('button', { name: '지난 기록 가져오기', exact: true });
+    await homeRecentRecords.click();
+    await homeInputPanel.getByText('모임을 먼저 선택하거나 모임명을 입력해 주세요.', { exact: true }).waitFor();
+    await homeRecentRecords.click();
     await homeInputPanel.locator('.pr-game-name').fill('모임명 미입력 검사');
     await homeInputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
     await homeInputPanel.getByRole('alert').getByText('모임을 선택하거나 모임명을 입력해 주세요.', { exact: true }).waitFor();
@@ -511,7 +515,7 @@ async function main() {
     await checkGroupPicker(homeInputPanel);
     await assertRecordFormFits(homeInputPanel);
     await homeInputPanel.getByRole('button', { name: '지난 기록 가져오기', exact: true }).click();
-    await homeInputPanel.getByRole('button', { name: /코티지보드 동호회 · 2명 · 두 번째 기록자, 테스트회원/ }).click();
+    await homeInputPanel.getByRole('button', { name: '2명 · 두 번째 기록자, 테스트회원', exact: true }).click();
     assert.equal(await homeInputPanel.locator('.pr-count-btn.is-on').innerText(), '2명');
     testHomeIframe = false;
 
@@ -521,7 +525,6 @@ async function main() {
     const groupInput = await checkGroupPicker(inputPanel);
     await page.locator('#prPanelRecords .pr-rec-row[data-id="802"]').waitFor({ state: 'attached' });
     await assertRecordFormFits(inputPanel);
-    await groupInput.checked.uncheck();
     await page.evaluate(() => {
       window.refreshPlayRecordsBoard();
       const db = window.CottageDB;
@@ -529,15 +532,23 @@ async function main() {
       db.getAllPlayRecordsForHub = (...args) => new Promise(resolve => {
         window.resumeRecentRecordSetups = () => {
           db.getAllPlayRecordsForHub = getRecords;
-          resolve(getRecords(...args));
+          resolve(getRecords(...args).then(records => [
+            ...records,
+            { ...records[0], id: '900', group_name: '다른 모임', player_count: 5, player_names: '테스트회원, 다른 모임 참여자' },
+            { ...records[0], id: '901', group_name: null, player_count: 1, player_names: '테스트회원' },
+          ]));
         };
       });
     });
     await inputPanel.getByRole('button', { name: '지난 기록 가져오기', exact: true }).click();
     await inputPanel.getByRole('status').getByText('지난 기록을 불러오는 중이에요.').waitFor();
     await page.evaluate(() => window.resumeRecentRecordSetups());
-    const pastRecord = inputPanel.getByRole('button', { name: /코티지보드 동호회 · 2명 · 두 번째 기록자, 테스트회원/ });
+    const pastRecord = inputPanel.getByRole('button', { name: '2명 · 두 번째 기록자, 테스트회원', exact: true });
     await pastRecord.waitFor();
+    assert.deepEqual(await inputPanel.locator('.pr-last-record-item').allTextContents(), [
+      '2명 · 두 번째 기록자, 테스트회원',
+      '3명 · 첫 번째 기록자, 테스트회원, 샘플 참여자',
+    ]);
     await assertRecordFormFits(inputPanel);
     await pastRecord.click();
     assert.ok(await groupInput.checked.isChecked());
