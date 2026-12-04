@@ -503,7 +503,7 @@ async function main() {
     await page.goto(route + '?view=home&groupTest=1#recent-play');
     await page.locator('#openRecordModalBtn').click();
     const homeInputPanel = page.frameLocator('#recordIframeFrame').locator('#prPanelInput');
-    const homeRecentRecords = homeInputPanel.getByRole('button', { name: '인원·참여자 불러오기', exact: true });
+    const homeRecentRecords = homeInputPanel.getByRole('button', { name: '지난 기록에서 인원수와 참여자 불러오기', exact: true });
     await homeRecentRecords.click();
     await homeInputPanel.getByText('모임을 먼저 선택하거나 모임명을 입력해 주세요.', { exact: true }).waitFor();
     await homeRecentRecords.click();
@@ -514,7 +514,7 @@ async function main() {
     await homeInputPanel.locator('.play-record-group-toggle').click();
     await checkGroupPicker(homeInputPanel);
     await assertRecordFormFits(homeInputPanel);
-    await homeInputPanel.getByRole('button', { name: '인원·참여자 불러오기', exact: true }).click();
+    await homeInputPanel.getByRole('button', { name: '지난 기록에서 인원수와 참여자 불러오기', exact: true }).click();
     await homeInputPanel.getByRole('button', { name: '2명 · 두 번째 기록자, 테스트회원', exact: true }).click();
     assert.equal(await homeInputPanel.locator('.pr-count-btn.is-on').innerText(), '2명');
     testHomeIframe = false;
@@ -540,7 +540,7 @@ async function main() {
         };
       });
     });
-    await inputPanel.getByRole('button', { name: '인원·참여자 불러오기', exact: true }).click();
+    await inputPanel.getByRole('button', { name: '지난 기록에서 인원수와 참여자 불러오기', exact: true }).click();
     await inputPanel.getByRole('status').getByText('지난 기록을 불러오는 중이에요.').waitFor();
     await page.evaluate(() => window.resumeRecentRecordSetups());
     const pastRecord = inputPanel.getByRole('button', { name: '2명 · 두 번째 기록자, 테스트회원', exact: true });

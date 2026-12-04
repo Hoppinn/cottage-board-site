@@ -260,7 +260,7 @@
     return [...setups.values()];
   }
 
-  // rowIdx는 호출자(renderInputPanel)가 증가시켜 넘긴다. 1번 행에만 '인원·참여자 불러오기' 버튼이
+  // rowIdx는 호출자(renderInputPanel)가 증가시켜 넘긴다. 1번 행에만 '지난 기록에서 인원수와 참여자 불러오기' 버튼이
   // 붙으므로, 행을 비우고 다시 시작할 때는 호출자가 카운터도 되돌려야 한다(resetRows).
   function _buildGameRow(rowIdx, focusInput, group) {
     const div = document.createElement('div');
@@ -275,7 +275,7 @@
         <button class="pr-rm-btn" type="button" title="삭제">✕</button>
       </div>
       ${rowIdx === 1
-        ? `<div class="pr-last-record-wrap"><button class="pr-same-as-above-btn pr-last-record-btn" type="button" aria-controls="prLastRecordMenu" aria-expanded="false">인원·참여자 불러오기</button><div class="pr-last-record-menu" id="prLastRecordMenu" hidden></div></div>`
+        ? `<div class="pr-last-record-wrap"><button class="pr-same-as-above-btn pr-last-record-btn" type="button" aria-controls="prLastRecordMenu" aria-expanded="false">지난 기록에서 인원수와 참여자 불러오기</button><div class="pr-last-record-menu" id="prLastRecordMenu" hidden></div></div>`
         : `<button class="pr-same-as-above-btn" type="button">↑ 위와 동일 (인원·참여자)</button>`}
       <div class="pr-detail-grid">
         <div>
@@ -510,7 +510,7 @@
     let rowIdx = 0;
     const addRow = focusInput => _buildGameRow(++rowIdx, focusInput, group);
     // 저장 후엔 행을 1번부터 다시 시작 — 안 그러면 새 첫 행이 2번째 이상으로 취급돼
-    // '인원·참여자 불러오기' 대신 '위와 동일'(위에 행이 없어 눌러도 무동작)이 붙는다.
+    // '지난 기록에서 인원수와 참여자 불러오기' 대신 '위와 동일'(위에 행이 없어 눌러도 무동작)이 붙는다.
     const resetRows = () => { rowIdx = 0; addRow(false); };
 
     addRow(false);
