@@ -632,12 +632,28 @@ async function main() {
     await groupInput.name.waitFor();
     await assertRecordFormFits(inputPanel);
     await inputPanel.locator('.pr-game-name').fill('검사용 모임 선택');
+    const manualScore = inputPanel.locator('.play-score-field textarea');
+    await manualScore.fill('83\n75');
+    await inputPanel.getByRole('button', { name: '순위별 입력', exact: true }).click();
+    const rankScores = inputPanel.getByRole('group', { name: '순위별 점수' });
+    assert.equal(await rankScores.getByRole('textbox').count(), 2);
+    await rankScores.getByRole('button', { name: '+ 순위 추가', exact: true }).click();
+    await rankScores.getByRole('textbox', { name: '3등 점수' }).fill('15');
+    await inputPanel.getByRole('button', { name: '직접 입력', exact: true }).click();
+    assert.equal(await manualScore.inputValue(), '83\n75');
+    await inputPanel.getByRole('button', { name: '순위별 입력', exact: true }).click();
+    assert.equal(await rankScores.getByRole('textbox', { name: '3등 점수' }).inputValue(), '15');
+    await inputPanel.getByRole('button', { name: '직접 입력', exact: true }).click();
+
     await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
     await inputPanel.getByRole('alert').getByText('모임명을 입력해 주세요.', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => window.CottageDB.getGamePlayCount('검사용 모임 선택')), 0);
     await groupInput.name.fill('직접 입력한 모임');
     await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
-    await page.waitForFunction(async () => (await window.CottageDB.getGamePlayRecords('검사용 모임 선택'))[0]?.group_name === '직접 입력한 모임');
+    await page.waitForFunction(async () => {
+      const [record] = await window.CottageDB.getGamePlayRecords('검사용 모임 선택');
+      return record?.group_name === '직접 입력한 모임' && record.score_note === '83 / 75';
+    });
     await page.getByRole('button', { name: '기록 입력', exact: true }).click();
     assert.ok(await groupInput.checked.isChecked());
     assert.equal(await groupInput.name.inputValue(), '');
@@ -680,15 +696,31 @@ async function main() {
     assert.equal(await playModal.locator('.play-record-count-toggle').innerText(), '2명');
     assert.match(await playModal.locator('#sheetPlayModalNames').inputValue(), /두 번째 기록자/);
     assert.ok(await playModal.locator('.pr-last-record-btn').evaluate(el => document.activeElement === el));
+    await playModal.getByRole('button', { name: '순위별 입력', exact: true }).click();
+    const modalRanks = playModal.getByRole('group', { name: '순위별 점수' });
+    assert.equal(await modalRanks.getByRole('textbox').count(), 2);
+    await modalRanks.getByRole('textbox', { name: '1등 점수' }).fill('83.5');
+    await modalRanks.getByRole('textbox', { name: '2등 점수' }).fill('오류');
+    await playModal.getByRole('button', { name: '남기기', exact: true }).click();
+    assert.equal(await modalRanks.getByRole('textbox', { name: '2등 점수' }).evaluate(el => el.validationMessage), '점수를 숫자로 입력해 주세요.');
+    assert.equal(await page.evaluate(() => window.CottageDB.getGamePlayCount('438442')), playsBefore);
+    await modalRanks.getByRole('textbox', { name: '2등 점수' }).fill('-4');
     await playModal.getByRole('button', { name: '남기기', exact: true }).click();
     await playModal.waitFor({ state: 'hidden' });
     await page.waitForFunction(async () => (await window.CottageDB.getGamePlayRecords('438442')).some(
       record => record.user_id === '501' && record.group_name === '코티지보드 동호회' &&
-        record.player_count === 2 && record.player_names.includes('두 번째 기록자')
+        record.player_count === 2 && record.player_names.includes('두 번째 기록자') && record.score_note === '1등 83.5점 / 2등 -4점'
     ));
     await page.getByRole('button', { name: '+ 남기기', exact: true }).click();
     assert.ok(await playModal.getByRole('checkbox', { name: '모임 기록으로 남기기' }).isChecked());
     assert.equal(await playModal.locator('.play-record-group-manual').inputValue(), '');
+    await playModal.getByRole('button', { name: '취소', exact: true }).click();
+
+    await recordsSection.getByRole('button', { name: '플레이 기록 고치기' }).first().click();
+    assert.equal(await modalRanks.getByRole('textbox', { name: '1등 점수' }).inputValue(), '83.5');
+    assert.equal(await modalRanks.getByRole('textbox', { name: '2등 점수' }).inputValue(), '-4');
+    await playModal.getByRole('button', { name: '직접 입력', exact: true }).click();
+    assert.equal(await playModal.locator('.play-score-field textarea').inputValue(), '1등 83.5점 / 2등 -4점');
     await playModal.getByRole('button', { name: '취소', exact: true }).click();
 
     assert.deepEqual(blocked, []);

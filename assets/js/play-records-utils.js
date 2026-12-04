@@ -662,13 +662,16 @@
     const options = details.querySelector('.play-record-count-options');
     const input = details.querySelector('input');
     const set = count => {
-      input.value = Number(count) > 0 ? String(count) : '';
+      const value = Number(count) > 0 ? String(count) : '';
+      const changed = input.value !== value;
+      input.value = value;
       toggle.textContent = input.value ? `${input.value}명` : '인원수 선택';
       toggle.setAttribute('aria-label', input.value ? `인원수 ${input.value}명` : '인원수 선택');
       options.querySelectorAll('[aria-pressed]').forEach(option => {
         option.setAttribute('aria-pressed', String(option.dataset.count === input.value));
       });
       details.open = false;
+      if (changed) input.dispatchEvent(new Event('change'));
     };
     options.addEventListener('click', event => {
       const option = event.target.closest('button[data-count]');
@@ -683,6 +686,95 @@
       toggle.focus({ preventScroll: true });
     });
     return { set, value: () => Number(input.value) || null };
+  }
+
+  function buildPlayScoreField(id, maxLength) {
+    return `<div class="play-score-field">
+      <div class="play-score-heading">
+        <label class="pr-field-label" for="${id}">점수·메모</label>
+        <button class="play-score-mode" type="button" aria-controls="${id}-ranked" aria-expanded="false">순위별 입력</button>
+      </div>
+      <textarea class="pr-score" id="${id}" placeholder="예: 83 / 75점" rows="2"${maxLength ? ` maxlength="${maxLength}"` : ''}></textarea>
+    </div>
+    <div class="play-score-ranked" id="${id}-ranked" role="group" aria-label="순위별 점수" hidden>
+      <div class="play-score-rank-list">
+        ${[1, 2, 3, 4, 5, 6, 7, 8].map(rank => `<label class="play-score-rank" hidden>
+          <span>${rank}등</span><input type="text" inputmode="decimal" aria-label="${rank}등 점수"><span aria-hidden="true">점</span>
+        </label>`).join('')}
+      </div>
+      <button class="play-score-add" type="button">+ 순위 추가</button>
+    </div>`;
+  }
+
+  function bindPlayScoreField(root, countField) {
+    const manual = root.querySelector('.play-score-field textarea');
+    const mode = root.querySelector('.play-score-mode');
+    const ranked = root.querySelector('.play-score-ranked');
+    const rankRows = [...ranked.querySelectorAll('.play-score-rank')];
+    const rankInputs = rankRows.map(row => row.querySelector('input'));
+    const addRank = ranked.querySelector('.play-score-add');
+    let extraRank = 0;
+
+    function refreshRows() {
+      const lastFilled = rankInputs.findLastIndex(input => input.value.trim()) + 1;
+      const visible = Math.min(rankRows.length, Math.max(Number(countField.value) || 2, extraRank, lastFilled));
+      rankRows.forEach((row, index) => { row.hidden = index >= visible; });
+      addRank.hidden = visible === rankRows.length;
+    }
+
+    function setMode(useRanks) {
+      ranked.hidden = !useRanks;
+      manual.hidden = useRanks;
+      mode.textContent = useRanks ? '직접 입력' : '순위별 입력';
+      mode.setAttribute('aria-expanded', String(useRanks));
+      if (useRanks) refreshRows();
+    }
+
+    mode.addEventListener('click', () => setMode(ranked.hidden));
+    addRank.addEventListener('click', () => {
+      const next = rankRows.findIndex(row => row.hidden);
+      if (next < 0) return;
+      extraRank = next + 1;
+      refreshRows();
+      rankInputs[next].focus();
+    });
+    countField.addEventListener('input', refreshRows);
+    countField.addEventListener('change', refreshRows);
+    rankInputs.forEach(input => input.addEventListener('input', () => input.setCustomValidity('')));
+
+    return {
+      reset(score = '') {
+        manual.value = score;
+        extraRank = 0;
+        rankInputs.forEach(input => {
+          input.value = '';
+          input.setCustomValidity('');
+        });
+        const matches = score.trim().split(/\s*\/\s*/).map(part =>
+          part.match(/^([1-8])등 ([+-]?\d+(?:\.\d+)?)점$/)
+        );
+        const formatted = matches.every((match, index) =>
+          match && (index === 0 || Number(match[1]) > Number(matches[index - 1][1]))
+        );
+        if (formatted) matches.forEach(match => { rankInputs[Number(match[1]) - 1].value = match[2]; });
+        setMode(formatted);
+      },
+      value() {
+        if (ranked.hidden) return manual.value.trim();
+        return rankInputs.flatMap((input, index) => {
+          const score = input.value.trim();
+          return score ? [`${index + 1}등 ${score}점`] : [];
+        }).join(' / ');
+      },
+      validate() {
+        if (ranked.hidden) return true;
+        return rankInputs.every(input => {
+          const value = input.value.trim();
+          input.setCustomValidity(!value || /^[+-]?\d+(?:\.\d+)?$/.test(value) ? '' : '점수를 숫자로 입력해 주세요.');
+          return input.reportValidity();
+        });
+      },
+    };
   }
 
   function buildRecentPlayField(id) {
@@ -791,6 +883,8 @@
   }
 
   // 전역 노출
+  window.buildPlayScoreField = buildPlayScoreField;
+  window.bindPlayScoreField = bindPlayScoreField;
   window.buildPlayCountField = buildPlayCountField;
   window.bindPlayCountField = bindPlayCountField;
   window.buildRecentPlayField = buildRecentPlayField;

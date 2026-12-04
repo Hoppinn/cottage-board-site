@@ -3169,6 +3169,7 @@ function getOrCreatePlayModal() {
   modal._group = window.bindPlayGroupField(modal.querySelector('.play-record-group'),
     () => window.CottageDB?.getGroupNames());
   modal._count = window.bindPlayCountField(modal.querySelector('.play-record-count'));
+  modal._score = window.bindPlayScoreField(modal, modal.querySelector('.play-record-count-value'));
   modal._closeRecent = window.bindRecentPlayField(modal.querySelector('.pr-last-record-wrap'), modal._group,
     (count, names) => {
       modal._count.set(count);
@@ -3207,10 +3208,7 @@ function _buildPlayModalHtml() {
           <label class="pr-field-label" for="sheetPlayModalTime">플레이 시간(분)</label>
           <input id="sheetPlayModalTime" type="number" placeholder="–" min="1" max="999">
         </div>
-        <div>
-          <label class="pr-field-label" for="sheetPlayModalScore">점수·메모</label>
-          <textarea class="pr-score" id="sheetPlayModalScore" placeholder="1등: 홍길동" rows="2" maxlength="100"></textarea>
-        </div>
+        ${window.buildPlayScoreField('sheetPlayModalScore', 100)}
       </div>
       <label class="pr-photo-trigger">
         📷 사진 추가 (선택, 여러 장)
@@ -3280,7 +3278,7 @@ function onOpenPlayModal(gameKey) {
   modal._closeRecent();
   if (!window._prPlayerNames) window.CottageDB?.getPlayerNames?.().then(n => { window._prPlayerNames = n || []; });
   document.getElementById('sheetPlayModalTime').value = '';
-  document.getElementById('sheetPlayModalScore').value = '';
+  modal._score.reset();
   modal._group.reset();
   const dateInput = document.getElementById('sheetPlayModalDate');
   if (dateInput) {
@@ -3325,7 +3323,7 @@ function onOpenEditPlayModal(gameKey, recordId, playerCount, playerNames, playTi
   modal._closeRecent();
 
   document.getElementById('sheetPlayModalTime').value = playTimeMin || '';
-  document.getElementById('sheetPlayModalScore').value = scoreNote || '';
+  modal._score.reset(scoreNote || '');
 
   modal._group.reset(groupName || '', !!groupName);
 
@@ -3360,7 +3358,8 @@ async function onSubmitPlayModal() {
   const playerNames = document.getElementById('sheetPlayModalNames')?.value?.trim() || null;
   const tv = document.getElementById('sheetPlayModalTime')?.value;
   const playTimeMin = tv ? parseInt(tv, 10) : null;
-  const scoreNote = document.getElementById('sheetPlayModalScore')?.value?.trim() || null;
+  if (!modal._score.validate()) return;
+  const scoreNote = modal._score.value() || null;
   if (!editId && !modal._group.validate()) return;
   const groupName = modal._group.value() || null;
   const playedAt = document.getElementById('sheetPlayModalDate')?.value || null;
