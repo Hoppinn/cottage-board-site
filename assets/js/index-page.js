@@ -2484,11 +2484,16 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     swipeHandled = false;
     if (event.pointerType !== 'touch' || settling) return;
     if (!event.isPrimary) {
+      swipe?.pressedCard?.classList.remove('is-pressed');
       if (swipe?.dragging) void returnToCurrentWeek();
       swipe = null;
       return;
     }
-    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+    const pressedCard = event.target.closest('button, a, input, select, textarea, .dd-game-hit, .sched-bar-name')
+      ? null
+      : event.target.closest('.meeting-preview-card .sched-bar-item[data-uid]');
+    pressedCard?.classList.add('is-pressed');
+    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false, pressedCard };
   });
 
   sectionEl.addEventListener('pointermove', event => {
@@ -2496,6 +2501,7 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     const dx = event.clientX - swipe.x;
     const dy = event.clientY - swipe.y;
     if (!swipe.dragging && (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.5)) return;
+    swipe.pressedCard?.classList.remove('is-pressed');
     swipe.dragging = true;
     showNeighbor(dx <= 0 ? 1 : -1);
     const width = track.clientWidth;
@@ -2506,6 +2512,7 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     if (event.pointerId !== swipe?.id) return;
     const dx = event.clientX - swipe.x;
     const wasDragging = swipe.dragging;
+    swipe.pressedCard?.classList.remove('is-pressed');
     swipe = null;
     if (!wasDragging) return;
     swipeHandled = true;

@@ -8217,9 +8217,11 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .meeting-day-chip .mdc-count{font-size:13px;font-weight:800;color:var(--ink);}
 .meeting-day-chip.has-vote .mdc-day{color:#96522a;}
 .meeting-day-chip.has-vote .mdc-count{color:#6b3a1c;}
-.meeting-preview-card{margin-top:14px;background:#faf7f4;border-radius:10px;padding:12px 14px 0;display:flex;flex-direction:column;gap:6px;cursor:pointer;}
-.meeting-preview-card:hover{background:#f5f0eb;}
-.meeting-preview-card:active{background:#ede8e2;}
+.meeting-preview-card{margin-top:14px;background:#faf7f4;border-radius:10px;padding:12px 14px 0;display:flex;flex-direction:column;gap:6px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+@media (hover: hover){
+  .meeting-preview-card:hover:not(:has(:is(.sched-bar-item, button, a):hover)){background:#f5f0eb;}
+}
+.meeting-preview-card:active:not(:has(.sched-bar-item.is-pressed, :is(.sched-bar-item, button, a):active)){background:#ede8e2;}
 .mpc-names{display:flex;flex-wrap:wrap;gap:5px;}
 .mpc-name{font-size:12px;background:#f0e9e0;color:#5a3520;border-radius:20px;padding:2px 9px;}
 .mpc-time{font-size:12px;color:var(--text-info);}

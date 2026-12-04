@@ -253,6 +253,8 @@
       transition: background .15s, border-color .15s;
     }
     .sched-bar-item:hover { background: #fff7e9; border-color: #cfbda9; }
+    .meeting-preview-card .sched-bar-item.is-pressed,
+    .meeting-preview-card .sched-bar-item:active:not(:has(:is(button, a, .dd-game-hit, .sched-bar-name):active)) { background: #f0e5d8; border-color: #cfbda9; }
     .sched-bar-item:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .sched-bar-item:last-of-type { margin-bottom: 0; }
     .sched-bar-left {
