@@ -39,14 +39,17 @@ async function main() {
     const types = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png' };
     await context.route('**/*', async request => {
       const url = new URL(request.request().url());
-      if (url.origin === origin && url.pathname === '/_record-test') {
-        const response = await render(url.pathname + url.search);
-        if (testHomeIframe && url.searchParams.get('view') === 'home') {
+      const focusedRecordFrame = url.pathname === '/pages/game/game-reviews.html' &&
+        url.searchParams.get('embed') === '1' && url.searchParams.has('record');
+      if (url.origin === origin && (url.pathname === '/_record-test' || focusedRecordFrame)) {
+        const response = await render('/_record-test' + url.search);
+        if (url.searchParams.get('view') === 'home') {
           response.headers['Content-Security-Policy'] = response.headers['Content-Security-Policy']
             .replace("frame-src 'none'", "frame-src 'self'");
         }
-        if (testHomeIframe && url.searchParams.get('asset') === 'record-demo-client.js') {
-          response.body = response.body.replace(', #openRecordModalBtn', '');
+        if (url.searchParams.get('asset') === 'record-demo-client.js') {
+          response.body = response.body.replace('location.pathname !== route', "location.pathname !== route && location.pathname !== '/pages/game/game-reviews.html'");
+          if (testHomeIframe) response.body = response.body.replace(', #openRecordModalBtn', '');
         }
         return request.fulfill(response);
       }
@@ -748,33 +751,47 @@ async function main() {
     assert.match(await meetingHistory.locator('.meeting-recent-cards .meeting-recent-header').innerText(), /^최근 참여 · 6회/);
     assert.equal(await sessions.count(), 6);
     const savedGroup = sessions.filter({ hasText: '11/29(일)' }).filter({ hasText: '코티지보드 동호회' });
-    assert.equal(await savedGroup.getByRole('link').count(), 2);
-    assert.ok(await savedGroup.getByRole('link', { name: '그린우드' }).isVisible());
-    assert.match(await savedGroup.getByRole('link', { name: '그린우드' }).innerText(), /3명 · 90분\s+테스트회원, 첫 번째 기록자, 샘플 참여자/);
-    assert.ok(await sessions.filter({ hasText: '다른 모임' }).getByRole('link').isVisible());
+    assert.equal(await savedGroup.getByRole('button').count(), 2);
+    const greenwood = savedGroup.getByRole('button', { name: '그린우드' });
+    assert.ok(await greenwood.isVisible());
+    assert.deepEqual((await greenwood.innerText()).split('\n'), ['그린우드', '3명 테스트회원 첫 번째 기록자 샘플 참여자']);
+    assert.ok(await sessions.filter({ hasText: '다른 모임' }).getByRole('button').isVisible());
     const afternoon = sessions.filter({ hasText: '오후 모임' });
     const morning = sessions.filter({ hasText: '오전 모임' });
-    assert.match(await morning.getByRole('link').getAttribute('href'), /\?record=801#/);
-    assert.match(await afternoon.getByRole('link').getAttribute('href'), /\?record=802#/);
-    assert.ok(await sessions.filter({ hasText: '회차 미확인' }).getByRole('link').isVisible());
+    assert.equal(await morning.getByRole('button').getAttribute('data-record-id'), '801');
+    assert.equal(await afternoon.getByRole('button').getAttribute('data-record-id'), '802');
+    assert.ok(await sessions.filter({ hasText: '회차 미확인' }).getByRole('button').isVisible());
     const registrationGroup = sessions.filter({ hasText: '날짜 미입력 모임' });
     assert.equal(await registrationGroup.locator('time').getAttribute('datetime'), '2026-11-27');
     await meetingHistory.getByRole('button', { name: '전체보기 ▼', exact: true }).click();
     assert.equal(await registrationGroup.getByText('등록일 기준', { exact: false }).count(), 2);
-    assert.match(await registrationGroup.getByRole('link', { name: '에버델' }).innerText(), /2명 · 45분 · 등록일 기준\s+첫 번째 기록자, 테스트회원/);
+    assert.match(await registrationGroup.getByRole('button', { name: '에버델' }).innerText(), /2명 첫 번째 기록자 테스트회원\s+등록일 기준/);
     const missingInfo = meetingHistory.locator('.profile-activity-group').filter({ hasText: '모임 카드로 묶이지 않은 기록' });
     assert.equal(await missingInfo.locator('.profile-activity-item').count(), 1);
     assert.ok(await missingInfo.getByText('11월 30일 (등록일 기준)', { exact: true }).isVisible());
-    await afternoon.getByRole('link').click();
-    await page.waitForURL(route + '?record=802#record=802');
-    const meetingPlayDetail = page.locator('#prPanelRecords');
-    await meetingPlayDetail.locator('.pr-rec-row[data-id="802"]').waitFor();
-    assert.equal(await meetingPlayDetail.locator('.pr-rec-row').count(), 1);
+    const boardUrl = page.url();
+    const recordDialog = page.getByRole('dialog', { name: '플레이 기록 상세' });
+    for (const [session, selector, recordId] of [
+      [afternoon, '.taste-game-name', '802'],
+      [morning, 'img', '801'],
+      [missingInfo, '.meeting-record-open span', '807'],
+    ]) {
+      await session.locator(selector).click();
+      await recordDialog.waitFor();
+      const meetingPlayDetail = recordDialog.frameLocator('iframe').locator('#prPanelRecords');
+      await meetingPlayDetail.locator(`.pr-rec-row[data-id="${recordId}"]`).waitFor();
+      assert.equal(await meetingPlayDetail.locator('.pr-rec-row').count(), 1);
+      assert.equal(page.url(), boardUrl);
+      await recordDialog.getByRole('button', { name: '플레이 기록 상세 닫기' }).click();
+      await recordDialog.waitFor({ state: 'detached' });
+      assert.ok(await session.getByRole('button').evaluate(el => el === document.activeElement));
+      assert.ok(await meetingHistory.isVisible());
+    }
 
     await page.goto(route + '?view=home');
     await page.evaluate(() => window.openProfilePanel('meeting', { userId: '601', nickname: '첫 번째 기록자', readOnly: true }));
     const otherMemberCard = page.locator('.mb-date-card--past').filter({ hasText: '날짜 미입력 모임' });
-    await otherMemberCard.getByText('2명 · 45분 · 등록일 기준', { exact: true }).waitFor();
+    await otherMemberCard.getByText('2명 첫 번째 기록자 테스트회원', { exact: true }).waitFor();
     assert.equal(await otherMemberCard.locator('time').getAttribute('datetime'), '2026-11-27');
 
     assert.deepEqual(blocked, []);
