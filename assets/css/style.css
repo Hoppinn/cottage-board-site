@@ -5016,42 +5016,19 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .mb-date-games-label{font-size:11px;color:var(--muted);margin-bottom:4px;}
 .mb-date-games .taste-game-thumb{width:24px;height:24px;}
 .mb-date-games .taste-game-thumb-empty{width:24px;height:24px;}
-.meeting-recent-linked > .profile-activity-list { padding-inline: 0; gap: 8px; }
-.meeting-recent-linked .meeting-play-session { display: block; }
+.meeting-recent-cards > .profile-activity-list { padding-inline: 0; gap: 8px; }
+.meeting-recent-cards .meeting-play-session { display: block; }
+.meeting-recent-cards .profile-more-wrap:not(.is-hidden) { display: grid; gap: 8px; }
 .mb-date-card--past {
-  --mb-past-edge: #e6c7bd;
   --mb-past-text: #793e33;
-  padding: 0;
-  border-color: var(--mb-past-edge);
+  border-color: #e6c7bd;
   background: #faf0ec;
 }
-.mb-date-card--past > summary {
-  display: block;
-  padding: 11px 12px;
-  list-style: none;
-  cursor: pointer;
-}
-.mb-date-card--past > summary::-webkit-details-marker { display: none; }
-.mb-date-card--past .mb-date-card-head { color: var(--mb-past-text); }
-.mb-date-card--past .mb-past-play-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--mb-past-text);
-}
-.mb-past-play-count::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-2px) rotate(45deg);
-}
-.mb-date-card--past[open] .mb-past-play-count::after { transform: translateY(2px) rotate(225deg); }
-.mb-date-card--past .mb-past-group { display: block; margin-top: 4px; overflow-wrap: anywhere; }
-.mb-past-games { margin: 0 12px; padding: 4px 0; border-top: 1px solid var(--mb-past-edge); }
+.mb-date-card--past :is(.mb-date-card-main strong, .mb-past-play-count) { color: var(--mb-past-text); }
+.mb-date-card--past .mb-past-group { background: #f1dfd7; color: var(--mb-past-text); overflow-wrap: anywhere; }
+.mb-past-games { margin: 0; padding: 0; }
 .profile-activity-list .mb-past-games > li { display: block; }
-.mb-past-games .taste-game-item { min-height: 42px; border: 0; color: var(--text); text-decoration: none; }
+.mb-past-games .taste-game-item { box-sizing: border-box; min-height: 40px; border: 0; color: var(--text); text-decoration: none; }
 .mb-past-games .taste-game-item::after { content: '›'; margin-left: auto; color: var(--mb-past-text); }
 .mb-past-games .taste-game-name { color: var(--text); overflow-wrap: anywhere; }
 .mb-date-message{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--text);white-space:pre-wrap;word-break:break-word;}

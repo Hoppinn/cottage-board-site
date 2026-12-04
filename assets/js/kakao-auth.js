@@ -3044,44 +3044,80 @@ const introVoucherCardHtml = _introVoucher
     if (diffDay <= 0) return '오늘';
     return `${diffDay}일 전`;
   };
-  const _unlinkedPlays = [];
-  const _recentMeetings = new Map();
+  const _playsWithoutMeetingInfo = [];
+  const _confirmedMeetings = new Map();
+  const _confirmedByDateAndName = new Map();
+  const _recordedMeetings = new Map();
+  const _meetingKey = (date, name) => JSON.stringify([date, name.trim()]);
   const _recentPlays = [...stats.plays].sort((a, b) => {
     const da = a.played_at || (a.created_at || '').slice(0, 10);
     const db = b.played_at || (b.created_at || '').slice(0, 10);
     return da < db ? 1 : da > db ? -1 : 0;
   });
-  for (const play of _recentPlays) {
+  const _confirmedMeetingFor = play => {
     const meeting = stats.meetingByRecordId?.[play.id];
-    if (!meeting || (play.played_at && play.played_at !== meeting.meeting_date)) {
-      _unlinkedPlays.push(play);
+    return meeting && (!play.played_at || play.played_at === meeting.meeting_date) ? meeting : null;
+  };
+  for (const play of _recentPlays) {
+    const meeting = _confirmedMeetingFor(play);
+    if (!meeting || _confirmedMeetings.has(meeting.id)) continue;
+    const entry = { ...meeting, plays: [] };
+    _confirmedMeetings.set(meeting.id, entry);
+    const key = _meetingKey(meeting.meeting_date, meeting.group_name);
+    if (!_confirmedByDateAndName.has(key)) _confirmedByDateAndName.set(key, []);
+    _confirmedByDateAndName.get(key).push(entry);
+  }
+  for (const play of _recentPlays) {
+    const meeting = _confirmedMeetingFor(play);
+    if (meeting) {
+      _confirmedMeetings.get(meeting.id).plays.push(play);
       continue;
     }
-    if (!_recentMeetings.has(meeting.id)) _recentMeetings.set(meeting.id, { ...meeting, plays: [] });
-    _recentMeetings.get(meeting.id).plays.push(play);
+    const groupName = play.group_name?.trim();
+    if (!play.played_at || !groupName) {
+      _playsWithoutMeetingInfo.push(play);
+      continue;
+    }
+    const key = _meetingKey(play.played_at, groupName);
+    const confirmed = _confirmedByDateAndName.get(key) || [];
+    const [onlyMeeting] = confirmed;
+    if (confirmed.length === 1 && !onlyMeeting.starts_at && !onlyMeeting.session_label) {
+      onlyMeeting.plays.push(play);
+      continue;
+    }
+    if (!_recordedMeetings.has(key)) {
+      _recordedMeetings.set(key, {
+        meeting_date: play.played_at,
+        group_name: groupName,
+        session_label: confirmed.length ? '회차 미확인' : '',
+        plays: [],
+      });
+    }
+    _recordedMeetings.get(key).plays.push(play);
   }
-  const _recentMeetingRows = [..._recentMeetings.values()].sort((a, b) =>
+  const _recentMeetingRows = [..._confirmedMeetings.values(), ..._recordedMeetings.values()].sort((a, b) =>
     b.meeting_date.localeCompare(a.meeting_date) || (b.starts_at || '').localeCompare(a.starts_at || ''));
   const _recentMeetingHtml = meeting => {
     const date = new Date(meeting.meeting_date + 'T00:00:00');
     const dateLabel = `${date.getMonth() + 1}/${date.getDate()}(${'일월화수목금토'[date.getDay()]})`;
     const context = [meeting.group_name, meeting.starts_at?.slice(0, 5), meeting.session_label].filter(Boolean).join(' · ');
     return `<li class="meeting-play-session">
-      <details class="mb-date-card mb-date-card--past">
-        <summary>
-          <span class="mb-date-card-head">
-            <strong><time datetime="${escH(meeting.meeting_date)}" aria-label="${escH(fmt(date))}">${escH(dateLabel)}</time></strong>
-            <span class="mb-past-play-count">${meeting.plays.length}판</span>
-          </span>
-          <span class="mb-past-group">${escH(context)}</span>
-        </summary>
-        <ul class="mb-date-games mb-past-games">${meeting.plays.map(play => {
+      <article class="mb-date-card mb-date-card--past">
+        <div class="mb-date-card-head">
+          <span class="mb-date-card-main"><strong><time datetime="${escH(meeting.meeting_date)}" title="${escH(fmt(date))}">${escH(dateLabel)}</time></strong></span>
+          <span class="mb-past-play-count">${meeting.plays.length}판</span>
+        </div>
+        <div class="mb-date-intent"><span class="mb-past-group">${escH(context)}</span></div>
+        <div class="mb-date-games">
+        <div class="mb-date-games-label">플레이한 게임</div>
+        <ul class="mb-past-games">${meeting.plays.map(play => {
           const id = encodeURIComponent(play.id);
           const thumbnail = window.gameData?.[_getGameKeyById(play.game_id)]?.images?.thumbnail;
-          const thumb = thumbnail ? `<img class="taste-game-thumb" src="${escH(thumbnail)}" width="24" height="24" loading="lazy" alt="">` : '<span class="taste-game-thumb-empty" aria-hidden="true"></span>';
+          const thumb = `<img class="taste-game-thumb" src="${escH(thumbnail || '/assets/images/main/hero.png')}" width="24" height="24" loading="lazy" alt="">`;
           return `<li><a class="taste-game-item taste-game-item--clickable" href="/pages/game/game-reviews.html?record=${id}#record=${id}">${thumb}<span class="taste-game-name">${escH(getGameName(play.game_id) || '플레이 기록')}</span></a></li>`;
         }).join('')}</ul>
-      </details>
+        </div>
+      </article>
     </li>`;
   };
   const _recentPlayItemHtml = r => {
@@ -3106,15 +3142,14 @@ const introVoucherCardHtml = _introVoucher
       </div>
     </section>
     <section class="meeting-board-section meeting-recent-section">
-      <div class="profile-activity-group${_recentMeetingRows.length ? ' meeting-recent-linked' : ''}">
+      <div class="profile-activity-group meeting-recent-cards">
         <div class="taste-section-label meeting-recent-header">최근 참여${_recentMeetingRows.length ? ` · ${_recentMeetingRows.length}회` : ''}</div>
         ${_recentMeetingRows.length ? _openActivityList(buildActivityList(_recentMeetingRows, _recentMeetingHtml)) : ''}
-        ${!_recentPlays.length ? _emptyList('아직 모임 참여 기록이 없어요') : ''}
-        ${!_recentMeetingRows.length && _unlinkedPlays.length ? _openActivityList(buildActivityList(_unlinkedPlays, _recentPlayItemHtml)) : ''}
+        ${!_recentMeetingRows.length ? _emptyList('아직 모임 참여 기록이 없어요') : ''}
       </div>
-      ${_recentMeetingRows.length && _unlinkedPlays.length ? `<div class="profile-activity-group">
-        <div class="taste-section-label meeting-recent-header">모임 연결 정보가 없는 기록</div>
-        ${_openActivityList(buildActivityList(_unlinkedPlays, _recentPlayItemHtml))}
+      ${_playsWithoutMeetingInfo.length ? `<div class="profile-activity-group">
+        <div class="taste-section-label meeting-recent-header">모임명 또는 날짜 미입력 기록</div>
+        ${_openActivityList(buildActivityList(_playsWithoutMeetingInfo, _recentPlayItemHtml))}
       </div>` : ''}
     </section>
     `;

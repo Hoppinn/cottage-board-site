@@ -724,19 +724,38 @@ async function main() {
     await playModal.getByRole('button', { name: '취소', exact: true }).click();
 
     await page.goto(route + '?view=home');
+    await page.evaluate(async () => {
+      const recordsUrl = 'https://record-demo.invalid/rest/v1/game_play_records';
+      const result = await window.fetch(recordsUrl + '?id=gt.802', { method: 'DELETE' });
+      if (!result.ok) throw new Error('Could not reset the board fixtures');
+      const fixtures = [
+        { game_id: '그린우드', played_at: '2026-11-29', group_name: '코티지보드 동호회' },
+        { game_id: '199792', played_at: '2026-11-29', group_name: '코티지보드 동호회 ' },
+        { game_id: '438442', played_at: '2026-11-29', group_name: '다른 모임' },
+        { game_id: '199792', played_at: '2026-11-28', group_name: '코티지보드 동호회' },
+        { game_id: '199792', played_at: '2026-11-30', group_name: null },
+        { game_id: '438442', played_at: null, group_name: '날짜 미입력 모임' },
+      ].map((record, index) => ({ id: 803 + index, user_id: '501', nickname: '테스트회원', ...record }));
+      const inserted = await window.fetch(recordsUrl, { method: 'POST', body: JSON.stringify(fixtures) });
+      if (!inserted.ok) throw new Error('Could not seed the board fixtures');
+    });
+    await page.reload();
     await page.evaluate(() => window.openProfilePanel('meeting'));
     const meetingHistory = page.locator('.meeting-recent-section');
-    await meetingHistory.getByText('최근 참여 · 2회', { exact: true }).waitFor();
-    const sessions = meetingHistory.locator('details');
-    assert.equal(await sessions.count(), 2);
-    assert.equal(await sessions.locator('[href*="record="]:visible').count(), 0);
+    await meetingHistory.getByText('최근 참여 · 5회', { exact: true }).waitFor();
+    const sessions = meetingHistory.locator('.mb-date-card--past');
+    assert.equal(await sessions.count(), 5);
+    const savedGroup = sessions.filter({ hasText: '11/29(일)' }).filter({ hasText: '코티지보드 동호회' });
+    assert.equal(await savedGroup.getByRole('link').count(), 2);
+    assert.ok(await savedGroup.getByRole('link', { name: '그린우드' }).isVisible());
+    assert.ok(await sessions.filter({ hasText: '다른 모임' }).getByRole('link').isVisible());
     const afternoon = sessions.filter({ hasText: '오후 모임' });
     const morning = sessions.filter({ hasText: '오전 모임' });
-    await morning.locator('summary').click();
-    await afternoon.locator('summary').click();
     assert.match(await morning.getByRole('link').getAttribute('href'), /\?record=801#/);
     assert.match(await afternoon.getByRole('link').getAttribute('href'), /\?record=802#/);
-    await meetingHistory.getByText('모임 연결 정보가 없는 기록', { exact: true }).waitFor();
+    assert.ok(await sessions.filter({ hasText: '회차 미확인' }).getByRole('link').isVisible());
+    const missingInfo = meetingHistory.locator('.profile-activity-group').filter({ hasText: '모임명 또는 날짜 미입력 기록' });
+    assert.equal(await missingInfo.locator('.profile-activity-item').count(), 2);
     await afternoon.getByRole('link').click();
     await page.waitForURL(route + '?record=802#record=802');
     const meetingPlayDetail = page.locator('#prPanelRecords');
