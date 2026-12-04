@@ -777,6 +777,7 @@
             if (group.value() !== selectedGroup) { closeMenu(); return; }
             closeMenu();
             fillCountAndNames(rec.count, rec.names);
+            recentButton.focus({ preventScroll: true });
           });
           return option;
         }));

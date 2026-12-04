@@ -10071,3 +10071,91 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .sheet-review-record-picker > .sheet-review-record-prompt { margin: 0 0 4px; padding: 6px 10px 2px; color: var(--text); font-weight: 600; }
 .sheet-review-record-picker > p { margin: 8px 0; font-size: 13px; }
 .sheet-review-record-context { margin: 6px 0; font-size: 13px; font-weight: 600; color: var(--text); }
+
+/* 기록 입력 폼과 개별게임 입력 모달의 공통 스타일 */
+.play-record-entry {
+  --entry-font-size: clamp(14px, 3.7vw, 16px);
+  --entry-field-height: 42px;
+  --entry-field-radius: 9px;
+}
+.play-record-entry .pr-field-label {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.play-record-entry .pr-meta-grid {
+  --pr-meta-gap: 10px;
+}
+#prPanelInput .pr-meta-grid { margin-bottom: 18px; }
+.play-record-entry .pr-detail-grid { gap: 10px; }
+.play-record-entry .pr-game-row {
+  padding: clamp(12px, 3.8vw, 18px);
+  border-color: var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.sheet-play-modal-box.play-record-entry { background: var(--paper); }
+.play-record-entry .sheet-play-modal-title {
+  margin-bottom: 4px;
+  font-size: 18px;
+}
+.play-record-entry :is(
+  .pr-meta-grid input:not([type="checkbox"]), .play-record-group-toggle,
+  .play-record-count-toggle, .pr-game-name, .pr-time, #sheetPlayModalTime,
+  .pr-score, .pr-review-ta, .tag-input-wrap
+) {
+  min-height: var(--entry-field-height);
+  border-color: var(--line);
+  border-radius: var(--entry-field-radius);
+  background: #fff;
+  color: var(--text-dark);
+  font-size: var(--entry-font-size);
+}
+.play-record-entry .pr-game-name {
+  border-color: var(--line-strong);
+  font-weight: 600;
+}
+.play-record-entry .pr-game-name::placeholder { font-weight: 500; }
+.play-record-entry .tag-text-input {
+  min-width: min(70px, 100%);
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-dark);
+  font-size: var(--entry-font-size);
+}
+.play-record-entry .tag-input-wrap:focus-within { border-color: var(--green-2); }
+.play-record-entry :is(.pr-score, .pr-review-ta) { padding: 8px 10px; }
+.play-record-entry .pr-review-ta { margin-top: 0; }
+.play-record-entry .pr-same-as-above-btn {
+  min-height: 34px;
+  padding: 6px 10px;
+  border-color: var(--line);
+  border-radius: var(--entry-field-radius);
+  background: var(--paper-2);
+  font-size: 13px;
+  text-align: left;
+}
+.play-record-entry .pr-same-as-above-btn:hover { background: var(--cream); }
+.play-record-entry .pr-photo-trigger {
+  min-height: 38px;
+  border-color: var(--line-strong);
+  border-radius: var(--entry-field-radius);
+  font-size: 13px;
+}
+.play-record-entry :is(.pr-add-btn, .pr-submit-btn, .sheet-play-modal-cancel, .sheet-play-modal-submit) {
+  min-height: 44px;
+  border-radius: var(--entry-field-radius);
+  font-size: 14px;
+}
+.play-record-entry :is(.pr-add-btn, .sheet-play-modal-cancel) {
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--green);
+}
+.play-record-entry .pr-add-btn:hover {
+  opacity: 1;
+  background: var(--cream);
+}

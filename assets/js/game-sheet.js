@@ -3173,7 +3173,6 @@ function getOrCreatePlayModal() {
     (count, names) => {
       modal._count.set(count);
       modal._setNames(names);
-      modal.querySelector('#sheetPlayModalTime').focus();
     });
 
   return modal;
@@ -3182,7 +3181,7 @@ function getOrCreatePlayModal() {
 // 플레이 기록 모달의 정적 HTML — 캡처 없음(호출자 상태 불필요)
 function _buildPlayModalHtml() {
   return `
-    <div class="sheet-play-modal-box">
+    <div class="sheet-play-modal-box play-record-entry">
       <p class="sheet-play-modal-title">플레이 기록하기</p>
       <div class="pr-meta-grid">
         <div>

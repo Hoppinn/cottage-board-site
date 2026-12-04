@@ -197,7 +197,7 @@
         <button class="pr-tab${startInput ? '' : ' is-active'}" data-tab="records">기록 보기</button>
         <button class="pr-tab${startInput ? ' is-active' : ''}" data-tab="input">기록 입력</button>
       </div>
-      <div id="prPanelInput" class="pr-panel${startInput ? ' is-active' : ''}"></div>
+      <div id="prPanelInput" class="pr-panel play-record-entry${startInput ? ' is-active' : ''}"></div>
       <div id="prPanelRecords" class="pr-panel${startInput ? '' : ' is-active'}"></div>`;
 
     root.querySelectorAll('.pr-tab').forEach(tab => {
@@ -319,21 +319,20 @@
       div.querySelector('.pr-names-wrap')
     );
 
-    const gameNameInput = div.querySelector('.pr-game-name');
     const fillCountAndNames = (count, names) => {
       countPicker.set(count);
       setParticipantNames(names);
       div.querySelector('.pr-names-wrap .pr-autocomplete-list')?.classList.remove('is-open');
-      gameNameInput.focus();
     };
 
     const closeMenu = window.bindRecentPlayField(div.querySelector('.pr-last-record-wrap'), group, fillCountAndNames,
       (user, selectedGroup) => window.getRecentRecordSetups(user, selectedGroup, recordsData, _profileNickMap));
 
-    div.querySelector('.pr-copy-above-btn').addEventListener('click', () => {
+    div.querySelector('.pr-copy-above-btn').addEventListener('click', event => {
       const aboveRow = div.previousElementSibling;
       if (!aboveRow) return;
       fillCountAndNames(aboveRow.querySelector('.play-record-count-value').value, aboveRow.querySelector('.pr-names').value);
+      event.currentTarget.focus({ preventScroll: true });
     });
 
     div.querySelector('.pr-rm-btn').addEventListener('click', () => {

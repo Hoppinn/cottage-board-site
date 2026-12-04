@@ -562,7 +562,7 @@ async function main() {
     await homeInputPanel.getByRole('button', { name: '지난 기록에서 인원수와 참여자 불러오기', exact: true }).click();
     await homeInputPanel.getByRole('button', { name: '2명 · 두 번째 기록자, 테스트회원', exact: true }).click();
     assert.equal(await homeInputPanel.locator('.play-record-count-toggle').innerText(), '2명');
-    assert.ok(await homeInputPanel.locator('.pr-game-name').evaluate(el => document.activeElement === el));
+    assert.ok(await homeRecentRecords.evaluate(el => document.activeElement === el));
     testHomeIframe = false;
 
     await page.goto(route);
@@ -602,7 +602,7 @@ async function main() {
     assert.equal(await groupInput.name.inputValue(), '코티지보드 동호회');
     assert.equal(await inputPanel.locator('.play-record-count-toggle').innerText(), '2명');
     assert.match(await inputPanel.locator('.pr-names').inputValue(), /두 번째 기록자/);
-    assert.ok(await inputPanel.locator('.pr-game-name').evaluate(el => document.activeElement === el));
+    assert.ok(await inputPanel.locator('.pr-last-record-btn').first().evaluate(el => document.activeElement === el));
     const addGame = inputPanel.getByRole('button', { name: '+ 게임 추가', exact: true });
     const gameRows = inputPanel.locator('.pr-game-row');
     const copyAbove = row => row.getByRole('button', { name: /위와 동일/ });
@@ -610,7 +610,7 @@ async function main() {
     await addGame.click();
     await addGame.click();
     await copyAbove(gameRows.nth(1)).click();
-    assert.ok(await gameRows.nth(1).locator('.pr-game-name').evaluate(el => document.activeElement === el));
+    assert.ok(await copyAbove(gameRows.nth(1)).evaluate(el => document.activeElement === el));
     assert.equal(await gameRows.nth(1).locator('.play-record-count-toggle').innerText(), '2명');
     assert.equal(await gameRows.nth(1).locator('.pr-names').inputValue(), await gameRows.first().locator('.pr-names').inputValue());
     await gameRows.first().locator('.pr-rm-btn').click();
@@ -621,7 +621,7 @@ async function main() {
     assert.equal(await gameRows.count(), 1);
     await reuseParticipants(gameRows.first()).click();
     await pastRecord.click();
-    assert.ok(await gameRows.first().locator('.pr-game-name').evaluate(el => document.activeElement === el));
+    assert.ok(await reuseParticipants(gameRows.first()).evaluate(el => document.activeElement === el));
     await gameRows.first().locator('.pr-rm-btn').click();
     assert.equal(await gameRows.count(), 0);
     await addGame.click();
@@ -679,7 +679,7 @@ async function main() {
     await playModal.getByRole('button', { name: '2명 · 두 번째 기록자, 테스트회원', exact: true }).click();
     assert.equal(await playModal.locator('.play-record-count-toggle').innerText(), '2명');
     assert.match(await playModal.locator('#sheetPlayModalNames').inputValue(), /두 번째 기록자/);
-    assert.ok(await playModal.locator('#sheetPlayModalTime').evaluate(el => document.activeElement === el));
+    assert.ok(await playModal.locator('.pr-last-record-btn').evaluate(el => document.activeElement === el));
     await playModal.getByRole('button', { name: '남기기', exact: true }).click();
     await playModal.waitFor({ state: 'hidden' });
     await page.waitForFunction(async () => (await window.CottageDB.getGamePlayRecords('438442')).some(
