@@ -3168,6 +3168,13 @@ function getOrCreatePlayModal() {
   _initPlayModalNamesInput(modal);
   modal._group = window.bindPlayGroupField(modal.querySelector('.play-record-group'),
     () => window.CottageDB?.getGroupNames());
+  modal._count = window.bindPlayCountField(modal.querySelector('.play-record-count'));
+  modal._closeRecent = window.bindRecentPlayField(modal.querySelector('.pr-last-record-wrap'), modal._group,
+    (count, names) => {
+      modal._count.set(count);
+      modal._setNames(names);
+      modal.querySelector('#sheetPlayModalTime').focus();
+    });
 
   return modal;
 }
@@ -3177,34 +3184,43 @@ function _buildPlayModalHtml() {
   return `
     <div class="sheet-play-modal-box">
       <p class="sheet-play-modal-title">플레이 기록하기</p>
-      <p class="sheet-play-modal-label">몇 명이서 했나요?</p>
-      <div class="sheet-player-select-btns" id="sheetPlayModalCountBtns">
-        ${[1,2,3,4,5,6,7,8].map(n => `<button class="sheet-player-select-btn" data-count="${n}" type="button">${n}명</button>`).join("")}
-      </div>
-      <div class="sheet-play-modal-details" id="sheetPlayModalDetails" style="display:none;">
-        <div class="tag-input-wrap sheet-play-names-wrap" id="sheetPlayModalNamesWrap">
-          <div class="tag-chips"></div>
-          <input type="text" class="tag-text-input" placeholder="이름 입력 후 엔터" autocomplete="off">
-          <input type="hidden" id="sheetPlayModalNames">
+      <div class="pr-meta-grid">
+        <div>
+          <label class="pr-field-label" for="sheetPlayModalDate">날짜</label>
+          <input id="sheetPlayModalDate" type="date">
         </div>
-        <div class="sheet-play-detail-row">
-          <input class="sheet-play-detail-input is-half" id="sheetPlayModalTime" type="number" placeholder="플레이 시간(분)" min="1" max="999">
-          <input class="sheet-play-detail-input is-half" id="sheetPlayModalScore" type="text" placeholder="점수 메모 (선택)" maxlength="100">
+        ${window.buildPlayGroupField('sheetPlayModalGroupName', 50)}
+      </div>
+      ${window.buildRecentPlayField('sheetPlayModalRecentPlayers')}
+      <div class="pr-detail-grid">
+        ${window.buildPlayCountField()}
+        <div>
+          <label class="pr-field-label" for="sheetPlayModalNamesText">참여자</label>
+          <div class="tag-input-wrap sheet-play-names-wrap" id="sheetPlayModalNamesWrap">
+            <div class="tag-chips"></div>
+            <input id="sheetPlayModalNamesText" type="text" class="tag-text-input" placeholder="이름 입력 후 엔터" autocomplete="off">
+            <input type="hidden" id="sheetPlayModalNames">
+          </div>
         </div>
       </div>
-      <div class="sheet-play-date-wrap">
-        <span class="sheet-play-date-lbl">📅 플레이 날짜</span>
-        <input aria-label="플레이 날짜" class="sheet-play-detail-input" id="sheetPlayModalDate" type="date">
+      <div class="pr-detail-grid">
+        <div>
+          <label class="pr-field-label" for="sheetPlayModalTime">플레이 시간(분)</label>
+          <input id="sheetPlayModalTime" type="number" placeholder="–" min="1" max="999">
+        </div>
+        <div>
+          <label class="pr-field-label" for="sheetPlayModalScore">점수·메모</label>
+          <textarea class="pr-score" id="sheetPlayModalScore" placeholder="1등: 홍길동" rows="2" maxlength="100"></textarea>
+        </div>
       </div>
-      ${window.buildPlayGroupField('sheetPlayModalGroupName', 50)}
-      <p class="sheet-play-modal-label" style="margin-top:8px;">💬 게임평 (선택)</p>
-      <textarea class="sheet-play-detail-input" id="sheetPlayModalReview" rows="2" placeholder="이 게임 어떠셨나요?" maxlength="200" style="resize:none;"></textarea>
-      <div class="sheet-play-photo-row">
-        <div class="sheet-play-photo-grid" id="sheetPlayModalPhotoGrid"></div>
-        <label class="sheet-play-photo-add-btn" id="sheetPlayModalPhotoAddBtn">
-          📷
-          <input aria-label="사진 고르기" type="file" accept="image/*" multiple id="sheetPlayModalPhotoInput" style="display:none;">
-        </label>
+      <label class="pr-photo-trigger">
+        📷 사진 추가 (선택, 여러 장)
+        <input aria-label="사진 고르기" type="file" accept="image/*" multiple id="sheetPlayModalPhotoInput" hidden>
+      </label>
+      <div class="sheet-play-photo-grid" id="sheetPlayModalPhotoGrid"></div>
+      <div>
+        <label class="pr-field-label" for="sheetPlayModalReview">게임평 (선택)</label>
+        <textarea class="pr-review-ta" id="sheetPlayModalReview" rows="2" placeholder="이 게임 어떠셨나요?" maxlength="200"></textarea>
       </div>
       <div class="sheet-play-modal-actions">
         <button class="sheet-play-modal-cancel" onclick="onClosePlayModal()" type="button">취소</button>
@@ -3214,17 +3230,9 @@ function _buildPlayModalHtml() {
   `;
 }
 
-// 모달 자체 이벤트: 배경 클릭 닫기 · 인원 선택 · 모임 체크 · 사진 추가
+// 모달 자체 이벤트: 배경 클릭 닫기 · 사진 추가
 function _bindPlayModalEvents(modal) {
   modal.addEventListener('click', e => { if (e.target === modal) onClosePlayModal(); });
-  modal.querySelector('#sheetPlayModalCountBtns').addEventListener('click', e => {
-    const btn = e.target.closest('.sheet-player-select-btn');
-    if (!btn) return;
-    modal.querySelectorAll('.sheet-player-select-btn').forEach(b => b.classList.remove('is-selected'));
-    btn.classList.add('is-selected');
-    modal.dataset.count = btn.dataset.count;
-    document.getElementById('sheetPlayModalDetails').style.display = 'block';
-  });
   modal._photoFiles = [];
   modal.querySelector('#sheetPlayModalPhotoInput').addEventListener('change', async e => {
     const grid = document.getElementById('sheetPlayModalPhotoGrid');
@@ -3241,7 +3249,7 @@ function _initPlayModalNamesInput(modal) {
   const _namesWrap = modal.querySelector('#sheetPlayModalNamesWrap');
   const _namesHidden = modal.querySelector('#sheetPlayModalNames');
   if (_namesWrap && window.initTagInput) {
-    window.initTagInput(_namesWrap, _namesHidden);
+    modal._setNames = window.initTagInput(_namesWrap, _namesHidden);
     window.attachAc?.(
       _namesWrap.querySelector('.tag-text-input'),
       () => {
@@ -3268,13 +3276,9 @@ function onOpenPlayModal(gameKey) {
   const modal = getOrCreatePlayModal();
   modal.dataset.gameId = gameKey;
   delete modal.dataset.editId;
-  delete modal.dataset.count;
-  modal.querySelectorAll('.sheet-player-select-btn').forEach(b => b.classList.remove('is-selected'));
-  document.getElementById('sheetPlayModalDetails').style.display = 'none';
-  // 태그칩 초기화
-  const _nw = document.getElementById('sheetPlayModalNamesWrap');
-  if (_nw) { _nw.querySelectorAll('.tag-chip').forEach(c => c.remove()); const _ti = _nw.querySelector('.tag-text-input'); if (_ti) _ti.value = ''; }
-  document.getElementById('sheetPlayModalNames').value = '';
+  modal._count.set();
+  modal._setNames('');
+  modal._closeRecent();
   if (!window._prPlayerNames) window.CottageDB?.getPlayerNames?.().then(n => { window._prPlayerNames = n || []; });
   document.getElementById('sheetPlayModalTime').value = '';
   document.getElementById('sheetPlayModalScore').value = '';
@@ -3300,6 +3304,7 @@ function onClosePlayModal() {
   if (!modal) return;
   modal.style.display = 'none';
   _closeTrackedSheetModal(modal);
+  modal._closeRecent();
   delete modal.dataset.editId;
   const title = modal.querySelector('.sheet-play-modal-title');
   const submit = document.getElementById('sheetPlayModalSubmit');
@@ -3316,35 +3321,10 @@ function onOpenEditPlayModal(gameKey, recordId, playerCount, playerNames, playTi
   const modal = getOrCreatePlayModal();
   modal.dataset.gameId = gameKey;
   modal.dataset.editId = recordId;
-  delete modal.dataset.count;
+  modal._count.set(playerCount);
+  modal._setNames(playerNames);
+  modal._closeRecent();
 
-  modal.querySelectorAll('.sheet-player-select-btn').forEach(b => b.classList.remove('is-selected'));
-  if (playerCount) {
-    const btn = modal.querySelector(`.sheet-player-select-btn[data-count="${playerCount}"]`);
-    if (btn) {
-      btn.classList.add('is-selected');
-      modal.dataset.count = String(playerCount);
-    }
-  }
-  document.getElementById('sheetPlayModalDetails').style.display = 'block';
-
-  // 태그칩으로 playerNames 채우기
-  const _nw2 = document.getElementById('sheetPlayModalNamesWrap');
-  if (_nw2) {
-    _nw2.querySelectorAll('.tag-chip').forEach(c => c.remove());
-    const _ti2 = _nw2.querySelector('.tag-text-input');
-    const _hi2 = document.getElementById('sheetPlayModalNames');
-    if (_ti2 && _hi2) {
-      _hi2.value = '';
-      (playerNames || '').split(',').forEach(name => {
-        name = name.trim(); if (!name) return;
-        _ti2.value = name;
-        _ti2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-      });
-    }
-  } else {
-    document.getElementById('sheetPlayModalNames').value = playerNames || '';
-  }
   document.getElementById('sheetPlayModalTime').value = playTimeMin || '';
   document.getElementById('sheetPlayModalScore').value = scoreNote || '';
 
@@ -3377,7 +3357,7 @@ async function onSubmitPlayModal() {
   const gameKey = modal?.dataset.gameId;
   const editId = modal?.dataset.editId || null;
   if (!gameKey || !window.CottageDB) return;
-  const count = parseInt(modal?.dataset.count || "0", 10);
+  const count = modal._count.value();
   const playerNames = document.getElementById('sheetPlayModalNames')?.value?.trim() || null;
   const tv = document.getElementById('sheetPlayModalTime')?.value;
   const playTimeMin = tv ? parseInt(tv, 10) : null;

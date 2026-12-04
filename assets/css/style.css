@@ -8283,6 +8283,59 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-last-record-item:last-child { border-bottom: none; }
 .pr-last-record-item:hover { background: var(--bg); }
 .pr-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.play-record-count-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--cream);
+  color: var(--green);
+  font-size: 14px;
+  cursor: pointer;
+}
+.play-record-count-toggle::-webkit-details-marker { display: none; }
+.play-record-count-toggle::after {
+  content: "";
+  flex: 0 0 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.play-record-count[open] > .play-record-count-toggle::after { transform: translateY(2px) rotate(225deg); }
+.play-record-count-options {
+  max-height: 168px;
+  overflow-y: auto;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card-bg, #fff);
+}
+.play-record-count-options > button {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.play-record-count-options > button + button { border-top: 1px solid var(--line-soft); }
+.play-record-count-options > button:hover,
+.play-record-count-options > button[aria-pressed="true"] { background: var(--cream); }
+.sheet-play-modal-box > .pr-meta-grid,
+.sheet-play-modal-box > .pr-last-record-wrap { margin-bottom: 0; }
+#sheetPlayModalPhotoGrid:empty { display: none; }
 .pr-detail-grid .tag-chips, .pr-detail-grid .tag-chip { max-width: 100%; overflow-wrap: anywhere; }
 .pr-detail-grid input { border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 13px; font-family: inherit; background: var(--bg); width: 100%; box-sizing: border-box; }
 .pr-score,.pie-score { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 13px; font-family: inherit; background: var(--bg); resize: none; display: block; }
@@ -8540,9 +8593,6 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-autocomplete-item:hover, .pr-autocomplete-item.is-focused { background: var(--bg); }
 
 /* player count toggles */
-.pr-count-toggles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-.pr-count-btn { border: 1px solid var(--border); background: var(--card-bg,#fff); border-radius: 6px; padding: 5px 9px; font-size: 12px; cursor: pointer; font-family: inherit; color: var(--text); line-height: 1; }
-.pr-count-btn.is-on { background: var(--green); color: #fff; border-color: var(--green); }
 
 /* photo upload */
 .pr-photo-trigger { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); cursor: pointer; border: 1px dashed var(--border); border-radius: 7px; padding: 6px 10px; margin-top: 6px; box-sizing: border-box; }
@@ -9703,7 +9753,6 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   .pr-detail-grid input{ font-size:18px; padding:10px 11px; }
   .pr-score,.pie-score{ font-size:18px; padding:10px 11px; }
   .pr-review-ta{ font-size:18px; padding:10px 11px; }
-  .pr-count-btn{ font-size:18px; padding:9px 14px; }
   .pr-photo-trigger{ font-size:18px; padding:10px 14px; }
   .pr-login-notice{ font-size:20px; }
   .pr-same-as-above-btn{ font-size:16px; }
@@ -9928,7 +9977,6 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   .pr-detail-grid input{ font-size:11px; }
   .pr-score,.pie-score{ font-size:11px; }
   .pr-review-ta{ font-size:11px; }
-  .pr-count-btn{ font-size:10px; }
   .pr-photo-trigger{ font-size:10px; }
   .pr-login-notice{ font-size:12px; }
   .pr-same-as-above-btn{ font-size:10px; }

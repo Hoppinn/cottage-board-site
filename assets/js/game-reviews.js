@@ -229,54 +229,15 @@
 
   // ── 기록 입력 탭 ─────────────────────────────────────────────
 
-  async function getRecentRecordSetups(user, selectedGroup) {
-    if (!user?.id) return [];
-    const db = window.CottageDB;
-    const [records, people] = recordsData
-      ? [recordsData, _profileNickMap]
-      : await Promise.all([
-        db.getAllPlayRecordsForHub(),
-        db.getAllProfiles().then(profiles => buildPlayParticipantNickMap(profiles)),
-      ]);
-    const nickname = window.normalizeNick(user.nickname);
-    const sameGroup = records.filter(record => (record.group_name?.trim() || null) === selectedGroup);
-    const eligible = sameGroup.filter(record =>
-      canWriteRecordReview(record, user, people) ||
-      (nickname && !people.has(nickname) && (record.player_names || '').split(',').some(
-        name => window.normalizeNick(name) === nickname
-      ))
-    );
-    eligible.sort((a, b) => db.playRecordSortDate(b).localeCompare(db.playRecordSortDate(a)) ||
-      String(b.created_at || '').localeCompare(String(a.created_at || '')));
-
-    const setups = new Map();
-    for (const record of eligible) {
-      const names = record.player_names?.trim() || '';
-      const count = record.player_count;
-      if (!names && !count) continue;
-      const key = JSON.stringify([count, names]);
-      if (!setups.has(key)) setups.set(key, { count, names });
-    }
-    return [...setups.values()];
-  }
-
   function _buildGameRow(rowIdx, group) {
     const div = document.createElement('div');
     div.className = 'pr-game-row';
     const menuId = `prLastRecordMenu-${rowIdx}`;
     div.innerHTML = `
-      <div class="pr-last-record-wrap">
-        <button class="pr-same-as-above-btn pr-last-record-btn" type="button" aria-controls="${menuId}" aria-expanded="false">지난 기록에서 인원수와 참여자 불러오기</button>
-        <div class="pr-last-record-menu" id="${menuId}" hidden></div>
-      </div>
+      ${window.buildRecentPlayField(menuId)}
       <button class="pr-same-as-above-btn pr-copy-above-btn" type="button">↑ 위와 동일 (인원·참여자)</button>
       <div class="pr-detail-grid">
-        <div>
-          <label class="pr-field-label">인원수</label>
-          <div class="pr-count-toggles">
-            ${[1,2,3,4,5,6,7,8].map(n => `<button class="pr-count-btn" type="button" data-n="${n}">${n}명</button>`).join('')}
-          </div>
-        </div>
+        ${window.buildPlayCountField()}
         <div>
           <label class="pr-field-label">참여자</label>
           <div class="tag-input-wrap pr-names-wrap">
@@ -319,13 +280,7 @@
       div.querySelector('.pr-row-head .pr-autocomplete-list')
     );
 
-    div.querySelectorAll('.pr-count-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const wasOn = btn.classList.contains('is-on');
-        div.querySelectorAll('.pr-count-btn').forEach(b => b.classList.remove('is-on'));
-        if (!wasOn) btn.classList.add('is-on');
-      });
-    });
+    const countPicker = window.bindPlayCountField(div.querySelector('.play-record-count'));
 
     const photoInput = div.querySelector('.pr-photo');
     const photoGrid  = div.querySelector('.pr-photo-grid');
@@ -366,81 +321,19 @@
 
     const gameNameInput = div.querySelector('.pr-game-name');
     const fillCountAndNames = (count, names) => {
-      div.querySelectorAll('.pr-count-btn').forEach(button => {
-        button.classList.toggle('is-on', button.dataset.n === String(count));
-      });
+      countPicker.set(count);
       setParticipantNames(names);
       div.querySelector('.pr-names-wrap .pr-autocomplete-list')?.classList.remove('is-open');
       gameNameInput.focus();
     };
 
-    const recentButton = div.querySelector('.pr-last-record-btn');
-    const menu = div.querySelector('.pr-last-record-menu');
-    const closeMenu = () => {
-      menu.hidden = true;
-      menu.replaceChildren();
-      recentButton.setAttribute('aria-expanded', 'false');
-      document.removeEventListener('click', onDocClick);
-      document.removeEventListener('keydown', onEsc);
-    };
-    const onDocClick = e => { if (!e.target.closest('.pr-last-record-wrap')) closeMenu(); };
-    const onEsc = e => {
-      if (e.key === 'Escape') {
-        closeMenu();
-        recentButton.focus({ preventScroll: true });
-      }
-    };
-    recentButton.addEventListener('click', async e => {
-      e.stopPropagation();
-      if (!menu.hidden) { closeMenu(); return; }
-      const user = window.getKakaoUser?.();
-      const selectedGroup = group.value();
-      const status = document.createElement('p');
-      status.setAttribute('role', 'status');
-      status.textContent = '지난 기록을 불러오는 중이에요.';
-      menu.replaceChildren(status);
-      menu.hidden = false;
-      recentButton.setAttribute('aria-expanded', 'true');
-      document.addEventListener('click', onDocClick);
-      document.addEventListener('keydown', onEsc);
-      if (selectedGroup === '') {
-        status.textContent = '모임을 먼저 선택하거나 모임명을 입력해 주세요.';
-        return;
-      }
-      try {
-        const recentSetups = await getRecentRecordSetups(user, selectedGroup);
-        if (!menu.isConnected || status.parentElement !== menu) return;
-        if (group.value() !== selectedGroup || String(window.getKakaoUser?.()?.id || '') !== String(user?.id || '')) {
-          closeMenu();
-          return;
-        }
-        if (!recentSetups.length) {
-          status.textContent = selectedGroup ? '이 모임에서 가져올 지난 기록이 없어요.' : '가져올 지난 개인 기록이 없어요.';
-          return;
-        }
-        menu.replaceChildren(...recentSetups.map(rec => {
-          const option = document.createElement('button');
-          option.type = 'button';
-          option.className = 'pr-last-record-item';
-          option.textContent = [rec.count ? `${rec.count}명` : '', rec.names].filter(Boolean).join(' · ');
-          option.addEventListener('click', () => {
-            if (group.value() !== selectedGroup) { closeMenu(); return; }
-            closeMenu();
-            fillCountAndNames(rec.count, rec.names);
-          });
-          return option;
-        }));
-      } catch (error) {
-        console.error('[지난 플레이 기록 조회]', error);
-        if (status.parentElement === menu) status.textContent = '지난 기록을 불러오지 못했어요.';
-      }
-    });
+    const closeMenu = window.bindRecentPlayField(div.querySelector('.pr-last-record-wrap'), group, fillCountAndNames,
+      (user, selectedGroup) => window.getRecentRecordSetups(user, selectedGroup, recordsData, _profileNickMap));
 
     div.querySelector('.pr-copy-above-btn').addEventListener('click', () => {
       const aboveRow = div.previousElementSibling;
       if (!aboveRow) return;
-      const activeCountBtn = aboveRow.querySelector('.pr-count-btn.is-on');
-      fillCountAndNames(activeCountBtn?.dataset.n, aboveRow.querySelector('.pr-names').value);
+      fillCountAndNames(aboveRow.querySelector('.play-record-count-value').value, aboveRow.querySelector('.pr-names').value);
     });
 
     div.querySelector('.pr-rm-btn').addEventListener('click', () => {
@@ -525,7 +418,7 @@
     for (const row of rows) {
       rowNum++;
       const name = row.querySelector('.pr-game-name').value.trim();
-      const activeCountBtn = row.querySelector('.pr-count-btn.is-on');
+      const playerCount = Number(row.querySelector('.play-record-count-value').value) || null;
       const time = row.querySelector('.pr-time').value.trim();
       const names = row.querySelector('.pr-names').value.trim();
       const score = row.querySelector('.pr-score').value.trim();
@@ -533,14 +426,14 @@
       const hasPhotos = (row._photoFiles || []).length > 0;
 
       if (!name) {
-        const hasOtherData = activeCountBtn || time || names || score || review || hasPhotos;
+        const hasOtherData = playerCount || time || names || score || review || hasPhotos;
         if (hasOtherData && !firstEmptyTitleRow) firstEmptyTitleRow = { rowNum, input: row.querySelector('.pr-game-name') };
         continue;
       }
       entries.push({
         id: gameIdByName(name),
         label: name,
-        count: activeCountBtn ? parseInt(activeCountBtn.dataset.n) : null,
+        count: playerCount,
         time: parseInt(time) || null,
         names: names || null,
         score: score.split(/\n+/).map(s=>s.trim()).filter(Boolean).join(' / ') || null,
