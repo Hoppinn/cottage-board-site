@@ -1,7 +1,7 @@
 (function () {
 
   // GR6: 파일 내부에서만 쓰이는 상태 — window 노출 제거(IIFE 내부화)
-  let _prGroups, _prRecents = [], _prMoreOutsideClickBound, _refreshAutocompleteLists;
+  let _prGroups, _prMoreOutsideClickBound, _refreshAutocompleteLists;
   let inputGroupName = '';
 
   // ── helpers ─────────────────────────────────────────────────────
@@ -229,7 +229,38 @@
 
   // ── 기록 입력 탭 ─────────────────────────────────────────────
 
-  // rowIdx는 호출자(renderInputPanel)가 증가시켜 넘긴다. 1번 행에만 '최신 기록' 버튼이
+  async function getRecentRecordSetups(user) {
+    if (!user?.id) return [];
+    const db = window.CottageDB;
+    const [records, people] = recordsData
+      ? [recordsData, _profileNickMap]
+      : await Promise.all([
+        db.getAllPlayRecordsForHub(),
+        db.getAllProfiles().then(profiles => buildPlayParticipantNickMap(profiles)),
+      ]);
+    const nickname = window.normalizeNick(user.nickname);
+    const eligible = records.filter(record =>
+      canWriteRecordReview(record, user, people) ||
+      (nickname && !people.has(nickname) && (record.player_names || '').split(',').some(
+        name => window.normalizeNick(name) === nickname
+      ))
+    );
+    eligible.sort((a, b) => db.playRecordSortDate(b).localeCompare(db.playRecordSortDate(a)) ||
+      String(b.created_at || '').localeCompare(String(a.created_at || '')));
+
+    const setups = new Map();
+    for (const record of eligible) {
+      const group = record.group_name?.trim() || '';
+      const names = record.player_names?.trim() || '';
+      const count = record.player_count;
+      if (!group && !names && !count) continue;
+      const key = JSON.stringify([group, count, names]);
+      if (!setups.has(key)) setups.set(key, { group, count, names });
+    }
+    return [...setups.values()];
+  }
+
+  // rowIdx는 호출자(renderInputPanel)가 증가시켜 넘긴다. 1번 행에만 '지난 기록 가져오기' 버튼이
   // 붙으므로, 행을 비우고 다시 시작할 때는 호출자가 카운터도 되돌려야 한다(resetRows).
   function _buildGameRow(rowIdx, focusInput, group) {
     const div = document.createElement('div');
@@ -244,7 +275,7 @@
         <button class="pr-rm-btn" type="button" title="삭제">✕</button>
       </div>
       ${rowIdx === 1
-        ? `<div class="pr-last-record-wrap"><button class="pr-same-as-above-btn pr-last-record-btn" type="button">↑ 최신 기록 (모임·인원·참여자)</button><div class="pr-last-record-menu" hidden></div></div>`
+        ? `<div class="pr-last-record-wrap"><button class="pr-same-as-above-btn pr-last-record-btn" type="button" aria-controls="prLastRecordMenu" aria-expanded="false">지난 기록 가져오기</button><div class="pr-last-record-menu" id="prLastRecordMenu" hidden></div></div>`
         : `<button class="pr-same-as-above-btn" type="button">↑ 위와 동일 (인원·참여자)</button>`}
       <div class="pr-detail-grid">
         <div>
@@ -350,39 +381,58 @@
       };
 
       if (sameBtn.classList.contains('pr-last-record-btn')) {
-        // 행 1: 내 최근 세팅을 드롭다운으로 직접 선택 — 순회(오버슈트) 대신 목록에서 고른다.
         const menu = div.querySelector('.pr-last-record-menu');
         const closeMenu = () => {
-          if (menu) menu.hidden = true;
+          menu.hidden = true;
+          menu.replaceChildren();
+          sameBtn.setAttribute('aria-expanded', 'false');
           document.removeEventListener('click', onDocClick);
           document.removeEventListener('keydown', onEsc);
         };
         const onDocClick = e => { if (!e.target.closest('.pr-last-record-wrap')) closeMenu(); };
-        const onEsc = e => { if (e.key === 'Escape') closeMenu(); };
-        sameBtn.addEventListener('click', e => {
+        const onEsc = e => {
+          if (e.key === 'Escape') {
+            closeMenu();
+            sameBtn.focus({ preventScroll: true });
+          }
+        };
+        sameBtn.addEventListener('click', async e => {
           e.stopPropagation();
-          if (!menu) return;
           if (!menu.hidden) { closeMenu(); return; }
-          const recentSetups = _prRecents;
-          if (!recentSetups.length) return;
-          menu.innerHTML = recentSetups.map((rec, i) =>
-            `<button class="pr-last-record-item" type="button" data-i="${i}">${escH(rec.group || '그룹없음')} · ${rec.count || '?'}명${rec.names ? ' · ' + escH(rec.names) : ''}</button>`
-          ).join('');
-          menu.querySelectorAll('.pr-last-record-item').forEach(item => {
-            item.addEventListener('click', ev => {
-              ev.stopPropagation();
-              const rec = recentSetups[Number(item.dataset.i)];
-              if (rec.group?.trim()) group.reset(rec.group.trim());
-              fillCountAndNames(rec.count, rec.names);
-              closeMenu();
-            });
-          });
+          const user = window.getKakaoUser?.();
+          const status = document.createElement('p');
+          status.setAttribute('role', 'status');
+          status.textContent = '지난 기록을 불러오는 중이에요.';
+          menu.replaceChildren(status);
           menu.hidden = false;
-          // 이번 클릭이 바깥클릭으로 즉시 닫는 것 방지 — 다음 틱에 바인딩
-          setTimeout(() => {
-            document.addEventListener('click', onDocClick);
-            document.addEventListener('keydown', onEsc);
-          }, 0);
+          sameBtn.setAttribute('aria-expanded', 'true');
+          document.addEventListener('click', onDocClick);
+          document.addEventListener('keydown', onEsc);
+          try {
+            const recentSetups = await getRecentRecordSetups(user);
+            if (!menu.isConnected || status.parentElement !== menu) return;
+            if (String(window.getKakaoUser?.()?.id || '') !== String(user?.id || '')) { closeMenu(); return; }
+            if (!recentSetups.length) {
+              status.textContent = '가져올 지난 기록이 없어요.';
+              return;
+            }
+            menu.replaceChildren(...recentSetups.map(rec => {
+              const option = document.createElement('button');
+              option.type = 'button';
+              option.className = 'pr-last-record-item';
+              option.textContent = [rec.group || '모임 미선택', rec.count ? `${rec.count}명` : '', rec.names].filter(Boolean).join(' · ');
+              option.addEventListener('click', () => {
+                if (rec.group) group.reset(rec.group);
+                fillCountAndNames(rec.count, rec.names);
+                closeMenu();
+                sameBtn.focus({ preventScroll: true });
+              });
+              return option;
+            }));
+          } catch (error) {
+            console.error('[지난 플레이 기록 조회]', error);
+            if (status.parentElement === menu) status.textContent = '지난 기록을 불러오지 못했어요.';
+          }
         });
       } else {
         sameBtn.addEventListener('click', () => {
@@ -452,7 +502,7 @@
     let rowIdx = 0;
     const addRow = focusInput => _buildGameRow(++rowIdx, focusInput, group);
     // 저장 후엔 행을 1번부터 다시 시작 — 안 그러면 새 첫 행이 2번째 이상으로 취급돼
-    // '최신 기록' 대신 '위와 동일'(위에 행이 없어 눌러도 무동작)이 붙는다.
+    // '지난 기록 가져오기' 대신 '위와 동일'(위에 행이 없어 눌러도 무동작)이 붙는다.
     const resetRows = () => { rowIdx = 0; addRow(false); };
 
     addRow(false);
@@ -637,30 +687,6 @@
       recordsData = _recs;
       _profileNickMap = buildPlayParticipantNickMap(_profiles);
       _recordCommentsMap = commentsByRecord;
-      const _uid = String(window.getKakaoUser?.()?.id || '');
-      const _myNick = window.getKakaoUser?.()?.nickname?.toLowerCase() || '';
-      const _mySorted = _uid ? (recordsData || [])
-        .filter(r =>
-          String(r.user_id) === _uid ||
-          (_myNick && (r.player_names || '').split(',').some(n => n.trim().toLowerCase() === _myNick))
-        )
-        // 정렬 기준은 CottageDB.playRecordSortDate 하나만 쓴다 — played_at NULL 폴백을
-        // 여기서 다시 구현하면 홈과 허브가 서로 다른 「최신」을 내놓는다(js-api.md 참조).
-        .sort((a, b) => {
-          const sd = window.CottageDB.playRecordSortDate;
-          const diff = sd(b).localeCompare(sd(a));
-          return diff !== 0 ? diff : String(b.created_at || '').localeCompare(String(a.created_at || ''));
-        }) : [];
-      // '최신 기록' 토글용: 서로 다른 세팅(그룹·인원·참여자)만 최신순으로 모음.
-      // 같은 모임의 여러 게임 기록은 세팅이 같아 중복이므로 시그니처로 dedup(무의미한 순회 방지).
-      const _seenSetup = new Set();
-      _prRecents = [];
-      for (const r of _mySorted) {
-        const sig = `${r.group_name || ''}|${r.player_count || ''}|${(r.player_names || '').trim()}`;
-        if (_seenSetup.has(sig)) continue;
-        _seenSetup.add(sig);
-        _prRecents.push({ count: r.player_count, names: r.player_names, group: r.group_name });
-      }
       renderRecords(recordsData);
     } catch (err) {
       if (load !== latestRecordsLoad) return;
