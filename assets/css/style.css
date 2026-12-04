@@ -5030,7 +5030,10 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .profile-activity-list .mb-past-games > li { display: block; }
 .mb-past-games .taste-game-item { box-sizing: border-box; min-height: 40px; border: 0; color: var(--text); text-decoration: none; }
 .mb-past-games .taste-game-item::after { content: '›'; margin-left: auto; color: var(--mb-past-text); }
-.mb-past-games .taste-game-name { color: var(--text); overflow-wrap: anywhere; }
+.mb-past-games .mb-past-game-copy { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.mb-past-games .taste-game-name { color: var(--text); font-size: 13px; font-weight: 600; }
+.mb-past-games .mb-past-game-meta { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.meeting-recent-section .profile-review-date { white-space: normal; text-align: right; }
 .mb-date-message{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--text);white-space:pre-wrap;word-break:break-word;}
 .mb-date-message span{display:block;color:var(--muted);margin:0 0 2px;}
 .mb-planner-cta{display:block;text-align:center;font-size:12px;color:var(--green,#3a7d44);font-weight:600;padding:8px;background:#f0f7f0;border-radius:8px;text-decoration:none;margin-top:8px;}

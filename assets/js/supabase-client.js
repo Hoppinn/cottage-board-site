@@ -1867,7 +1867,7 @@ window._cottageSess = (function () {
       ];
       if (nickname) {
         queries.push(
-          _getParticipantRows(userId, nickname, 'id, game_id, user_id, played_at, created_at, group_name')
+          _getParticipantRows(userId, nickname, 'id, game_id, user_id, played_at, created_at, group_name, player_count, play_time_min, player_names')
         );
       }
       const [playRes, commentRes, suggestRes, profile, reviewRes, taggedRes] = await Promise.all(queries);

@@ -3049,11 +3049,8 @@ const introVoucherCardHtml = _introVoucher
   const _confirmedByDateAndName = new Map();
   const _recordedMeetings = new Map();
   const _meetingKey = (date, name) => JSON.stringify([date, name.trim()]);
-  const _recentPlays = [...stats.plays].sort((a, b) => {
-    const da = a.played_at || (a.created_at || '').slice(0, 10);
-    const db = b.played_at || (b.created_at || '').slice(0, 10);
-    return da < db ? 1 : da > db ? -1 : 0;
-  });
+  const _boardPlayDate = window.CottageDB.playRecordSortDate;
+  const _recentPlays = [...stats.plays].sort((a, b) => _boardPlayDate(b).localeCompare(_boardPlayDate(a)));
   const _confirmedMeetingFor = play => {
     const meeting = stats.meetingByRecordId?.[play.id];
     return meeting && (!play.played_at || play.played_at === meeting.meeting_date) ? meeting : null;
@@ -3074,11 +3071,12 @@ const introVoucherCardHtml = _introVoucher
       continue;
     }
     const groupName = play.group_name?.trim();
-    if (!play.played_at || !groupName) {
+    const playDate = _boardPlayDate(play);
+    if (!playDate || !groupName) {
       _playsWithoutMeetingInfo.push(play);
       continue;
     }
-    const key = _meetingKey(play.played_at, groupName);
+    const key = _meetingKey(playDate, groupName);
     const confirmed = _confirmedByDateAndName.get(key) || [];
     const [onlyMeeting] = confirmed;
     if (confirmed.length === 1 && !onlyMeeting.starts_at && !onlyMeeting.session_label) {
@@ -3087,7 +3085,7 @@ const introVoucherCardHtml = _introVoucher
     }
     if (!_recordedMeetings.has(key)) {
       _recordedMeetings.set(key, {
-        meeting_date: play.played_at,
+        meeting_date: playDate,
         group_name: groupName,
         session_label: confirmed.length ? '회차 미확인' : '',
         plays: [],
@@ -3109,13 +3107,25 @@ const introVoucherCardHtml = _introVoucher
         </div>
         <div class="mb-date-intent"><span class="mb-past-group">${escH(context)}</span></div>
         <div class="mb-date-games">
-        <div class="mb-date-games-label">플레이한 게임</div>
-        <ul class="mb-past-games">${meeting.plays.map(play => {
-          const id = encodeURIComponent(play.id);
-          const thumbnail = window.gameData?.[_getGameKeyById(play.game_id)]?.images?.thumbnail;
-          const thumb = `<img class="taste-game-thumb" src="${escH(thumbnail || '/assets/images/main/hero.png')}" width="24" height="24" loading="lazy" alt="">`;
-          return `<li><a class="taste-game-item taste-game-item--clickable" href="/pages/game/game-reviews.html?record=${id}#record=${id}">${thumb}<span class="taste-game-name">${escH(getGameName(play.game_id) || '플레이 기록')}</span></a></li>`;
-        }).join('')}</ul>
+          <div class="mb-date-games-label">플레이한 게임</div>
+          <ul class="mb-past-games">${meeting.plays.map(play => {
+            const id = encodeURIComponent(play.id);
+            const thumbnail = window.gameData?.[_getGameKeyById(play.game_id)]?.images?.thumbnail;
+            const people = (play.player_names || '').split(',').map(name => name.trim()).filter(Boolean).join(', ');
+            const details = [
+              play.player_count ? `${play.player_count}명` : '',
+              play.play_time_min ? `${play.play_time_min}분` : '',
+              !play.played_at && !_confirmedMeetingFor(play) ? '등록일 기준' : '',
+            ].filter(Boolean).join(' · ');
+            return `<li><a class="taste-game-item taste-game-item--clickable" href="/pages/game/game-reviews.html?record=${id}#record=${id}">
+              <img class="taste-game-thumb" src="${escH(thumbnail || '/assets/images/main/hero.png')}" width="24" height="24" loading="lazy" alt="">
+              <span class="mb-past-game-copy">
+                <span class="taste-game-name">${escH(getGameName(play.game_id) || '플레이 기록')}</span>
+                ${details ? `<span class="mb-past-game-meta">${escH(details)}</span>` : ''}
+                ${people ? `<span class="mb-past-game-meta">${escH(people)}</span>` : ''}
+              </span>
+            </a></li>`;
+          }).join('')}</ul>
         </div>
       </article>
     </li>`;
@@ -3124,7 +3134,11 @@ const introVoucherCardHtml = _introVoucher
     const _gk = _getGameKeyById(r.game_id);
     const _gd = _gk ? window.gameData?.[_gk] : null;
     const _th = `<img class="profile-record-thumb${_gd?.images?.thumbnail ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_gd?.images?.thumbnail || '/assets/images/main/hero.png')}" alt="" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
-    return `<li class="profile-activity-item profile-activity-item--thumb" data-game-id="${escH(String(r.game_id || ''))}">${_th}<button class="profile-game-link profile-game-link--light" type="button">${escH(getGameName(r.game_id))}</button><span class="profile-review-date">${_relDay(r.played_at || r.created_at)}</span></li>`;
+    const registrationDate = !r.played_at && _boardPlayDate(r);
+    const dateText = registrationDate
+      ? `${new Date(registrationDate + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })} (등록일 기준)`
+      : _relDay(r.played_at);
+    return `<li class="profile-activity-item profile-activity-item--thumb" data-game-id="${escH(String(r.game_id || ''))}">${_th}<button class="profile-game-link profile-game-link--light" type="button">${escH(getGameName(r.game_id))}</button><span class="profile-review-date">${escH(dateText)}</span></li>`;
   };
 
   const _introFrequencyRange = (min, max) => {
@@ -3148,7 +3162,7 @@ const introVoucherCardHtml = _introVoucher
         ${!_recentMeetingRows.length ? _emptyList('아직 모임 참여 기록이 없어요') : ''}
       </div>
       ${_playsWithoutMeetingInfo.length ? `<div class="profile-activity-group">
-        <div class="taste-section-label meeting-recent-header">모임명 또는 날짜 미입력 기록</div>
+        <div class="taste-section-label meeting-recent-header">모임 카드로 묶이지 않은 기록</div>
         ${_openActivityList(buildActivityList(_playsWithoutMeetingInfo, _recentPlayItemHtml))}
       </div>` : ''}
     </section>

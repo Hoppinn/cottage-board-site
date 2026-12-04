@@ -729,12 +729,13 @@ async function main() {
       const result = await window.fetch(recordsUrl + '?id=gt.802', { method: 'DELETE' });
       if (!result.ok) throw new Error('Could not reset the board fixtures');
       const fixtures = [
-        { game_id: '그린우드', played_at: '2026-11-29', group_name: '코티지보드 동호회' },
+        { game_id: '그린우드', played_at: '2026-11-29', group_name: '코티지보드 동호회', player_count: 3, player_names: '테스트회원, 첫 번째 기록자, 샘플 참여자', play_time_min: 90 },
         { game_id: '199792', played_at: '2026-11-29', group_name: '코티지보드 동호회 ' },
         { game_id: '438442', played_at: '2026-11-29', group_name: '다른 모임' },
         { game_id: '199792', played_at: '2026-11-28', group_name: '코티지보드 동호회' },
-        { game_id: '199792', played_at: '2026-11-30', group_name: null },
-        { game_id: '438442', played_at: null, group_name: '날짜 미입력 모임' },
+        { game_id: '199792', played_at: null, created_at: '2026-11-30T11:00:00Z', group_name: null },
+        { game_id: '438442', played_at: null, created_at: '2026-11-27T11:00:00Z', group_name: '날짜 미입력 모임' },
+        { game_id: '199792', played_at: null, created_at: '2026-11-27T12:00:00Z', group_name: '날짜 미입력 모임', user_id: '601', nickname: '첫 번째 기록자', player_count: 2, player_names: '첫 번째 기록자, 테스트회원', play_time_min: 45 },
       ].map((record, index) => ({ id: 803 + index, user_id: '501', nickname: '테스트회원', ...record }));
       const inserted = await window.fetch(recordsUrl, { method: 'POST', body: JSON.stringify(fixtures) });
       if (!inserted.ok) throw new Error('Could not seed the board fixtures');
@@ -742,25 +743,39 @@ async function main() {
     await page.reload();
     await page.evaluate(() => window.openProfilePanel('meeting'));
     const meetingHistory = page.locator('.meeting-recent-section');
-    await meetingHistory.getByText('최근 참여 · 5회', { exact: true }).waitFor();
     const sessions = meetingHistory.locator('.mb-date-card--past');
-    assert.equal(await sessions.count(), 5);
+    await sessions.first().waitFor();
+    assert.match(await meetingHistory.locator('.meeting-recent-cards .meeting-recent-header').innerText(), /^최근 참여 · 6회/);
+    assert.equal(await sessions.count(), 6);
     const savedGroup = sessions.filter({ hasText: '11/29(일)' }).filter({ hasText: '코티지보드 동호회' });
     assert.equal(await savedGroup.getByRole('link').count(), 2);
     assert.ok(await savedGroup.getByRole('link', { name: '그린우드' }).isVisible());
+    assert.match(await savedGroup.getByRole('link', { name: '그린우드' }).innerText(), /3명 · 90분\s+테스트회원, 첫 번째 기록자, 샘플 참여자/);
     assert.ok(await sessions.filter({ hasText: '다른 모임' }).getByRole('link').isVisible());
     const afternoon = sessions.filter({ hasText: '오후 모임' });
     const morning = sessions.filter({ hasText: '오전 모임' });
     assert.match(await morning.getByRole('link').getAttribute('href'), /\?record=801#/);
     assert.match(await afternoon.getByRole('link').getAttribute('href'), /\?record=802#/);
     assert.ok(await sessions.filter({ hasText: '회차 미확인' }).getByRole('link').isVisible());
-    const missingInfo = meetingHistory.locator('.profile-activity-group').filter({ hasText: '모임명 또는 날짜 미입력 기록' });
-    assert.equal(await missingInfo.locator('.profile-activity-item').count(), 2);
+    const registrationGroup = sessions.filter({ hasText: '날짜 미입력 모임' });
+    assert.equal(await registrationGroup.locator('time').getAttribute('datetime'), '2026-11-27');
+    await meetingHistory.getByRole('button', { name: '전체보기 ▼', exact: true }).click();
+    assert.equal(await registrationGroup.getByText('등록일 기준', { exact: false }).count(), 2);
+    assert.match(await registrationGroup.getByRole('link', { name: '에버델' }).innerText(), /2명 · 45분 · 등록일 기준\s+첫 번째 기록자, 테스트회원/);
+    const missingInfo = meetingHistory.locator('.profile-activity-group').filter({ hasText: '모임 카드로 묶이지 않은 기록' });
+    assert.equal(await missingInfo.locator('.profile-activity-item').count(), 1);
+    assert.ok(await missingInfo.getByText('11월 30일 (등록일 기준)', { exact: true }).isVisible());
     await afternoon.getByRole('link').click();
     await page.waitForURL(route + '?record=802#record=802');
     const meetingPlayDetail = page.locator('#prPanelRecords');
     await meetingPlayDetail.locator('.pr-rec-row[data-id="802"]').waitFor();
     assert.equal(await meetingPlayDetail.locator('.pr-rec-row').count(), 1);
+
+    await page.goto(route + '?view=home');
+    await page.evaluate(() => window.openProfilePanel('meeting', { userId: '601', nickname: '첫 번째 기록자', readOnly: true }));
+    const otherMemberCard = page.locator('.mb-date-card--past').filter({ hasText: '날짜 미입력 모임' });
+    await otherMemberCard.getByText('2명 · 45분 · 등록일 기준', { exact: true }).waitFor();
+    assert.equal(await otherMemberCard.locator('time').getAttribute('datetime'), '2026-11-27');
 
     assert.deepEqual(blocked, []);
     console.log('PASS isolated mobile review, photo and meeting flows, including home iframe and personal records');
