@@ -770,6 +770,7 @@ function _openBoardFrameModal({ src, title, tab = null, wizardOnly = false, wiza
     if (document.body.style.overflow === 'hidden') document.body.style.overflow = previousOverflow;
     window.popActiveView?.(viewToken);
     modal.remove();
+    if (!wizardOnly) source?.focus({ preventScroll: true });
   };
   modal._closeBoardFrameModal = close;
 
@@ -787,6 +788,7 @@ function _openBoardFrameModal({ src, title, tab = null, wizardOnly = false, wiza
   requestAnimationFrame(() => {
     modal.setAttribute('aria-hidden', 'false');
     modal.classList.add('is-open');
+    modal.querySelector('.record-iframe-close')?.focus({ preventScroll: true });
   });
 }
 // 모임원 프로필 위저드도 같은 검색 UX를 재사용한다. 호출부가 목록 상태와 저장 시점만 정한다.
@@ -1540,16 +1542,15 @@ function _bindMeetingSubsheet(subBody, ctx) {
             });
           }
 
-          // 최근 모임 참여 → 게임시트 열기 (이름·썸네일 클릭)
-          subBody.querySelectorAll('.profile-activity-item[data-game-id]').forEach(li => {
-            const gameId = li.dataset.gameId;
-            if (!gameId) return;
-            const open = () => {
-              const key = _getGameKeyById(gameId);
-              if (key && window.openGameSheet) { window.ensureGameSheet?.(); window.openGameSheet(key); }
-            };
-            li.querySelector('.profile-game-link')?.addEventListener('click', open);
-            li.querySelector('.profile-record-thumb, .profile-record-thumb-empty')?.addEventListener('click', open);
+          subBody.querySelectorAll('.meeting-record-open').forEach(button => {
+            button.addEventListener('click', () => {
+              const params = new URLSearchParams({ embed: '1', record: button.dataset.recordId });
+              _openBoardFrameModal({
+                src: `/pages/game/game-reviews.html?${params}#${params}`,
+                title: '플레이 기록',
+                source: button,
+              });
+            });
           });
 
           const _MB_STYLE_LABELS = { party: '파티', strategy: '전략', any: '게임 유형 무관', other: '기타' };
@@ -3044,21 +3045,98 @@ const introVoucherCardHtml = _introVoucher
     if (diffDay <= 0) return '오늘';
     return `${diffDay}일 전`;
   };
-  const _recentPlays = [...stats.plays].sort((a, b) => {
-    const da = a.played_at || (a.created_at || '').slice(0, 10);
-    const db = b.played_at || (b.created_at || '').slice(0, 10);
-    return da < db ? 1 : da > db ? -1 : 0;
-  });
+  const _playsWithoutMeetingInfo = [];
+  const _confirmedMeetings = new Map();
+  const _confirmedByDateAndName = new Map();
+  const _recordedMeetings = new Map();
+  const _meetingKey = (date, name) => JSON.stringify([date, name.trim()]);
+  const _boardPlayDate = window.CottageDB.playRecordSortDate;
+  const _recentPlays = [...stats.plays].sort((a, b) => _boardPlayDate(b).localeCompare(_boardPlayDate(a)));
+  const _confirmedMeetingFor = play => {
+    const meeting = stats.meetingByRecordId?.[play.id];
+    return meeting && (!play.played_at || play.played_at === meeting.meeting_date) ? meeting : null;
+  };
+  for (const play of _recentPlays) {
+    const meeting = _confirmedMeetingFor(play);
+    if (!meeting || _confirmedMeetings.has(meeting.id)) continue;
+    const entry = { ...meeting, plays: [] };
+    _confirmedMeetings.set(meeting.id, entry);
+    const key = _meetingKey(meeting.meeting_date, meeting.group_name);
+    if (!_confirmedByDateAndName.has(key)) _confirmedByDateAndName.set(key, []);
+    _confirmedByDateAndName.get(key).push(entry);
+  }
+  for (const play of _recentPlays) {
+    const meeting = _confirmedMeetingFor(play);
+    if (meeting) {
+      _confirmedMeetings.get(meeting.id).plays.push(play);
+      continue;
+    }
+    const groupName = play.group_name?.trim();
+    const playDate = _boardPlayDate(play);
+    if (!playDate || !groupName) {
+      _playsWithoutMeetingInfo.push(play);
+      continue;
+    }
+    const key = _meetingKey(playDate, groupName);
+    const confirmed = _confirmedByDateAndName.get(key) || [];
+    const [onlyMeeting] = confirmed;
+    if (confirmed.length === 1 && !onlyMeeting.starts_at && !onlyMeeting.session_label) {
+      onlyMeeting.plays.push(play);
+      continue;
+    }
+    if (!_recordedMeetings.has(key)) {
+      _recordedMeetings.set(key, {
+        meeting_date: playDate,
+        group_name: groupName,
+        session_label: confirmed.length ? '회차 미확인' : '',
+        plays: [],
+      });
+    }
+    _recordedMeetings.get(key).plays.push(play);
+  }
+  const _recentMeetingRows = [..._confirmedMeetings.values(), ..._recordedMeetings.values()].sort((a, b) =>
+    b.meeting_date.localeCompare(a.meeting_date) || (b.starts_at || '').localeCompare(a.starts_at || ''));
+  const _recentMeetingHtml = meeting => {
+    const date = new Date(meeting.meeting_date + 'T00:00:00');
+    const dateLabel = `${date.getMonth() + 1}/${date.getDate()}(${'일월화수목금토'[date.getDay()]})`;
+    const sessionLabel = [meeting.starts_at?.slice(0, 5), meeting.session_label].filter(Boolean).join(' · ');
+    const context = [meeting.group_name, sessionLabel].filter(Boolean).join(' · ');
+    return `<li class="meeting-play-session">
+      <article class="mb-date-card mb-date-card--past">
+        <div class="mb-date-card-head">
+          <span class="mb-date-card-main"><strong><time datetime="${escH(meeting.meeting_date)}" title="${escH(fmt(date))}">${escH(dateLabel)}</time></strong></span>
+          <span class="mb-past-play-count">${meeting.plays.length}판</span>
+        </div>
+        <div class="mb-date-intent"><span class="mb-past-group">${escH(context)}</span></div>
+        <div class="mb-date-games">
+          <ul class="mb-past-games">${meeting.plays.map(play => {
+            const thumbnail = window.gameData?.[_getGameKeyById(play.game_id)]?.images?.thumbnail;
+            const people = (play.player_names || '').split(',').map(name => name.trim()).filter(Boolean);
+            const participants = [play.player_count ? `${play.player_count}명` : '', people.join(' ')].filter(Boolean).join(' · ');
+            const usedRegistrationDate = !play.played_at && !_confirmedMeetingFor(play);
+            return `<li><button class="taste-game-item taste-game-item--clickable meeting-record-open" type="button" data-record-id="${escH(play.id)}" aria-haspopup="dialog">
+              <img class="taste-game-thumb" src="${escH(thumbnail || '/assets/images/main/hero.png')}" width="24" height="24" loading="lazy" alt="">
+              <span class="mb-past-game-copy">
+                <span class="taste-game-name">${escH(getGameName(play.game_id) || '플레이 기록')}</span>
+                ${participants ? `<span class="mb-past-game-meta">${escH(participants)}</span>` : ''}
+                ${usedRegistrationDate ? '<span class="mb-past-game-meta">등록일 기준</span>' : ''}
+              </span>
+            </button></li>`;
+          }).join('')}</ul>
+        </div>
+      </article>
+    </li>`;
+  };
   const _recentPlayItemHtml = r => {
     const _gk = _getGameKeyById(r.game_id);
     const _gd = _gk ? window.gameData?.[_gk] : null;
     const _th = `<img class="profile-record-thumb${_gd?.images?.thumbnail ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_gd?.images?.thumbnail || '/assets/images/main/hero.png')}" alt="" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
-    return `<li class="profile-activity-item profile-activity-item--thumb" data-game-id="${escH(String(r.game_id || ''))}">${_th}<button class="profile-game-link profile-game-link--light" type="button">${escH(getGameName(r.game_id))}</button><span class="profile-review-date">${_relDay(r.played_at || r.created_at)}</span></li>`;
+    const registrationDate = !r.played_at && _boardPlayDate(r);
+    const dateText = registrationDate
+      ? `${new Date(registrationDate + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })} (등록일 기준)`
+      : _relDay(r.played_at);
+    return `<li class="profile-activity-item profile-activity-item--thumb"><button class="profile-game-link profile-game-link--light meeting-record-open" type="button" data-record-id="${escH(r.id)}" aria-haspopup="dialog">${_th}<span>${escH(getGameName(r.game_id) || '플레이 기록')}</span></button><span class="profile-review-date">${escH(dateText)}</span></li>`;
   };
-  // 5개 초과분은 buildActivityList의 더 보기 뒤로 — 기록 보드 3섹션과 같은 패턴(2026-07-30)
-  const _recentPlaysHtml = _recentPlays.length
-    ? _openActivityList(buildActivityList(_recentPlays, _recentPlayItemHtml, 5))
-    : _emptyList('아직 모임 참여 기록이 없어요');
 
   const _introFrequencyRange = (min, max) => {
     if (min == null || max == null) return '';
@@ -3074,9 +3152,16 @@ const introVoucherCardHtml = _introVoucher
       <p class="taste-game-empty">불러오는 중…</p>
       </div>
     </section>
-    <section class="meeting-board-section meeting-recent-section profile-activity-group">
-      <div class="taste-section-label meeting-recent-header">최근 참여${stats.moimCount ? ` · ${stats.moimCount}회` : ''}</div>
-      ${_recentPlaysHtml}
+    <section class="meeting-board-section meeting-recent-section">
+      <div class="profile-activity-group meeting-recent-cards">
+        <div class="taste-section-label meeting-recent-header">최근 참여${_recentMeetingRows.length ? ` · ${_recentMeetingRows.length}회` : ''}</div>
+        ${_recentMeetingRows.length ? _openActivityList(buildActivityList(_recentMeetingRows, _recentMeetingHtml)) : ''}
+        ${!_recentMeetingRows.length ? _emptyList('아직 모임 참여 기록이 없어요') : ''}
+      </div>
+      ${_playsWithoutMeetingInfo.length ? `<div class="profile-activity-group">
+        <div class="taste-section-label meeting-recent-header">모임 카드로 묶이지 않은 기록</div>
+        ${_openActivityList(buildActivityList(_playsWithoutMeetingInfo, _recentPlayItemHtml))}
+      </div>` : ''}
     </section>
     `;
   }

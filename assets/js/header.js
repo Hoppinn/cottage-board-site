@@ -324,6 +324,55 @@
   }
 })();
 
+// Feedback follows the actual link or button even when it sits inside a clickable card.
+(function () {
+  const targets = [
+    '.meeting-preview-card', '.game-coordination-summary[role="button"]',
+    '.meeting-day-chip', '.mpc-detail-btn', '.mpc-register-btn', '.sched-card-detail-btn',
+    '.sched-bar-item[data-uid]', '.dd-participant-card[data-uid]',
+    '.sched-bar-name[data-uid]', '.dd-participant-name[data-uid]',
+    'button.intro-card-news-identity', '.intro-card-news-body[data-user-id]',
+    '.profile-panel-nick', '.profile-subsheet-back',
+    '.pr-tag-who[data-identity-user-id]', '.pr-rec-reviewer[data-user-id]', '.sheet-comment-nick[data-user-id]',
+    '.sheet-liker-chip[data-user-id]', '.notif-member-link[data-intro-member-uid]',
+    '.dd-game-hit[data-game-id]', '.pr-rec-thumb--link', '.meeting-record-open', '.rp-game-open[data-game-key]',
+    '.taste-game-item--clickable[data-game-id] :is(.taste-game-thumb, .taste-game-thumb-empty)',
+    '.profile-activity-item[data-game-id] :is(.profile-record-thumb, .profile-record-thumb-empty, .profile-game-link)',
+    '.pr-game-card[role="button"]', '.profile-codex-game-item[data-game-id]',
+    '.game-card[data-game]', '.course-item-card[data-game]', '.owned-game-item[data-game]', '.header-search-result[data-game]',
+    '.sheet-same-design-card', '.loc-game-chip', '.loc-result-item',
+  ].join(',');
+  const boundaries = 'button, a[href], input, select, textarea, [role="button"], [role="link"]';
+  let pressed = null;
+
+  function clearPress() {
+    pressed?.target.removeAttribute('data-ui-pressed');
+    pressed = null;
+  }
+
+  document.addEventListener('pointerdown', event => {
+    clearPress();
+    if (!event.isPrimary || event.button !== 0) return;
+    const target = event.target.closest(`${targets},${boundaries}`);
+    if (!target?.matches(targets) || target.closest('[inert], :disabled, [aria-disabled="true"]')) return;
+    target.setAttribute('data-ui-pressed', '');
+    pressed = { target, id: event.pointerId, x: event.clientX, y: event.clientY };
+  }, { capture: true, passive: true });
+
+  document.addEventListener('pointermove', event => {
+    if (pressed?.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) >= 8 ||
+        (event.pointerType === 'mouse' && !pressed.target.contains(event.target))) clearPress();
+  }, { capture: true, passive: true });
+
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    window.addEventListener(type, event => {
+      if (pressed?.id === event.pointerId) clearPress();
+    }, true);
+  }
+  window.addEventListener('blur', clearPress);
+})();
+
 // 푸터 외부 이동 링크(지도·전화·카카오채널·인스타그램) — 바로 이동하지 않고 확인창 먼저.
 // 마크업은 pages/*.html 15곳에 중복돼 있지만 header.js는 그 전부에 공통 로드되므로 여기 한 곳만 고치면 된다.
 (function () {

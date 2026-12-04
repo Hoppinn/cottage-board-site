@@ -39,14 +39,17 @@ async function main() {
     const types = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png' };
     await context.route('**/*', async request => {
       const url = new URL(request.request().url());
-      if (url.origin === origin && url.pathname === '/_record-test') {
-        const response = await render(url.pathname + url.search);
-        if (testHomeIframe && url.searchParams.get('view') === 'home') {
+      const focusedRecordFrame = url.pathname === '/pages/game/game-reviews.html' &&
+        url.searchParams.get('embed') === '1' && url.searchParams.has('record');
+      if (url.origin === origin && (url.pathname === '/_record-test' || focusedRecordFrame)) {
+        const response = await render('/_record-test' + url.search);
+        if (url.searchParams.get('view') === 'home') {
           response.headers['Content-Security-Policy'] = response.headers['Content-Security-Policy']
             .replace("frame-src 'none'", "frame-src 'self'");
         }
-        if (testHomeIframe && url.searchParams.get('asset') === 'record-demo-client.js') {
-          response.body = response.body.replace(', #openRecordModalBtn', '');
+        if (url.searchParams.get('asset') === 'record-demo-client.js') {
+          response.body = response.body.replace('location.pathname !== route', "location.pathname !== route && location.pathname !== '/pages/game/game-reviews.html'");
+          if (testHomeIframe) response.body = response.body.replace(', #openRecordModalBtn', '');
         }
         return request.fulfill(response);
       }
@@ -80,8 +83,10 @@ async function main() {
     await card.getByText(/테스트회원/).first().waitFor();
     assert.ok(await card.locator('.pr-rec-review').first().evaluate(el =>
       !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING)));
-    const firstTitle = card.getByRole('link', { name: '페야의늪', exact: true });
-    assert.match(await firstTitle.getAttribute('href', { timeout: 3000 }), /[?]record=802(?:#|$)/);
+    const firstTitle = card.getByRole('button', { name: '페야의늪', exact: true });
+    const firstThumb = card.getByRole('button', { name: '페야의늪 기록 열기', exact: true });
+    assert.ok(await firstTitle.getAttribute('data-game-key'));
+    assert.equal(await firstTitle.getAttribute('data-game-key'), await firstThumb.getAttribute('data-game-key'));
     const originalRecords = await page.evaluate(() => window.CottageDB.getAllPlayRecordsForHub());
     await page.locator('#recentPlayNext').click();
     const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
@@ -200,10 +205,15 @@ async function main() {
       const cards = carousel.querySelectorAll('.rp-rich-card');
       return carousel.scrollLeft >= cards[1].offsetLeft - cards[0].offsetLeft - 2;
     });
-    const secondTitle = secondCard.getByRole('link', { name: '페야의늪', exact: true });
+    const secondTitle = secondCard.getByRole('button', { name: '페야의늪', exact: true });
+    const homeUrl = page.url();
     await secondTitle.click();
-    await page.waitForURL(/[?]record=801(?:#|$)/);
-    const homeRecord = page.getByRole('region', { name: '플레이 기록 상세' });
+    await page.locator('#gameSheet.is-active .sheet-sticky-title').getByText('페야의늪 기록', { exact: true }).waitFor();
+    assert.equal(page.url(), homeUrl);
+    await page.locator('#gameSheet .sheet-sticky-close').click();
+    await page.locator('#gameSheet.is-active').waitFor({ state: 'detached' });
+    await page.goto(route + '?record=801');
+    const homeRecord = page.locator('#prPanelRecords .pr-rec-row.is-record-target');
     await homeRecord.getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
     assert.match(await homeRecord.getByRole('img', { name: '사진' }).getAttribute('src'), /heavy_strategy[.]webp$/);
     assert.equal(await homeRecord.getByText(/두 번째 판에는 다른 전략/).count(), 0);
@@ -226,11 +236,12 @@ async function main() {
     assert.match(await links.nth(0).getAttribute('href'), /record=802/);
     await links.nth(1).click();
     await page.waitForURL(/\?record=801/);
-    const detail = page.getByRole('region', { name: '플레이 기록 상세' });
-    await detail.getByRole('heading', { name: '페야의늪' }).waitFor();
-    assert.equal(await page.locator('#reviewPageHeader').isVisible(), false);
-    await detail.getByText('11월 28일 (토)').waitFor();
-    await detail.locator('.pr-player-header').filter({ hasText: /첫 번째 기록자.*테스트회원.*샘플 참여자/ }).waitFor();
+    const detail = page.locator('#prPanelRecords .pr-rec-row.is-record-target');
+    await detail.getByText(/페야의늪/).first().waitFor();
+    assert.ok(await page.getByRole('button', { name: '기록 보기', exact: true }).isVisible());
+    const activeDate = page.locator('#prPanelRecords .pr-session--bydate.is-open .pr-sub-session.is-open');
+    await activeDate.getByText('11월 28일 (토)').waitFor();
+    await activeDate.locator('.pr-player-header').filter({ hasText: /첫 번째 기록자.*테스트회원.*샘플 참여자/ }).waitFor();
     await detail.getByText(/52분/).waitFor();
     await detail.getByText(/마지막 라운드까지/).waitFor();
     await detail.getByText(/다음에는 다른 시작 카드를/).waitFor();
@@ -251,11 +262,11 @@ async function main() {
     await page.waitForFunction(() => window.pendingRecordReviewLoads() === 2);
     await page.evaluate(() => window.finishRecordReviewLoads());
     assert.equal(await detail.getByText(/다음에는 다른 시작 카드를/).count(), 1);
-    assert.equal(await detail.locator('.pr-rec-row').count(), 1);
+    assert.equal(await detail.count(), 1);
     const photo = detail.getByRole('img', { name: '사진' });
     assert.match(await photo.getAttribute('src'), /heavy_strategy\.webp$/);
     await photo.scrollIntoViewIfNeeded();
-    await page.waitForFunction(() => document.querySelector('.pr-focused-record img.pr-rec-photo')?.naturalWidth > 0);
+    await page.waitForFunction(() => document.querySelector('.is-record-target img.pr-rec-photo')?.naturalWidth > 0);
     const input = detail.getByRole('textbox', { name: '게임평' });
     const write = detail.getByRole('button', { name: '나도 게임평 쓰기' });
     assert.equal(await input.count(), 0);
@@ -311,7 +322,6 @@ async function main() {
     await detail.getByRole('button', { name: '이 기록에 저장' }).click();
     await detail.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
     assert.equal(await detail.locator('.record-review-open').count(), 0);
-    await page.getByRole('link', { name: '← 전체 기록 보기' }).click();
     const boardRow = page.locator('#prPanelRecords .pr-rec-row[data-id="802"]');
     await boardRow.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
     assert.equal(await boardRow.locator('.record-review-open, [onclick="onOpenCommentInput(this)"]').count(), 0);
@@ -341,7 +351,7 @@ async function main() {
     assert.equal(await detail.locator('.record-review-open, [onclick^="onOpenCommentInput"]').count(), 0);
     await switchDemoUser({ id: '602', nickname: '바꾼 닉네임' });
     await detail.getByRole('button', { name: '나도 게임평 쓰기' }).waitFor();
-    const detailRow = detail.locator('.pr-rec-row[data-id="802"]');
+    const detailRow = detail;
     await detailRow.locator('.pr-rec-more-btn').click();
     await detailRow.getByRole('button', { name: '📷 사진 추가', exact: true }).click();
     await photoModal.getByText('2026.11.28 · 두 번째 기록자님 기록', { exact: true }).waitFor();
@@ -722,6 +732,115 @@ async function main() {
     await playModal.getByRole('button', { name: '직접 입력', exact: true }).click();
     assert.equal(await playModal.locator('.play-score-field textarea').inputValue(), '1등 83.5점 / 2등 -4점');
     await playModal.getByRole('button', { name: '취소', exact: true }).click();
+
+    await page.goto(route + '?view=home');
+    await page.evaluate(async () => {
+      const recordsUrl = 'https://record-demo.invalid/rest/v1/game_play_records';
+      const result = await window.fetch(recordsUrl + '?id=gt.802', { method: 'DELETE' });
+      if (!result.ok) throw new Error('Could not reset the board fixtures');
+      const fixtures = [
+        { game_id: '그린우드', played_at: '2026-11-29', group_name: '코티지보드 동호회', player_count: 3, player_names: '테스트회원, 첫 번째 기록자, 샘플 참여자', play_time_min: 90 },
+        { game_id: '199792', played_at: '2026-11-29', group_name: '코티지보드 동호회 ' },
+        { game_id: '438442', played_at: '2026-11-29', group_name: '다른 모임' },
+        { game_id: '199792', played_at: '2026-11-28', group_name: '코티지보드 동호회' },
+        { game_id: '199792', played_at: null, created_at: '2026-11-30T11:00:00Z', group_name: null },
+        { game_id: '438442', played_at: null, created_at: '2026-11-27T11:00:00Z', group_name: '날짜 미입력 모임' },
+        { game_id: '199792', played_at: null, created_at: '2026-11-27T12:00:00Z', group_name: '날짜 미입력 모임', user_id: '601', nickname: '첫 번째 기록자', player_count: 2, player_names: '첫 번째 기록자, 테스트회원', play_time_min: 45 },
+        { game_id: '199792', played_at: '2026-11-29', group_name: '코티지보드 동호회', user_id: '602', nickname: '두 번째 기록자' },
+      ].map((record, index) => ({ id: 803 + index, user_id: '501', nickname: '테스트회원', ...record }));
+      const inserted = await window.fetch(recordsUrl, { method: 'POST', body: JSON.stringify(fixtures) });
+      if (!inserted.ok) throw new Error('Could not seed the board fixtures');
+    });
+    await page.reload();
+    await page.evaluate(() => window.openProfilePanel('meeting'));
+    const meetingHistory = page.locator('.meeting-recent-section');
+    const sessions = meetingHistory.locator('.mb-date-card--past');
+    await sessions.first().waitFor();
+    assert.match(await meetingHistory.locator('.meeting-recent-cards .meeting-recent-header').innerText(), /^최근 참여 · 6회/);
+    assert.equal(await sessions.count(), 6);
+    const savedGroup = sessions.filter({ hasText: '11/29(일)' }).filter({ hasText: '코티지보드 동호회' });
+    assert.equal(await savedGroup.getByRole('button').count(), 2);
+    const greenwood = savedGroup.getByRole('button', { name: '그린우드' });
+    assert.ok(await greenwood.isVisible());
+    assert.deepEqual((await greenwood.innerText()).split('\n'), ['그린우드', '3명 · 테스트회원 첫 번째 기록자 샘플 참여자']);
+    assert.ok(await sessions.filter({ hasText: '다른 모임' }).getByRole('button').isVisible());
+    const afternoon = sessions.filter({ hasText: '오후 모임' });
+    const morning = sessions.filter({ hasText: '오전 모임' });
+    assert.equal(await morning.getByRole('button').getAttribute('data-record-id'), '801');
+    assert.equal(await afternoon.getByRole('button').getAttribute('data-record-id'), '802');
+    assert.ok(await sessions.filter({ hasText: '회차 미확인' }).getByRole('button').isVisible());
+    const registrationGroup = sessions.filter({ hasText: '날짜 미입력 모임' });
+    assert.equal(await registrationGroup.locator('time').getAttribute('datetime'), '2026-11-27');
+    await meetingHistory.getByRole('button', { name: '전체보기 ▼', exact: true }).click();
+    assert.equal(await registrationGroup.getByText('등록일 기준', { exact: false }).count(), 2);
+    assert.match(await registrationGroup.getByRole('button', { name: '에버델' }).innerText(), /2명 · 첫 번째 기록자 테스트회원\s+등록일 기준/);
+    const missingInfo = meetingHistory.locator('.profile-activity-group').filter({ hasText: '모임 카드로 묶이지 않은 기록' });
+    assert.equal(await missingInfo.locator('.profile-activity-item').count(), 1);
+    assert.ok(await missingInfo.getByText('11월 30일 (등록일 기준)', { exact: true }).isVisible());
+    const boardUrl = page.url();
+    for (const [session, selector, recordId, date, nearbyIds] of [
+      [afternoon, '.taste-game-name', '802', '2026-11-28', ['801', '806']],
+      [morning, 'img', '801', '2026-11-28', ['802', '806']],
+      [sessions.filter({ hasText: '회차 미확인' }), '.taste-game-name', '806', '2026-11-28', ['801', '802']],
+      [savedGroup, '[data-record-id="804"] .taste-game-name', '804', '2026-11-29', ['803', '810']],
+      [registrationGroup, '[data-record-id="809"] .taste-game-name', '809', '2026-11-27', ['808']],
+      [missingInfo, '.meeting-record-open span', '807', '2026-11-30', []],
+    ]) {
+      await session.locator(selector).click();
+      const recordDialog = page.getByRole('dialog', { name: '플레이 기록', exact: true });
+      await recordDialog.waitFor();
+      const frame = recordDialog.frameLocator('iframe');
+      const recordPanel = frame.locator('#prPanelRecords');
+      const openDate = recordPanel.locator(`.pr-session--bydate.is-open .pr-sub-session.is-open[data-date="${date}"]`);
+      const target = openDate.locator(`.pr-rec-row.is-record-target[data-id="${recordId}"]`);
+      await target.waitFor();
+      assert.ok(await frame.getByRole('button', { name: '기록 보기', exact: true }).isVisible());
+      assert.equal(await recordPanel.locator('.is-record-target').count(), 1);
+      const highlightedCard = openDate.locator('.pr-group-card.is-record-target-card');
+      assert.equal(await highlightedCard.count(), 1);
+      assert.equal(await highlightedCard.locator(`.is-record-target[data-id="${recordId}"]`).count(), 1);
+      assert.equal(await highlightedCard.evaluate(card => getComputedStyle(card).outlineWidth), '2px');
+      assert.ok(await highlightedCard.locator('.pr-moim-header-label').isVisible());
+      const otherRows = await highlightedCard.locator('.pr-rec-row:not(.is-record-target)').count();
+      assert.equal(await target.evaluate(row => getComputedStyle(row).outlineStyle), otherRows ? 'solid' : 'none');
+      if (await target.evaluate(row => row.closest('.pr-group-card').querySelector('.pr-rec-row') === row)) {
+        const headerOnScreen = await highlightedCard.locator('.pr-moim-header-label').evaluate(async heading => {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          const bounds = heading.getBoundingClientRect();
+          return bounds.top >= 0 && bounds.bottom <= innerHeight;
+        });
+        assert.ok(headerOnScreen);
+      }
+      assert.ok(await recordPanel.locator('.pr-sub-session:not(.is-open)').count() > 0);
+      for (const id of nearbyIds) assert.ok(await openDate.locator(`.pr-rec-row[data-id="${id}"]`).isVisible());
+      assert.equal(page.url(), boardUrl);
+      await recordDialog.getByRole('button', { name: '플레이 기록 닫기' }).click();
+      await recordDialog.waitFor({ state: 'detached' });
+      assert.ok(await session.locator(`[data-record-id="${recordId}"]`).evaluate(el => el === document.activeElement));
+      assert.ok(await meetingHistory.isVisible());
+    }
+
+    await page.goto(route + '?view=home');
+    await page.evaluate(() => window.openProfilePanel('meeting', { userId: '601', nickname: '첫 번째 기록자', readOnly: true }));
+    const otherMemberCard = page.locator('.mb-date-card--past').filter({ hasText: '날짜 미입력 모임' });
+    await otherMemberCard.getByText('2명 · 첫 번째 기록자 테스트회원', { exact: true }).waitFor();
+    assert.equal(await otherMemberCard.locator('time').getAttribute('datetime'), '2026-11-27');
+
+    await page.evaluate(async () => {
+      const record = { game_id: '438442', user_id: '501', nickname: '테스트회원', group_name: '코티지보드 동호회' };
+      const old = { ...record, id: 811, played_at: '2026-07-14' };
+      const recent = Array.from({ length: 200 }, (_, index) => ({ ...record, id: 900 + index, played_at: '2026-12-02' }));
+      const result = await window.fetch('https://record-demo.invalid/rest/v1/game_play_records', {
+        method: 'POST', body: JSON.stringify([old, ...recent]),
+      });
+      if (!result.ok) throw new Error('Could not add the older focus fixture');
+    });
+    await page.goto(route + '#record=811');
+    const oldMonth = page.locator('#prPanelRecords .pr-session--bydate.is-open');
+    await oldMonth.getByText('2026년 7월', { exact: true }).waitFor();
+    await oldMonth.locator('.pr-sub-session.is-open[data-date="2026-07-14"] .is-record-target[data-id="811"]').waitFor();
+    assert.equal(await page.locator('#prPanelRecords .pr-session--bydate.is-open').count(), 1);
+    assert.equal(await oldMonth.locator('.pr-session-toggle').getAttribute('aria-expanded'), 'true');
 
     assert.deepEqual(blocked, []);
     console.log('PASS isolated mobile review, photo and meeting flows, including home iframe and personal records');

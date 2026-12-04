@@ -38,6 +38,10 @@
       { user_id: '602', nickname: '두 번째 기록자' },
       { user_id: '603', nickname: '샘플 참여자' },
     ],
+    play_meeting_records: [
+      { record_id: 801, session: { id: 'morning', meeting_date: date, group_name: group, starts_at: '11:00:00', session_label: '오전 모임' } },
+      { record_id: 802, session: { id: 'afternoon', meeting_date: date, group_name: group, starts_at: '15:00:00', session_label: '오후 모임' } },
+    ],
   };
 
   function respond(body, status = 200, total = null) {

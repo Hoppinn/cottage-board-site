@@ -208,7 +208,7 @@
     }
     .dd-participant-card:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .dd-participant-card .dd-modal-nick { margin-bottom: 3px; min-width: 0; }
-    .dd-participant-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+    .dd-participant-name { padding: 3px 4px; margin: -3px 0 -3px -4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
     .dd-participant-name:hover { color: var(--green); }
     .dd-participant-name:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .dd-participant-card .dd-time { margin-bottom: 0; text-align: right; flex-shrink: 0; }
@@ -252,7 +252,9 @@
       cursor: pointer;
       transition: background .15s, border-color .15s;
     }
-    .sched-bar-item:hover { background: #fff7e9; border-color: #cfbda9; }
+    @media (hover: hover) {
+      .sched-bar-item:hover:not(:has(:is(button, a, .dd-game-hit, .sched-bar-name):hover)) { background: #fff7e9; border-color: #cfbda9; }
+    }
     .sched-bar-item:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .sched-bar-item:last-of-type { margin-bottom: 0; }
     .sched-bar-left {
@@ -284,6 +286,8 @@
       cursor: pointer;
       text-decoration: underline dotted;
       text-underline-offset: 2px;
+      padding: 3px 4px;
+      margin: -3px 0 -3px -4px;
     }
     .sched-bar-name:hover { color: var(--green); text-decoration: underline; }
     .sched-bar-guest {
@@ -364,7 +368,7 @@
       width: 17px; height: 17px; margin-right: 3px;
       border-radius: 2px; object-fit: cover; flex-shrink: 0;
     }
-    .sched-bar-game-chip .dd-game-hit { padding: 1px; margin: -1px; }
+    .sched-bar-game-chip .dd-game-hit { padding: 5px; margin: -1px 1px -1px -4px; }
     .sched-card-bars {
       margin-top: 10px;
       padding-top: 10px;
@@ -386,12 +390,14 @@
     .sched-card-detail-btn {
       display: block;
       width: 100%;
+      min-height: 44px;
       margin-top: 8px;
       padding: 8px 0;
       background: none;
       border: none;
       border-top: 1px solid #e8e0d8;
       font-size: 12px;
+      font-weight: 600;
       color: var(--text-info);
       cursor: pointer;
       text-align: center;
@@ -412,6 +418,11 @@
     .game-coordination-summary p { margin:2px 0 0; font-size:12px; line-height:1.55; color:var(--text); overflow-wrap:anywhere; }
     .game-coordination-summary--compact { margin:10px 0 8px; padding:10px; }
     .game-coordination-summary--compact > strong { font-size:12px; }
+    .game-coordination-summary[role="button"] { cursor: pointer; }
+    .game-coordination-summary[role="button"]:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+    @media (hover: hover) {
+      .game-coordination-summary[role="button"]:hover { border-color: #cfbda9; }
+    }
     /* ── 룰렛 패널 ── */
     .dd-roulette-cta {
       margin-top: 10px;
@@ -1464,7 +1475,7 @@
     const gameText = shared.length
       ? shared.map(game => `${esc(game.name)} ${game.users.size}\uBA85`).join(' \u00B7 ')
       : '\uACF5\uD1B5 \uAD00\uC2EC \uAC8C\uC784\uC774 \uC544\uC9C1 \uC5C6\uC5B4\uC694.';
-    return `<section class="game-coordination-summary${compact ? ' game-coordination-summary--compact' : ''}" aria-label="\uBAA8\uC784 \uD604\uD669">
+    return `<section class="game-coordination-summary${compact ? ' game-coordination-summary--compact' : ''}" ${compact ? 'role="button" tabindex="0" aria-label="모임 현황 자세히 보기"' : 'aria-label="모임 현황"'}>
       ${showTitle ? '<strong>\uBAA8\uC784 \uD604\uD669</strong>' : ''}
       ${meetingSummary ? `<p class="game-coordination-summary-meta">${esc(meetingSummary)}</p>` : ''}
       <div><span>\uC120\uD638 \uC720\uD615</span><p>${styleText}</p></div>

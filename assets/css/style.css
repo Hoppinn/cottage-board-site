@@ -5016,6 +5016,27 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .mb-date-games-label{font-size:11px;color:var(--muted);margin-bottom:4px;}
 .mb-date-games .taste-game-thumb{width:24px;height:24px;}
 .mb-date-games .taste-game-thumb-empty{width:24px;height:24px;}
+.meeting-recent-cards > .profile-activity-list { padding-inline: 0; gap: 8px; }
+.meeting-recent-cards .meeting-play-session { display: block; }
+.meeting-recent-cards .profile-more-wrap:not(.is-hidden) { display: grid; gap: 8px; }
+.mb-date-card--past {
+  --mb-past-text: #793e33;
+  border-color: #e6c7bd;
+  background: #faf0ec;
+}
+.mb-date-card--past :is(.mb-date-card-main strong, .mb-past-play-count) { color: var(--mb-past-text); }
+.mb-date-card--past .mb-past-group { background: #f1dfd7; color: var(--mb-past-text); overflow-wrap: anywhere; }
+.mb-date-card--past .mb-date-games { margin-top: 5px; }
+.mb-past-games { margin: 0; padding: 0; }
+.profile-activity-list .mb-past-games > li { display: block; }
+.mb-past-games .taste-game-item { box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; }
+.mb-past-games .taste-game-item::after { content: '›'; margin-left: auto; color: var(--mb-past-text); }
+.mb-past-games .mb-past-game-copy { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.mb-past-games .taste-game-name { color: var(--text); font-size: 13px; font-weight: 600; }
+.mb-past-games .mb-past-game-meta { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.meeting-recent-section .profile-review-date { white-space: normal; text-align: right; }
+.meeting-recent-section .profile-activity-item--thumb .meeting-record-open { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.meeting-recent-section .profile-activity-item--thumb .meeting-record-open span { color: inherit; overflow-wrap: anywhere; }
 .mb-date-message{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--text);white-space:pre-wrap;word-break:break-word;}
 .mb-date-message span{display:block;color:var(--muted);margin:0 0 2px;}
 .mb-planner-cta{display:block;text-align:center;font-size:12px;color:var(--green,#3a7d44);font-weight:600;padding:8px;background:#f0f7f0;border-radius:8px;text-decoration:none;margin-top:8px;}
@@ -8202,13 +8223,16 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .meeting-day-chip .mdc-count{font-size:13px;font-weight:800;color:var(--ink);}
 .meeting-day-chip.has-vote .mdc-day{color:#96522a;}
 .meeting-day-chip.has-vote .mdc-count{color:#6b3a1c;}
-.meeting-preview-card{margin-top:14px;background:#faf7f4;border-radius:10px;padding:12px 14px 0;display:flex;flex-direction:column;gap:6px;cursor:pointer;}
-.meeting-preview-card:hover{background:#f5f0eb;}
-.meeting-preview-card:active{background:#ede8e2;}
+.meeting-preview-card{margin-top:14px;background:#faf7f4;border-radius:10px;padding:12px 14px 0;display:flex;flex-direction:column;gap:6px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+@media (hover: hover){
+  .meeting-preview-card:hover:not(:has(:is(.sched-bar-item, .game-coordination-summary, button, a):hover)){background:#f5f0eb;}
+  .meeting-preview-card .game-coordination-summary:hover{border-color:var(--line-strong);}
+}
+.meeting-record-open:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
 .mpc-names{display:flex;flex-wrap:wrap;gap:5px;}
 .mpc-name{font-size:12px;background:#f0e9e0;color:#5a3520;border-radius:20px;padding:2px 9px;}
 .mpc-time{font-size:12px;color:var(--text-info);}
-.mpc-detail-btn{display:block;width:calc(100% + 28px);margin:4px -14px 0;padding:8px 0;background:none;border:none;border-top:1px solid #e8e0d8;border-radius:0 0 10px 10px;font-size:12px;color:var(--text-info);cursor:pointer;text-align:center;}
+.mpc-detail-btn{display:block;width:calc(100% + 28px);min-height:44px;margin:4px -14px 0;padding:8px 0;background:none;border:none;border-top:1px solid #e8e0d8;border-radius:0 0 10px 10px;font-size:12px;font-weight:600;color:var(--text-info);cursor:pointer;text-align:center;}
 .mpc-detail-btn:hover{color:var(--green);background:#f0ece6;}
 .mpc-detail-btn:active{color:var(--green);}
 .mpc-actions-split{display:flex;width:calc(100% + 28px);margin:4px -14px 0;}
@@ -8225,6 +8249,22 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .mwn-btn{background:none;border:none;color:var(--text-info);font-size:12px;font-weight:600;cursor:pointer;padding:4px 8px;border-radius:6px;transition:background 0.12s;}
 .mwn-btn:hover{background:var(--bg-hover,#f0ebe4);}
 .mwn-label{font-size:12px;color:var(--text-secondary);font-weight:600;}
+
+/* Only the innermost action receives the pressed outline. */
+[data-ui-pressed] {
+  background-color: #f0e5d8;
+  outline: 1px solid #bf9a7c;
+  outline-offset: -1px;
+  filter: brightness(.96);
+}
+img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
+:is(.sched-bar-name, .dd-participant-name, .pr-tag-who, .pr-rec-reviewer, .sheet-comment-nick)[data-ui-pressed] {
+  border-radius: 4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+:is(.mpc-detail-btn, .mpc-register-btn, .sched-card-detail-btn, .meeting-record-open)[data-ui-pressed],
+.game-coordination-summary[role="button"][data-ui-pressed] { background-color: #eeddce; }
 
 /* =========================
    # PC LAYOUT ENLARGEMENTS (720px+)
@@ -8425,6 +8465,9 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-session-game-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pr-rec-game-link { color: inherit; text-decoration: none; }
 .pr-rec-game-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.rp-game-open { padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rp-game-open--thumb { align-self: flex-start; flex: 0 0 auto; border-radius: 6px; }
+.rp-game-open--thumb .pr-rec-thumb { display: block; }
 .pr-session.is-open .pr-session-arrow { transform: rotate(180deg); }
 .pr-session-body { display: none; background: var(--bg); }
 .pr-session.is-open .pr-session-body { display: block; }
@@ -10016,10 +10059,18 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .notif-record-entry { margin-top: 6px; }
 .notif-inline-link.notif-record-link { display: inline-block; white-space: normal; }
 .notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
-#reviewPageHeader[hidden] { display: none; }
-.pr-focused-record > h1, .pr-focused-record > p { margin-inline: 12px; }
-.pr-focused-record > h1 { font-size: 1.5em; }
-.pr-focused-reviews { margin-top: 8px; }
+.pr-group-card.is-record-target-card,
+.pr-rec-row.is-record-target {
+  outline: 2px solid #b48161;
+  outline-offset: -2px;
+  scroll-margin-block: 36px;
+}
+.pr-rec-row.is-record-target {
+  border-radius: 8px;
+}
+.is-record-target-card:not(:has(.pr-rec-row:not(.is-record-target))) .pr-rec-row.is-record-target {
+  outline: none;
+}
 
 .record-review-open {
   display: inline-flex;
