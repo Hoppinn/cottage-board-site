@@ -194,6 +194,7 @@ async function main() {
     await secondCard.getByRole('button', { name: '이 기록에 저장' }).click();
     await secondCard.getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
     assert.equal(await homeInput.count(), 0);
+    assert.equal(await homeWrite.count(), 0);
     await page.waitForFunction(() => {
       const carousel = document.querySelector('#recentPlayBody');
       const cards = carousel.querySelectorAll('.rp-rich-card');
@@ -206,6 +207,13 @@ async function main() {
     await homeRecord.getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
     assert.match(await homeRecord.getByRole('img', { name: '사진' }).getAttribute('src'), /heavy_strategy[.]webp$/);
     assert.equal(await homeRecord.getByText(/두 번째 판에는 다른 전략/).count(), 0);
+    assert.equal(await homeRecord.locator('.record-review-open, [onclick="onOpenCommentInput(this)"]').count(), 0);
+    await page.evaluate(async () => {
+      const db = window.CottageDB;
+      const comments = await db.getRecordComments(['801']);
+      const homeReview = comments.find(comment => comment.comment_text === '홈에서 두 번째 카드에 남긴 게임평');
+      if (homeReview) await db.deleteComment(homeReview.id);
+    });
     await page.goto(route);
     await page.getByRole('button', { name: '샘플 태그 알림' }).click();
     const alert = page.locator('.notif-card-title').filter({ hasText: /기록 2개 태그/ });
@@ -226,6 +234,23 @@ async function main() {
     await detail.getByText(/52분/).waitFor();
     await detail.getByText(/마지막 라운드까지/).waitFor();
     await detail.getByText(/다음에는 다른 시작 카드를/).waitFor();
+    await page.evaluate(() => {
+      const db = window.CottageDB;
+      const getComments = db.getRecordComments;
+      const pending = [];
+      db.getRecordComments = (...args) => new Promise(resolve => pending.push({ args, resolve }));
+      window.pendingRecordReviewLoads = () => pending.length;
+      window.finishRecordReviewLoads = async () => {
+        db.getRecordComments = getComments;
+        await Promise.all(pending.map(async ({ args, resolve }) => resolve(await getComments(...args))));
+      };
+      window.refreshPlayRecordsBoard();
+    });
+    await page.waitForFunction(() => window.pendingRecordReviewLoads() === 1);
+    await page.evaluate(() => window.refreshPlayRecordsBoard());
+    await page.waitForFunction(() => window.pendingRecordReviewLoads() === 2);
+    await page.evaluate(() => window.finishRecordReviewLoads());
+    assert.equal(await detail.getByText(/다음에는 다른 시작 카드를/).count(), 1);
     assert.equal(await detail.locator('.pr-rec-row').count(), 1);
     const photo = detail.getByRole('img', { name: '사진' });
     assert.match(await photo.getAttribute('src'), /heavy_strategy\.webp$/);
@@ -264,14 +289,13 @@ async function main() {
     const added = detail.getByText('태그 알림에서 확인한 판에 남긴 게임평');
     await added.waitFor();
     assert.equal(await input.count(), 0);
-    assert.ok(await added.evaluate(el =>
-      !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.record-review-open')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    assert.equal(await detail.locator('.record-review-open, [onclick="onOpenCommentInput(this)"]').count(), 0);
     const result = await page.evaluate(async () => ({
       records: await window.CottageDB.getAllPlayRecordsForHub(),
       reviews: await window.CottageDB.getRecordComments(['801', '802']),
     }));
     assert.deepEqual(result.records, originalRecords);
-    assert.deepEqual(result.reviews.map(review => String(review.record_id)), ['801', '801', '801']);
+    assert.deepEqual(result.reviews.map(review => String(review.record_id)), ['801', '801']);
     await page.reload();
     await added.waitFor();
 
@@ -286,13 +310,11 @@ async function main() {
     await input.fill('이 판의 첫 게임평');
     await detail.getByRole('button', { name: '이 기록에 저장' }).click();
     await detail.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
-    await write.waitFor();
-    assert.equal(await firstWrite.count(), 0);
+    assert.equal(await detail.locator('.record-review-open').count(), 0);
     await page.getByRole('link', { name: '← 전체 기록 보기' }).click();
     const boardRow = page.locator('#prPanelRecords .pr-rec-row[data-id="802"]');
     await boardRow.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
-    await boardRow.getByRole('button', { name: '나도 게임평 쓰기' }).click();
-    await boardRow.getByRole('textbox', { name: '게임평' }).waitFor();
+    assert.equal(await boardRow.locator('.record-review-open, [onclick="onOpenCommentInput(this)"]').count(), 0);
 
     async function switchDemoUser(user) {
       await page.evaluate(nextUser => {
@@ -302,6 +324,11 @@ async function main() {
         window.dispatchEvent(new CustomEvent('cottage-auth-changed', { detail: { user: nextUser } }));
       }, user);
     }
+
+    const reviewedByAuthor = page.locator('#prPanelRecords .pr-rec-row[data-id="801"]');
+    await switchDemoUser({ id: '601', nickname: '바꾼 닉네임' });
+    await reviewedByAuthor.getByText(/마지막 라운드까지/).waitFor();
+    assert.equal(await reviewedByAuthor.locator('.record-review-open, [onclick="onOpenCommentInput(this)"]').count(), 0);
 
     const otherParticipant = { id: '603', nickname: '샘플 참여자' };
     await switchDemoUser(otherParticipant);
@@ -322,10 +349,12 @@ async function main() {
 
     await page.goto(route + '?view=home#recent-play');
     const otherCard = page.locator('#recentPlayBody .pr-rec-row[data-id="802"]');
-    await otherCard.locator('.record-review-open').waitFor();
+    await otherCard.getByText(/이 판의 첫 게임평/).waitFor();
+    assert.equal(await otherCard.locator('.record-review-open').count(), 0);
     await switchDemoUser(otherParticipant);
     await otherCard.locator('.record-review-open').waitFor({ state: 'detached' });
-    await secondCard.getByRole('button', { name: '나도 게임평 쓰기' }).waitFor();
+    await secondCard.getByText(/다음에는 다른 시작 카드를/).waitFor();
+    assert.equal(await secondCard.locator('.record-review-open').count(), 0);
     await otherCard.locator('.pr-rec-thumb').click();
     await page.locator('.sheet-my-record-item').first().waitFor();
     await recordsSection.getByRole('button', { name: '1건 더보기 ▾' }).click();

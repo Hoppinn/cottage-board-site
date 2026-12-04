@@ -602,6 +602,7 @@
   // loadRecords가 "불러오는 중"으로 DOM을 지우기 전에 _saveViewState 결과를 여기 담아두고,
   // 재렌더가 끝나는 renderRecords 끝에서 _restoreViewState로 되살린다(동기 편집 경로가 쓰는 것과 같은 헬퍼).
   let _pendingBoardState = null;
+  let latestRecordsLoad = 0;
 
   async function loadRecords() {
     if (recordsLoaded && recordsData !== null) {
@@ -609,6 +610,7 @@
       return;
     }
     recordsLoaded = true;
+    const load = ++latestRecordsLoad;
     const panel = document.getElementById('prPanelRecords');
     panel.innerHTML = '<p class="pr-empty">불러오는 중...</p>';
 
@@ -619,19 +621,22 @@
           : window.CottageDB.getAllPlayRecordsForHub(),
         window.CottageDB?.getAllProfiles?.() || Promise.resolve([]),
       ]);
-      recordsData = _recs;
-      _profileNickMap = buildPlayParticipantNickMap(_profiles);
-      // (014) 각 기록에 매인 남의 게임평을 한 번에 로드 — 기록 id로 묶어 buildSessionBody가 읽는다.
-      _recordCommentsMap = new Map();
+      if (load !== latestRecordsLoad) return;
+      // 기록과 게임평을 함께 반영해 겹친 새로고침에서 댓글이 섞이지 않게 한다.
+      const commentsByRecord = new Map();
       try {
         const _recIds = (_recs || []).map(r => r.id).filter(id => id != null);
         const _rComments = await window.CottageDB?.getRecordComments?.(_recIds) || [];
         for (const c of _rComments) {
           const k = String(c.record_id);
-          if (!_recordCommentsMap.has(k)) _recordCommentsMap.set(k, []);
-          _recordCommentsMap.get(k).push(c);
+          if (!commentsByRecord.has(k)) commentsByRecord.set(k, []);
+          commentsByRecord.get(k).push(c);
         }
       } catch (e) { console.error('[loadRecords:recordComments]', e); }
+      if (load !== latestRecordsLoad) return;
+      recordsData = _recs;
+      _profileNickMap = buildPlayParticipantNickMap(_profiles);
+      _recordCommentsMap = commentsByRecord;
       const _uid = String(window.getKakaoUser?.()?.id || '');
       const _myNick = window.getKakaoUser?.()?.nickname?.toLowerCase() || '';
       const _mySorted = _uid ? (recordsData || [])
@@ -658,6 +663,7 @@
       }
       renderRecords(recordsData);
     } catch (err) {
+      if (load !== latestRecordsLoad) return;
       console.error(err);
       recordsLoaded = false;
       recordsData = null;
@@ -716,11 +722,11 @@
     if (res?.error) { alert('게임평 삭제에 실패했어요.'); return; }
     const k = String(p.dataset.recordId);
     if (_recordCommentsMap.has(k)) _recordCommentsMap.set(k, _recordCommentsMap.get(k).filter(c => String(c.id) !== String(p.dataset.commentId)));
-    const reviews = p.parentElement;
-    p.remove();   // 그 줄만 제거 — 전체 재렌더 안 함
-    if (!reviews.querySelector('.pr-rec-review')) {
-      const action = reviews.querySelector('.record-review-open');
-      if (action) action.textContent = '첫 게임평 쓰기';
+    p.remove();
+    if (recordsData) {
+      const panel = document.getElementById('prPanelRecords');
+      _pendingBoardState = _saveViewState(panel);
+      renderRecords(recordsData);
     }
   }
   // 인라인 수정 — 게임평 텍스트를 그 자리에서 textarea로. 저장 시 updateComment 후 그 줄만 갱신.
@@ -776,8 +782,13 @@
       if (action) action.insertAdjacentHTML('beforebegin', html);
       else main.insertAdjacentHTML('beforeend', html);
       const review = action ? action.previousElementSibling : main.lastElementChild;
-      const button = action?.querySelector('.record-review-open');
-      if (button) button.textContent = '나도 게임평 쓰기';
+      if (user?.id && String(comment.user_id) === String(user.id)) {
+        action?.remove();
+        row.querySelector('[onclick="onOpenCommentInput(this)"]')?.remove();
+      } else {
+        const button = action?.querySelector('.record-review-open');
+        if (button) button.textContent = '나도 게임평 쓰기';
+      }
       _bindLinkedReview(review);
       void window.CottageAchievements?.hydrateIdentityIcons?.(review);
     });
@@ -1686,7 +1697,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         const linkedComments = _recordCommentsMap.get(String(r.id)) || [];
         const linkedHtml = linkedComments.map(c => _linkedReviewHtml(c, r.id, user)).join('');
         const canContribute = canWriteRecordReview(r, user, _profileNickMap);
-        const reviewAction = canContribute ? buildRecordReviewAction(r, linkedComments) : '';
+        const reviewAction = buildRecordReviewAction(r, linkedComments, user, _profileNickMap);
         const photoUrls = parsePhotoUrls(r.photo_url);
         const canDelPhoto = photoUrls.length && (isMine || window.isOwner?.());
         const photoHtml = buildPhotoHtml(photoUrls, r.id, canDelPhoto);

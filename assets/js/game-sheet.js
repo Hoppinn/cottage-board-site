@@ -2144,7 +2144,12 @@ function getOrCreateCommentModal() {
   return modal;
 }
 
-function buildRecordReviewAction(record, linkedComments) {
+function buildRecordReviewAction(record, linkedComments, user, profileNickMap) {
+  if (!canWriteRecordReview(record, user, profileNickMap)) return '';
+  const userId = String(user.id);
+  const hasOwnReview = (isPlayRecordAuthor(record, userId, profileNickMap) && record.review_text?.trim()) ||
+    linkedComments.some(comment => String(comment.user_id || '') === userId && comment.comment_text?.trim());
+  if (hasOwnReview) return '';
   const hasReview = record.review_text?.trim() || linkedComments.some(comment => comment.comment_text?.trim());
   return `<div class="record-review-action" data-record-id="${window.escH(record.id)}">
     <button class="record-review-open" type="button" aria-expanded="false" onclick="onOpenRecordReview(this)">${hasReview ? '나도 게임평 쓰기' : '첫 게임평 쓰기'}</button>
@@ -2163,7 +2168,7 @@ function onOpenRecordReview(button) {
   });
 }
 
-function openRecordReviewForm(action, onClose, { firstReviewOnly = false } = {}) {
+function openRecordReviewForm(action, onClose) {
   const form = document.createElement('form');
   form.className = 'record-review-form';
   form.innerHTML = `
@@ -2228,10 +2233,10 @@ function openRecordReviewForm(action, onClose, { firstReviewOnly = false } = {})
         const people = buildPlayParticipantNickMap(profiles);
         if (!canWriteRecordReview(record, user, people)) {
           errorMessage = '기록 작성자와 이 판에 태그된 참여자만 게임평을 쓸 수 있어요.';
-        } else if (firstReviewOnly && (
+        } else if (
           (isPlayRecordAuthor(record, userId, people) && record.review_text?.trim()) ||
           (await window.CottageDB.getRecordComments([recordId], { userId })).length
-        )) {
+        ) {
           errorMessage = '이미 이 판에 게임평을 남겼어요. 게임평 목록에서 수정할 수 있어요.';
         } else if (String(window.getKakaoUser?.()?.id || '') !== userId) {
           errorMessage = '로그인 상태가 바뀌었어요. 다시 로그인해 주세요.';
@@ -2252,6 +2257,7 @@ function openRecordReviewForm(action, onClose, { firstReviewOnly = false } = {})
     }
 
     closeForm();
+    action.remove();
     if (result.id) {
       try { saveMyCommentId(result.id); } catch (error) { console.warn('[게임평 작성자 표시]', error); }
       window.addRecordCommentToBoard?.(recordId, {
@@ -2341,7 +2347,7 @@ function onChooseReviewRecord(button) {
           picker.replaceChildren();
           button.disabled = false;
           button.focus({ preventScroll: true });
-        }, { firstReviewOnly: true });
+        });
       };
 
       status.textContent = recordChoices.length

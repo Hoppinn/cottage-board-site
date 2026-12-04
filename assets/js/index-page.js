@@ -1457,7 +1457,7 @@ async function initRecentPlay() {
                 ${playerHtml}
                 ${metaHtml}
                 ${reviewHtml}${linkedHtml}
-                ${canWriteRecordReview(r, _me, profileNickMap) ? buildRecordReviewAction(r, linkedComments) : ''}
+                ${buildRecordReviewAction(r, linkedComments, _me, profileNickMap)}
               </div>
             </div>
             ${photoHtml}
