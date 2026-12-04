@@ -181,7 +181,20 @@
         root.innerHTML = recordBackLink + '<p class="pr-empty">해당 플레이 기록을 찾을 수 없어요.</p>';
         return;
       }
-      document.title = '플레이 기록 상세 | 코티지보드';
+      const meetingDate = params.get('meetingDate') ?? hashParams.get('meetingDate');
+      const meetingGroup = params.get('meetingGroup') ?? hashParams.get('meetingGroup');
+      if (meetingGroup && /^\d{4}-\d{2}-\d{2}$/.test(meetingDate || '') && Number.isFinite(Date.parse(meetingDate))) {
+        const sessionId = params.get('meetingId') ?? hashParams.get('meetingId');
+        meetingContext = {
+          date: meetingDate,
+          groupName: meetingGroup,
+          sessionId: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sessionId || '') ? sessionId : '',
+          label: params.get('meetingLabel') ?? hashParams.get('meetingLabel') ?? '',
+          recordIds: (params.get('meetingRecords') ?? hashParams.get('meetingRecords') ?? '')
+            .split(',').filter(id => /^\d+$/.test(id)).slice(0, 100),
+        };
+      }
+      document.title = meetingContext ? '모임 기록 | 코티지보드' : '플레이 기록 상세 | 코티지보드';
       if (headerEl) headerEl.hidden = true;
       root.innerHTML = '<div id="prPanelRecords" class="pr-panel is-active"></div>';
       loadRecords();
@@ -519,6 +532,8 @@
   let recordsData = null;
   let currentView = 'date';
   let focusedRecordId = '';
+  let meetingContext = null;
+  let meetingTargetShown = false;
   const recordBackLink = '<p><a href="?tab=records">← 전체 기록 보기</a></p>';
   // 회원 전체의 현재 닉네임·본명 → userId. loadRecords에서 1회 채운다(renderRecords는 7곳에서 불리는
   // 동기 재렌더라 그 안에서 조회하면 안 됨). 참여자 태그 클릭 진입점이 이 맵을 쓴다.
@@ -539,6 +554,20 @@
   let _pendingBoardState = null;
   let latestRecordsLoad = 0;
 
+  async function loadFocusedRecords() {
+    const db = window.CottageDB;
+    if (meetingContext) {
+      try {
+        const records = await db.getMeetingPlayRecords(meetingContext);
+        if (records.some(record => String(record.id) === focusedRecordId)) return records;
+      } catch (error) {
+        console.error('[loadFocusedRecords:meeting]', error);
+      }
+    }
+    const record = await db.getPlayRecordById(focusedRecordId);
+    return record ? [record] : [];
+  }
+
   async function loadRecords() {
     if (recordsLoaded && recordsData !== null) {
       renderRecords(recordsData);
@@ -552,7 +581,7 @@
     try {
       const [_recs, _profiles] = await Promise.all([
         focusedRecordId
-          ? window.CottageDB.getPlayRecordById(focusedRecordId).then(record => record ? [record] : [])
+          ? loadFocusedRecords()
           : window.CottageDB.getAllPlayRecordsForHub(),
         window.CottageDB?.getAllProfiles?.() || Promise.resolve([]),
       ]);
@@ -970,7 +999,15 @@
     }
 
     let contentHtml;
-    if (focusedRecordId) {
+    if (meetingContext) {
+      const { date, groupName, label } = meetingContext;
+      const caption = [formatKstDateWithDay(date), label].filter(Boolean).join(' · ');
+      contentHtml = `<section class="pr-focused-record pr-meeting-records" aria-label="모임 기록">
+        <h1>${escH(groupName)}</h1>
+        <p>${escH(caption)}</p>
+        ${buildSessionBody(_byEntryOrderAsc(data), user, new Map(), groupName)}
+      </section>`;
+    } else if (focusedRecordId) {
       const record = data[0];
       const date = window.CottageDB.playRecordSortDate(record);
       contentHtml = `<section class="pr-focused-record" aria-label="플레이 기록 상세">
@@ -987,6 +1024,16 @@
     }
 
     panel.innerHTML = toggleHtml + contentHtml;
+    if (meetingContext) {
+      const target = panel.querySelector(`.pr-rec-row[data-id="${focusedRecordId}"]`);
+      if (target) {
+        target.classList.add('is-meeting-target');
+        if (!meetingTargetShown) {
+          meetingTargetShown = true;
+          requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest' }));
+        }
+      }
+    }
     // The first asynchronous data render must settle the default month after
     // records exist. Restored editing state remains authoritative on later renders.
     if (!_restoreState && currentView === 'date') {

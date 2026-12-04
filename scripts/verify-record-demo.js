@@ -746,6 +746,7 @@ async function main() {
         { game_id: '199792', played_at: null, created_at: '2026-11-30T11:00:00Z', group_name: null },
         { game_id: '438442', played_at: null, created_at: '2026-11-27T11:00:00Z', group_name: '날짜 미입력 모임' },
         { game_id: '199792', played_at: null, created_at: '2026-11-27T12:00:00Z', group_name: '날짜 미입력 모임', user_id: '601', nickname: '첫 번째 기록자', player_count: 2, player_names: '첫 번째 기록자, 테스트회원', play_time_min: 45 },
+        { game_id: '199792', played_at: '2026-11-29', group_name: '코티지보드 동호회', user_id: '602', nickname: '두 번째 기록자' },
       ].map((record, index) => ({ id: 803 + index, user_id: '501', nickname: '테스트회원', ...record }));
       const inserted = await window.fetch(recordsUrl, { method: 'POST', body: JSON.stringify(fixtures) });
       if (!inserted.ok) throw new Error('Could not seed the board fixtures');
@@ -777,21 +778,29 @@ async function main() {
     assert.equal(await missingInfo.locator('.profile-activity-item').count(), 1);
     assert.ok(await missingInfo.getByText('11월 30일 (등록일 기준)', { exact: true }).isVisible());
     const boardUrl = page.url();
-    const recordDialog = page.getByRole('dialog', { name: '플레이 기록 상세' });
-    for (const [session, selector, recordId] of [
-      [afternoon, '.taste-game-name', '802'],
-      [morning, 'img', '801'],
-      [missingInfo, '.meeting-record-open span', '807'],
+    for (const [session, selector, recordId, dialogTitle, expectedIds] of [
+      [afternoon, '.taste-game-name', '802', '모임 기록', ['802']],
+      [morning, 'img', '801', '모임 기록', ['801']],
+      [sessions.filter({ hasText: '회차 미확인' }), '.taste-game-name', '806', '모임 기록', ['806']],
+      [savedGroup, '[data-record-id="804"] .taste-game-name', '804', '모임 기록', ['803', '804', '810']],
+      [registrationGroup, '[data-record-id="809"] .taste-game-name', '809', '모임 기록', ['808', '809']],
+      [missingInfo, '.meeting-record-open span', '807', '플레이 기록 상세', ['807']],
     ]) {
       await session.locator(selector).click();
+      const recordDialog = page.getByRole('dialog', { name: dialogTitle, exact: true });
       await recordDialog.waitFor();
       const meetingPlayDetail = recordDialog.frameLocator('iframe').locator('#prPanelRecords');
-      await meetingPlayDetail.locator(`.pr-rec-row[data-id="${recordId}"]`).waitFor();
-      assert.equal(await meetingPlayDetail.locator('.pr-rec-row').count(), 1);
+      const target = meetingPlayDetail.locator(`.pr-rec-row[data-id="${recordId}"]`);
+      await target.waitFor();
+      assert.deepEqual((await meetingPlayDetail.locator('.pr-rec-row').evaluateAll(rows => rows.map(row => row.dataset.id))).sort(), expectedIds);
+      if (dialogTitle === '모임 기록') {
+        assert.ok(await target.evaluate(row => row.classList.contains('is-meeting-target')));
+        assert.equal(await meetingPlayDetail.locator('.is-meeting-target').count(), 1);
+      }
       assert.equal(page.url(), boardUrl);
-      await recordDialog.getByRole('button', { name: '플레이 기록 상세 닫기' }).click();
+      await recordDialog.getByRole('button', { name: `${dialogTitle} 닫기` }).click();
       await recordDialog.waitFor({ state: 'detached' });
-      assert.ok(await session.getByRole('button').evaluate(el => el === document.activeElement));
+      assert.ok(await session.locator(`[data-record-id="${recordId}"]`).evaluate(el => el === document.activeElement));
       assert.ok(await meetingHistory.isVisible());
     }
 

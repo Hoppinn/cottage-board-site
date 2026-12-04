@@ -2357,6 +2357,7 @@ window._cottageSess = (function () {
     getProfileSnapshot,
     getAllPlayRecordsForHub,
     getPlayRecordById,
+    getMeetingPlayRecords,
     playRecordSortDate,
     getUserAchievements,
     grantAchievement,
@@ -2501,6 +2502,31 @@ window._cottageSess = (function () {
       .maybeSingle();
     if (error) throw error;
     return data;
+  }
+
+  async function getMeetingPlayRecords({ sessionId, date, groupName, recordIds }) {
+    const select = () => db.from('game_play_records').select(`${playRecordHubColumns}, meeting_link:play_meeting_records(session_id)`);
+    const matchesUnlinkedMeeting = record => record.group_name?.trim() === groupName &&
+      playRecordSortDate(record) === date && !record.meeting_link?.session_id && !record.meeting_link?.length;
+    if (sessionId) {
+      const { data: links, error } = await db.from('play_meeting_records')
+        .select('record_id').eq('session_id', sessionId);
+      if (error) throw error;
+      const linkedIds = new Set((links || []).map(link => String(link.record_id)));
+      const ids = [...new Set([...linkedIds, ...recordIds])];
+      if (!ids.length) return [];
+      const { data, error: recordsError } = await select().in('id', ids);
+      if (recordsError) throw recordsError;
+      return (data || []).filter(record => linkedIds.has(String(record.id)) || matchesUnlinkedMeeting(record));
+    }
+
+    const nextDay = new Date(Date.parse(date + 'T00:00:00Z') + 86400000).toISOString();
+    const [played, registered] = await Promise.all([
+      select().eq('played_at', date),
+      select().is('played_at', null).gte('created_at', date + 'T00:00:00Z').lt('created_at', nextDay),
+    ]);
+    if (played.error || registered.error) throw played.error || registered.error;
+    return [...(played.data || []), ...(registered.data || [])].filter(matchesUnlinkedMeeting);
   }
 
   // 플레이기록 허브용 — 모든 기록 조회 (200건, played_at/created_at 정렬)

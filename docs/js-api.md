@@ -90,6 +90,7 @@ return data || [];
 | `getAllPlayRecordsForHistory(limit)` | 모임별 기록 전체 조회 |
 | `getAllPlayRecordsForHub(limit)` | 기록 허브 전체 조회(기본 200). **반환 순서는 `playRecordSortDate` 기준 내림차순이 보장된다** — DB 정렬만으로는 `played_at NULL`이 선두를 점유하므로 반환 전 재정렬한다 |
 | `getPlayRecordById(id)` | 플레이 기록 ID 한 건의 허브용 필드를 조회한다. 조회 결과가 없으면 `null`, 조회 실패는 오류를 전달한다. |
+| `getMeetingPlayRecords({ sessionId, date, groupName, recordIds })` | 모임 기록 모달의 판 목록을 조회한다. 모임 ID가 있으면 연결된 판과 카드에서 함께 표시한 판을 조회한다. ID가 없으면 표시 날짜와 모임명이 일치하고 별도 모임에 연결되지 않은 판을 조회한다. |
 | `playRecordSortDate(rec)` | 기록의 정렬·표시 기준 날짜 = `played_at ?? created_at의 날짜부분`. 🚨 **플레이기록을 날짜순으로 다룰 땐 반드시 이걸 쓴다** — `played_at`은 NULL일 수 있고(2026-07-21 실측 70행 중 8건), Postgres는 `DESC`에서 NULL을 **맨 앞**에 둔다. 각자 폴백을 재구현하면 화면마다 다른 「최신」이 나온다 |
 | `getGamePlayCount(gameId)` | 게임 플레이 건수. `gameId` 배열 지원 |
 | `getPlayHighlights(gameId)` | 플레이 하이라이트. `gameId` 배열 지원 |

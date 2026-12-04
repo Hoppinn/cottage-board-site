@@ -5026,7 +5026,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 }
 .mb-date-card--past :is(.mb-date-card-main strong, .mb-past-play-count) { color: var(--mb-past-text); }
 .mb-date-card--past .mb-past-group { background: #f1dfd7; color: var(--mb-past-text); overflow-wrap: anywhere; }
-.mb-date-card--past .mb-date-games { margin-top: 12px; }
+.mb-date-card--past .mb-date-games { margin-top: 5px; }
 .mb-past-games { margin: 0; padding: 0; }
 .profile-activity-list .mb-past-games > li { display: block; }
 .mb-past-games .taste-game-item { box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; }
@@ -10062,6 +10062,12 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 #reviewPageHeader[hidden] { display: none; }
 .pr-focused-record > h1, .pr-focused-record > p { margin-inline: 12px; }
 .pr-focused-record > h1 { font-size: 1.5em; }
+.pr-meeting-records .pr-rec-row.is-meeting-target {
+  outline: 2px solid #b48161;
+  outline-offset: -2px;
+  border-radius: 8px;
+  scroll-margin-block: 36px;
+}
 .pr-focused-reviews { margin-top: 8px; }
 
 .record-review-open {
