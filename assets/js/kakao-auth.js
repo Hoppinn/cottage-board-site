@@ -3063,14 +3063,23 @@ const introVoucherCardHtml = _introVoucher
   const _recentMeetingRows = [..._recentMeetings.values()].sort((a, b) =>
     b.meeting_date.localeCompare(a.meeting_date) || (b.starts_at || '').localeCompare(a.starts_at || ''));
   const _recentMeetingHtml = meeting => {
-    const context = [meeting.starts_at?.slice(0, 5), meeting.session_label].filter(Boolean).join(' · ');
-    const dateLabel = fmt(meeting.meeting_date + 'T00:00:00');
+    const date = new Date(meeting.meeting_date + 'T00:00:00');
+    const dateLabel = `${date.getMonth() + 1}/${date.getDate()}(${'일월화수목금토'[date.getDay()]})`;
+    const context = [meeting.group_name, meeting.starts_at?.slice(0, 5), meeting.session_label].filter(Boolean).join(' · ');
     return `<li class="meeting-play-session">
-      <details>
-        <summary>${escH(meeting.group_name)} <span>${escH([dateLabel, context, `${meeting.plays.length}판`].filter(Boolean).join(' · '))}</span></summary>
-        <ul>${meeting.plays.map(play => {
+      <details class="mb-date-card mb-date-card--past">
+        <summary>
+          <span class="mb-date-card-head">
+            <strong><time datetime="${escH(meeting.meeting_date)}" aria-label="${escH(fmt(date))}">${escH(dateLabel)}</time></strong>
+            <span class="mb-past-play-count">${meeting.plays.length}판</span>
+          </span>
+          <span class="mb-past-group">${escH(context)}</span>
+        </summary>
+        <ul class="mb-date-games mb-past-games">${meeting.plays.map(play => {
           const id = encodeURIComponent(play.id);
-          return `<li><a class="profile-game-link" href="/pages/game/game-reviews.html?record=${id}#record=${id}">${escH(getGameName(play.game_id) || '플레이 기록')}</a></li>`;
+          const thumbnail = window.gameData?.[_getGameKeyById(play.game_id)]?.images?.thumbnail;
+          const thumb = thumbnail ? `<img class="taste-game-thumb" src="${escH(thumbnail)}" width="24" height="24" loading="lazy" alt="">` : '<span class="taste-game-thumb-empty" aria-hidden="true"></span>';
+          return `<li><a class="taste-game-item taste-game-item--clickable" href="/pages/game/game-reviews.html?record=${id}#record=${id}">${thumb}<span class="taste-game-name">${escH(getGameName(play.game_id) || '플레이 기록')}</span></a></li>`;
         }).join('')}</ul>
       </details>
     </li>`;
@@ -3097,7 +3106,7 @@ const introVoucherCardHtml = _introVoucher
       </div>
     </section>
     <section class="meeting-board-section meeting-recent-section">
-      <div class="profile-activity-group">
+      <div class="profile-activity-group${_recentMeetingRows.length ? ' meeting-recent-linked' : ''}">
         <div class="taste-section-label meeting-recent-header">최근 참여${_recentMeetingRows.length ? ` · ${_recentMeetingRows.length}회` : ''}</div>
         ${_recentMeetingRows.length ? _openActivityList(buildActivityList(_recentMeetingRows, _recentMeetingHtml)) : ''}
         ${!_recentPlays.length ? _emptyList('아직 모임 참여 기록이 없어요') : ''}

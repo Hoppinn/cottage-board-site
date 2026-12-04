@@ -4581,17 +4581,6 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .profile-activity-group{margin-top:14px;}
 .profile-activity-header{display:flex;align-items:center;background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700;color:var(--text);gap:6px;position:sticky;top:0;z-index:5;}
 .meeting-recent-header{display:flex;align-items:center;gap:6px;}
-.meeting-recent-section .meeting-play-session { display: block; }
-.meeting-play-session details {
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-}
-.meeting-play-session summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
-.meeting-play-session summary span { padding-left: 4px; font-weight: normal; }
-.meeting-play-session ul { margin: 0; padding: 0 0 8px 12px; }
-.meeting-play-session a { padding: 6px 0; }
 .profile-activity-count{font-size:11px;font-weight:400;color:var(--muted);margin-right:auto;}
 .profile-section-more-btn,.profile-activity-header .profile-more-btn,.meeting-recent-header .profile-more-btn,.profile-char-toggle-btn,.profile-title-toggle-btn,.profile-codex-toggle-btn,.profile-ach-toggle-btn,.profile-codex-more-btn,.taste-more-btn,.pr-session-toggle,.pr-month-toggle,.pr-sub-toggle,.pr-dates-more-btn{margin-left:auto;flex-shrink:0;background:none;border:none;color:var(--green);font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:6px 4px;white-space:nowrap;line-height:1;text-decoration:none;}
 .profile-section-more-btn:hover,.profile-activity-header .profile-more-btn:hover,.meeting-recent-header .profile-more-btn:hover,.profile-char-toggle-btn:hover,.profile-title-toggle-btn:hover,.profile-codex-toggle-btn:hover,.profile-ach-toggle-btn:hover,.profile-codex-more-btn:hover,.taste-more-btn:hover,.pr-session-toggle:hover,.pr-month-toggle:hover,.pr-sub-toggle:hover,.pr-dates-more-btn:hover{text-decoration:none;color:var(--green);}
@@ -5027,6 +5016,44 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .mb-date-games-label{font-size:11px;color:var(--muted);margin-bottom:4px;}
 .mb-date-games .taste-game-thumb{width:24px;height:24px;}
 .mb-date-games .taste-game-thumb-empty{width:24px;height:24px;}
+.meeting-recent-linked > .profile-activity-list { padding-inline: 0; gap: 8px; }
+.meeting-recent-linked .meeting-play-session { display: block; }
+.mb-date-card--past {
+  --mb-past-edge: #e6c7bd;
+  --mb-past-text: #793e33;
+  padding: 0;
+  border-color: var(--mb-past-edge);
+  background: #faf0ec;
+}
+.mb-date-card--past > summary {
+  display: block;
+  padding: 11px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.mb-date-card--past > summary::-webkit-details-marker { display: none; }
+.mb-date-card--past .mb-date-card-head { color: var(--mb-past-text); }
+.mb-date-card--past .mb-past-play-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mb-past-text);
+}
+.mb-past-play-count::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.mb-date-card--past[open] .mb-past-play-count::after { transform: translateY(2px) rotate(225deg); }
+.mb-date-card--past .mb-past-group { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.mb-past-games { margin: 0 12px; padding: 4px 0; border-top: 1px solid var(--mb-past-edge); }
+.profile-activity-list .mb-past-games > li { display: block; }
+.mb-past-games .taste-game-item { min-height: 42px; border: 0; color: var(--text); text-decoration: none; }
+.mb-past-games .taste-game-item::after { content: '›'; margin-left: auto; color: var(--mb-past-text); }
+.mb-past-games .taste-game-name { color: var(--text); overflow-wrap: anywhere; }
 .mb-date-message{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--text);white-space:pre-wrap;word-break:break-word;}
 .mb-date-message span{display:block;color:var(--muted);margin:0 0 2px;}
 .mb-planner-cta{display:block;text-align:center;font-size:12px;color:var(--green,#3a7d44);font-weight:600;padding:8px;background:#f0f7f0;border-radius:8px;text-decoration:none;margin-top:8px;}
