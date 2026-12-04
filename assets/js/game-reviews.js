@@ -990,9 +990,16 @@
       const target = panel.querySelector(`.pr-rec-row[data-id="${focusedRecordId}"]`);
       if (target) {
         target.classList.add('is-record-target');
+        const card = target.closest('.pr-group-card');
+        card?.classList.add('is-record-target-card');
         if (!recordTargetShown && currentView === 'date') {
           recordTargetShown = true;
-          requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest', behavior: 'instant' }));
+          const scrollToCard = card?.querySelector('.pr-rec-row') === target;
+          const scrollTarget = scrollToCard ? card : target;
+          requestAnimationFrame(() => scrollTarget.scrollIntoView({
+            block: scrollToCard ? 'start' : 'nearest',
+            behavior: 'instant',
+          }));
         }
       }
     }

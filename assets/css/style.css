@@ -10059,11 +10059,17 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .notif-record-entry { margin-top: 6px; }
 .notif-inline-link.notif-record-link { display: inline-block; white-space: normal; }
 .notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
+.pr-group-card.is-record-target-card,
 .pr-rec-row.is-record-target {
   outline: 2px solid #b48161;
   outline-offset: -2px;
-  border-radius: 8px;
   scroll-margin-block: 36px;
+}
+.pr-rec-row.is-record-target {
+  border-radius: 8px;
+}
+.is-record-target-card:not(:has(.pr-rec-row:not(.is-record-target))) .pr-rec-row.is-record-target {
+  outline: none;
 }
 
 .record-review-open {

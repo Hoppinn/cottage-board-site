@@ -796,6 +796,21 @@ async function main() {
       await target.waitFor();
       assert.ok(await frame.getByRole('button', { name: '기록 보기', exact: true }).isVisible());
       assert.equal(await recordPanel.locator('.is-record-target').count(), 1);
+      const highlightedCard = openDate.locator('.pr-group-card.is-record-target-card');
+      assert.equal(await highlightedCard.count(), 1);
+      assert.equal(await highlightedCard.locator(`.is-record-target[data-id="${recordId}"]`).count(), 1);
+      assert.equal(await highlightedCard.evaluate(card => getComputedStyle(card).outlineWidth), '2px');
+      assert.ok(await highlightedCard.locator('.pr-moim-header-label').isVisible());
+      const otherRows = await highlightedCard.locator('.pr-rec-row:not(.is-record-target)').count();
+      assert.equal(await target.evaluate(row => getComputedStyle(row).outlineStyle), otherRows ? 'solid' : 'none');
+      if (await target.evaluate(row => row.closest('.pr-group-card').querySelector('.pr-rec-row') === row)) {
+        const headerOnScreen = await highlightedCard.locator('.pr-moim-header-label').evaluate(async heading => {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          const bounds = heading.getBoundingClientRect();
+          return bounds.top >= 0 && bounds.bottom <= innerHeight;
+        });
+        assert.ok(headerOnScreen);
+      }
       assert.ok(await recordPanel.locator('.pr-sub-session:not(.is-open)').count() > 0);
       for (const id of nearbyIds) assert.ok(await openDate.locator(`.pr-rec-row[data-id="${id}"]`).isVisible());
       assert.equal(page.url(), boardUrl);
