@@ -6614,6 +6614,9 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   border-radius:14px;
   padding:20px;
   width:min(90vw,400px);
+  max-height:100%;
+  overflow-y:auto;
+  box-sizing:border-box;
   display:flex;
   flex-direction:column;
   gap:10px;
@@ -6708,9 +6711,64 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   cursor:pointer;
   flex-shrink:0;
 }
-.sheet-play-group-name-wrap{
-  margin-top:4px;
+.play-record-group .sheet-play-group-check-label { min-height: 32px; }
+.play-record-group { min-width: 0; }
+.play-record-group-toggle,
+.play-record-group-choices > button {
+  min-height: 40px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--green);
+  cursor: pointer;
 }
+.play-record-group-toggle {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding-inline-end: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--cream);
+}
+.play-record-group-toggle:not(:disabled)::after {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 12px;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-70%) rotate(45deg);
+  content: "";
+}
+.play-record-group-choices {
+  max-height: 168px;
+  overflow-y: auto;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card-bg, #fff);
+}
+.play-record-group-choices > button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.play-record-group-choices > button + button { border-top: 1px solid var(--line-soft); }
+.play-record-group-choices > button:hover,
+.play-record-group-choices > button:focus-visible { background: var(--cream); }
+.play-record-group-choices > p { margin: 8px 10px; font-size: 13px; }
+.play-record-group-manual { margin: 6px 0 0; }
+.play-record-group-manual[hidden] { display: none; }
+.play-record-group-error { margin: 0; color: var(--text-dark); font-size: 13px; }
 
 /* ── 동호회 서브페이지 공통 ─────────────────────────────── */
 .club-breadcrumb{
@@ -8192,27 +8250,113 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 /* input form */
 .pr-field-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; display: block; }
 .pr-reward-note { display: table; max-width: 100%; margin: 0 auto 10px; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--cream); color: var(--green); font-size: 12px; font-weight: 700; line-height: 1.45; text-align: center; }
-.pr-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
-.pr-meta-grid input { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 14px; font-family: inherit; background: var(--card-bg,#fff); width: 100%; box-sizing: border-box; }
+.pr-meta-grid { --pr-meta-gap: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pr-meta-gap); margin-bottom: 14px; }
+.pr-meta-grid > :first-child { min-width: 0; }
+.pr-meta-grid input[type="date"] { min-height: 40px; }
+.pr-meta-grid .play-record-group-manual:not([hidden]) {
+  width: calc(200% + var(--pr-meta-gap));
+  margin-inline-start: calc(-100% - var(--pr-meta-gap));
+}
+.pr-meta-grid input:not([type="checkbox"]) { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 14px; font-family: inherit; background: var(--card-bg,#fff); width: 100%; box-sizing: border-box; }
 .pr-add-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; background: var(--green); color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-size: 14px; font-weight: 700; cursor: pointer; margin-bottom: 12px; }
 .pr-add-btn:hover { opacity: 0.85; }
 .pr-game-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .pr-game-row { background: var(--card-bg,#fff); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
 .pr-row-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-.pr-row-head input { flex: 1; border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 14px; font-family: inherit; background: var(--bg); }
+.pr-game-row > .pr-detail-grid + .pr-row-head,
+.sheet-play-modal-box > .pr-detail-grid + .pr-detail-grid {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.pr-row-head .pr-autocomplete-wrap { min-width: 0; }
+.pr-row-head .pr-game-name {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+}
+.pr-row-head .pr-game-name:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
 .pr-rm-btn { background: none; border: none; font-size: 18px; color: var(--muted); cursor: pointer; padding: 2px 6px; flex-shrink: 0; }
 .pr-rm-btn:hover { color: #c0392b; }
 .pr-same-as-above-btn { font-size: 11px; color: var(--green); background: #f5ede6; border: 1px solid #d4a98a; border-radius: 6px; padding: 3px 10px; cursor: pointer; margin-bottom: 6px; font-family: inherit; }
 .pr-same-as-above-btn:hover { background: #ecddd4; }
 /* '최신 기록' 드롭다운 — 최근 세팅 직접 선택(순회 오버슈트 방지). 자동완성 목록 톤에 맞춤 */
-.pr-last-record-wrap { position: relative; display: inline-block; margin-bottom: 6px; }
+.pr-last-record-wrap { margin-bottom: 6px; }
+.pr-game-row:first-child > .pr-copy-above-btn,
+.pr-game-row:not(:first-child) > .pr-last-record-wrap { display: none; }
 .pr-last-record-wrap .pr-same-as-above-btn { margin-bottom: 0; }
-.pr-last-record-menu { position: absolute; top: calc(100% + 2px); left: 0; min-width: 200px; max-width: min(340px, 92vw); background: var(--card-bg,#fff); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,0.12); z-index: 200; max-height: 200px; overflow-y: auto; }
+.pr-last-record-menu { margin-top: 4px; background: var(--card-bg,#fff); border: 1px solid var(--border); border-radius: 6px; max-height: 200px; overflow-y: auto; }
+.pr-last-record-menu > p { margin: 8px 10px; font-size: 12px; }
 .pr-last-record-menu[hidden] { display: none; }
-.pr-last-record-item { display: block; width: 100%; text-align: left; padding: 7px 10px; font-size: 12px; line-height: 1.35; cursor: pointer; color: var(--text); background: none; border: none; border-bottom: 1px solid var(--border); font-family: inherit; white-space: normal; word-break: break-word; }
+.pr-last-record-item { display: block; width: 100%; text-align: left; padding: 7px 10px; font-size: 12px; line-height: 1.35; cursor: pointer; color: var(--text); background: none; border: none; border-bottom: 1px solid var(--border); font-family: inherit; white-space: normal; overflow-wrap: anywhere; }
 .pr-last-record-item:last-child { border-bottom: none; }
 .pr-last-record-item:hover { background: var(--bg); }
-.pr-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pr-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.play-record-count-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--cream);
+  color: var(--green);
+  font-size: 14px;
+  cursor: pointer;
+}
+.play-record-count-toggle::-webkit-details-marker { display: none; }
+.play-record-count-toggle::after {
+  content: "";
+  flex: 0 0 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.play-record-count[open] > .play-record-count-toggle::after { transform: translateY(2px) rotate(225deg); }
+.play-record-count-options {
+  max-height: 168px;
+  overflow-y: auto;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card-bg, #fff);
+}
+.play-record-count-options > button {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.play-record-count-options > button + button { border-top: 1px solid var(--line-soft); }
+.play-record-count-options > button:hover,
+.play-record-count-options > button[aria-pressed="true"] { background: var(--cream); }
+.sheet-play-modal-box > .pr-meta-grid,
+.sheet-play-modal-box > .pr-last-record-wrap { margin-bottom: 0; }
+#sheetPlayModalPhotoGrid:empty { display: none; }
+.pr-detail-grid .tag-chips, .pr-detail-grid .tag-chip { max-width: 100%; overflow-wrap: anywhere; }
 .pr-detail-grid input { border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 13px; font-family: inherit; background: var(--bg); width: 100%; box-sizing: border-box; }
 .pr-score,.pie-score { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 13px; font-family: inherit; background: var(--bg); resize: none; display: block; }
 .pr-review-ta { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 13px; font-family: inherit; resize: vertical; min-height: 52px; margin-top: 6px; background: var(--bg); }
@@ -8469,12 +8613,12 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-autocomplete-item:hover, .pr-autocomplete-item.is-focused { background: var(--bg); }
 
 /* player count toggles */
-.pr-count-toggles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-.pr-count-btn { border: 1px solid var(--border); background: var(--card-bg,#fff); border-radius: 6px; padding: 5px 9px; font-size: 12px; cursor: pointer; font-family: inherit; color: var(--text); line-height: 1; }
-.pr-count-btn.is-on { background: var(--green); color: #fff; border-color: var(--green); }
 
 /* photo upload */
 .pr-photo-trigger { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); cursor: pointer; border: 1px dashed var(--border); border-radius: 7px; padding: 6px 10px; margin-top: 6px; box-sizing: border-box; }
+.pr-game-row > .pr-photo-trigger { margin-top: 14px; }
+.pr-game-row > .pr-photo-grid + .pr-field-label { margin-top: 10px; }
+.sheet-play-modal-box > .pr-photo-trigger { margin-top: 4px; }
 .pr-photo-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pr-photo-item { position: relative; width: 80px; height: 80px; border-radius: 7px; overflow: hidden; flex-shrink: 0; }
 .pr-photo-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -9624,15 +9768,14 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 
   /* ── 기록 입력 폼 ── */
   .pr-field-label{ font-size:16px; }
-  .pr-meta-grid input{ font-size:19px; padding:10px 13px; }
+  .pr-meta-grid input:not([type="checkbox"]){ font-size:19px; padding:10px 13px; }
   .pr-add-btn{ font-size:20px; padding:13px 16px; }
   .pr-submit-btn{ font-size:22px; padding:14px; }
   .pr-game-row{ padding:16px; }
-  .pr-row-head input{ font-size:19px; padding:10px 13px; }
+  .pr-row-head .pr-game-name{ font-size:19px; padding:10px 13px; }
   .pr-detail-grid input{ font-size:18px; padding:10px 11px; }
   .pr-score,.pie-score{ font-size:18px; padding:10px 11px; }
   .pr-review-ta{ font-size:18px; padding:10px 11px; }
-  .pr-count-btn{ font-size:18px; padding:9px 14px; }
   .pr-photo-trigger{ font-size:18px; padding:10px 14px; }
   .pr-login-notice{ font-size:20px; }
   .pr-same-as-above-btn{ font-size:16px; }
@@ -9850,14 +9993,13 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   .pr-dates-more-btn{ font-size:10px; }
   /* 입력 폼 (현재 ×0.8) */
   .pr-field-label{ font-size:10px; }
-  .pr-meta-grid input{ font-size:12px; }
+  .pr-meta-grid input:not([type="checkbox"]){ font-size:12px; }
   .pr-add-btn{ font-size:12px; }
   .pr-submit-btn{ font-size:14px; }
-  .pr-row-head input{ font-size:12px; }
+  .pr-row-head .pr-game-name{ font-size:12px; }
   .pr-detail-grid input{ font-size:11px; }
   .pr-score,.pie-score{ font-size:11px; }
   .pr-review-ta{ font-size:11px; }
-  .pr-count-btn{ font-size:10px; }
   .pr-photo-trigger{ font-size:10px; }
   .pr-login-notice{ font-size:12px; }
   .pr-same-as-above-btn{ font-size:10px; }
@@ -9869,4 +10011,151 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 /* 위저드 > 가장 어려운 해본 게임 모달 위로 올리기 */
 #introHardestAddModal {
   z-index: calc(var(--z-shelf) + 100);
+}
+
+.notif-record-entry { margin-top: 6px; }
+.notif-inline-link.notif-record-link { display: inline-block; white-space: normal; }
+.notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
+#reviewPageHeader[hidden] { display: none; }
+.pr-focused-record > h1, .pr-focused-record > p { margin-inline: 12px; }
+.pr-focused-record > h1 { font-size: 1.5em; }
+.pr-focused-reviews { margin-top: 8px; }
+
+.record-review-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.record-review-open:hover { text-decoration: underline; }
+.record-review-form { margin: 4px 0 8px; }
+.record-review-error { margin: 4px 0; font-size: 13px; color: var(--text-dark); }
+.sheet-review-record-picker {
+  margin: 4px 0 8px;
+  padding: 0 12px;
+}
+.sheet-review-record-picker > .sheet-review-record-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: transparent;
+  color: var(--green);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.sheet-review-record-picker > .sheet-review-record-choice::after {
+  content: '';
+  flex: 0 0 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+.sheet-review-record-picker > .sheet-review-record-choice:hover,
+.sheet-review-record-picker > .sheet-review-record-choice:focus-visible { background: var(--cream); }
+.sheet-review-record-picker > .sheet-review-record-prompt { margin: 0 0 4px; padding: 6px 10px 2px; color: var(--text); font-weight: 600; }
+.sheet-review-record-picker > p { margin: 8px 0; font-size: 13px; }
+.sheet-review-record-context { margin: 6px 0; font-size: 13px; font-weight: 600; color: var(--text); }
+
+/* 기록 입력 폼과 개별게임 입력 모달의 공통 스타일 */
+.play-record-entry {
+  --entry-font-size: clamp(14px, 3.7vw, 16px);
+  --entry-field-height: 42px;
+  --entry-field-radius: 9px;
+}
+.play-record-entry .pr-field-label {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.play-record-entry .pr-meta-grid {
+  --pr-meta-gap: 10px;
+}
+#prPanelInput .pr-meta-grid { margin-bottom: 18px; }
+.play-record-entry .pr-detail-grid { gap: 10px; }
+.play-record-entry .pr-game-row {
+  padding: clamp(12px, 3.8vw, 18px);
+  border-color: var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.sheet-play-modal-box.play-record-entry { background: var(--paper); }
+.play-record-entry .sheet-play-modal-title {
+  margin-bottom: 4px;
+  font-size: 18px;
+}
+.play-record-entry :is(
+  .pr-meta-grid input:not([type="checkbox"]), .play-record-group-toggle,
+  .play-record-count-toggle, .pr-game-name, .pr-time, #sheetPlayModalTime,
+  .pr-score, .pr-review-ta, .tag-input-wrap
+) {
+  min-height: var(--entry-field-height);
+  border-color: var(--line);
+  border-radius: var(--entry-field-radius);
+  background: #fff;
+  color: var(--text-dark);
+  font-size: var(--entry-font-size);
+}
+.play-record-entry .pr-game-name {
+  border-color: var(--line-strong);
+  font-weight: 600;
+}
+.play-record-entry .pr-game-name::placeholder { font-weight: 500; }
+.play-record-entry .tag-text-input {
+  min-width: min(70px, 100%);
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-dark);
+  font-size: var(--entry-font-size);
+}
+.play-record-entry .tag-input-wrap:focus-within { border-color: var(--green-2); }
+.play-record-entry :is(.pr-score, .pr-review-ta) { padding: 8px 10px; }
+.play-record-entry .pr-review-ta { margin-top: 0; }
+.play-record-entry .pr-same-as-above-btn {
+  min-height: 34px;
+  padding: 6px 10px;
+  border-color: var(--line);
+  border-radius: var(--entry-field-radius);
+  background: var(--paper-2);
+  font-size: 13px;
+  text-align: left;
+}
+.play-record-entry .pr-same-as-above-btn:hover { background: var(--cream); }
+.play-record-entry .pr-photo-trigger {
+  min-height: 38px;
+  border-color: var(--line-strong);
+  border-radius: var(--entry-field-radius);
+  font-size: 13px;
+}
+.play-record-entry :is(.pr-add-btn, .pr-submit-btn, .sheet-play-modal-cancel, .sheet-play-modal-submit) {
+  min-height: 44px;
+  border-radius: var(--entry-field-radius);
+  font-size: 14px;
+}
+.play-record-entry :is(.pr-add-btn, .sheet-play-modal-cancel) {
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--green);
+}
+.play-record-entry .pr-add-btn:hover {
+  opacity: 1;
+  background: var(--cream);
 }

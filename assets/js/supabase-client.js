@@ -520,17 +520,29 @@ window._cottageSess = (function () {
   }
 
   async function getGamePlayRecords(gameId, limit = 30) {
+    const ids = Array.isArray(gameId) ? gameId.map(String) : [String(gameId)];
+    const query = () => {
+      const base = db.from("game_play_records").select(playRecordHubColumns);
+      return ids.length > 1 ? base.in("game_id", ids) : base.eq("game_id", ids[0]);
+    };
+
+    // 판을 고를 때는 가장 최근 30건 밖에 있는 참여 판도 포함한다.
+    if (limit === null) {
+      const records = [];
+      const batchSize = 100;
+      let afterId = null;
+      for (;;) {
+        const page = query().order('id', { ascending: true }).limit(batchSize);
+        const { data, error } = await (afterId == null ? page : page.gt('id', afterId));
+        if (error) throw error;
+        records.push(...(data || []));
+        if (!data || data.length < batchSize) return records;
+        afterId = data.at(-1).id;
+      }
+    }
+
     try {
-      const ids = Array.isArray(gameId) ? gameId.map(String) : [String(gameId)];
-      // 🚨 game_id는 필터(.eq/.in) 조건이라 SELECT에 없어도 조회 자체는 되지만, 반환된 행을
-      // 다시 game_id로 써야 하는 호출부(남의 세션 참여 → recordGamePlay)에선 undefined가
-      // NULL로 들어가 NOT NULL 제약 위반으로 저장이 통째로 실패했다(2026-07-31 발견,
-      // "저장에 실패했어요" — _getOthersSessions의 세션 객체가 매번 game_id 없이 만들어졌었다).
-      const base = db.from("game_play_records")
-        .select("id, game_id, nickname, user_id, player_count, player_names, play_time_min, score_note, group_name, played_at, photo_url, review_text, created_at");
-      const { data, error } = await (ids.length > 1 ? base.in("game_id", ids) : base.eq("game_id", ids[0]))
-        .order("created_at", { ascending: false })
-        .limit(limit);
+      const { data, error } = await query().order("created_at", { ascending: false }).limit(limit);
       if (error) console.error('[getGamePlayRecords]', error);
       return data || [];
     } catch (err) { console.error('[getGamePlayRecords]', err);
@@ -594,6 +606,34 @@ window._cottageSess = (function () {
       return { success: true };
     } catch (e) {
       return { error: e };
+    }
+  }
+
+  async function appendPlayRecordPhotos(id, uploadedUrls) {
+    if (!id || !uploadedUrls.length) return { error: "invalid" };
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const record = await getPlayRecordById(id);
+        if (!record) return { error: "record_not_found" };
+        const existing = window.parsePhotoUrls(record.photo_url);
+        const added = [...new Set(uploadedUrls)].filter(url => !existing.includes(url));
+        if (!added.length) return { success: true };
+        const urls = [...existing, ...added];
+        const photoUrl = urls.length === 1 ? urls[0] : JSON.stringify(urls);
+        const update = db.from("game_play_records").update({ photo_url: photoUrl }).eq("id", id);
+        // 다른 탭에서 사진이 먼저 바뀌면 갱신을 건너뛰고 최신 목록에 다시 덧붙인다.
+        const unchanged = record.photo_url == null ? update.is("photo_url", null) : update.eq("photo_url", record.photo_url);
+        const { data, error } = await unchanged.select("id");
+        if (error) return { error };
+        if (data?.length) {
+          if (record.user_id) window.checkAchievements?.('record', record.user_id, {});
+          _emitRecordChanged();
+          return { success: true };
+        }
+      }
+      return { error: "photo_update_conflict" };
+    } catch (error) {
+      return { error };
     }
   }
 
@@ -729,9 +769,21 @@ window._cottageSess = (function () {
   }
 
   // (014) 특정 플레이기록들에 매인 게임평 조회 — buildSessionBody가 화면 기록 id로 한 번에 로드.
-  async function getRecordComments(recordIds) {
+  async function getRecordComments(recordIds, { userId } = {}) {
     const ids = (Array.isArray(recordIds) ? recordIds : [recordIds]).map(String).filter(Boolean);
     if (!ids.length) return [];
+    if (userId) {
+      const comments = [];
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        const { data, error } = await db.from('game_comments')
+          .select('record_id')
+          .in('record_id', ids.slice(offset, offset + 100))
+          .eq('user_id', String(userId));
+        if (error) throw error;
+        comments.push(...(data || []));
+      }
+      return comments;
+    }
     try {
       const { data, error } = await db
         .from("game_comments")
@@ -1863,7 +1915,7 @@ window._cottageSess = (function () {
       // 이미 쓰던 30일 창을 여기도 공유해 상한을 만든다.
       const _NOTIF_RECENT_SINCE = new Date(Date.now() - 30 * 86400000).toISOString();
       const taggedPromise = nickname
-        ? _getParticipantRows(userId, nickname, 'id, game_id, user_id, group_name, played_at, created_at, player_names')
+        ? _getParticipantRows(userId, nickname, 'id, game_id, user_id, nickname, group_name, played_at, created_at, player_names')
         : Promise.resolve({ data: [] });
       const curiousPromise = db.from('game_curious')
         .select('game_id')
@@ -1996,6 +2048,7 @@ window._cottageSess = (function () {
             // 한 모임에서 같은 게임을 여러 판 하면 행이 여러 개다 → 칩은 게임 단위로 중복 제거.
             // count는 그대로 **기록 수**다(둘이 다를 수 있음 — voucher 묶음의 names/count와 같은 관계).
             gameIds: [...new Set(g.rows.map(r => r.game_id))],
+            records: g.rows.map(r => ({ id: r.id, gameId: r.game_id, nickname: r.nickname, playerNames: r.player_names })),
             groupName: g.groupName,
             date: g.date,
             isNew,
@@ -2241,6 +2294,7 @@ window._cottageSess = (function () {
     recordGamePlay,
     deleteGamePlay,
     updateGamePlay,
+    appendPlayRecordPhotos,
     getGamePlayCount,
     getPlayHighlights,
     getVisitorStats,
@@ -2285,6 +2339,7 @@ window._cottageSess = (function () {
     getProfilePhoto,
     getProfileSnapshot,
     getAllPlayRecordsForHub,
+    getPlayRecordById,
     playRecordSortDate,
     getUserAchievements,
     grantAchievement,
@@ -2420,11 +2475,22 @@ window._cottageSess = (function () {
     return rec?.played_at || (rec?.created_at || '').slice(0, 10);
   }
 
+  const playRecordHubColumns = 'id, game_id, user_id, nickname, player_count, player_names, play_time_min, score_note, group_name, played_at, photo_url, review_text, created_at';
+
+  async function getPlayRecordById(id) {
+    const { data, error } = await db.from('game_play_records')
+      .select(playRecordHubColumns)
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
   // 플레이기록 허브용 — 모든 기록 조회 (200건, played_at/created_at 정렬)
   async function getAllPlayRecordsForHub(limit = 200) {
     try {
       const { data, error } = await db.from('game_play_records')
-        .select('id, game_id, user_id, nickname, player_count, player_names, play_time_min, score_note, group_name, played_at, photo_url, review_text, created_at')
+        .select(playRecordHubColumns)
         // nullsFirst:false — NULL이 선두를 먹으면 limit 절단이 엉뚱한 행을 남긴다
         .order('played_at', { ascending: false, nullsFirst: false })
         .order('created_at', { ascending: false })

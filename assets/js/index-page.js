@@ -1383,29 +1383,32 @@ async function initRecentPlay() {
 
     // 참여자 이름 → user_id 해석용 맵 (전체 프로필 기준 + 기록에서 보강).
     // ⚠️ profiles엔 id 컬럼이 없고 kakao 키는 user_id — game-reviews의 p.id 프로필맵은 빈 맵이었음.
-    const _nickUser = new Map();
-    const _addUniqueNick = (nickname, userId) => {
-      const key = window.normalizeNick(nickname);
-      const id = String(userId);
-      if (!key) return;
-      if (!_nickUser.has(key)) _nickUser.set(key, id);
-      else if (_nickUser.get(key) !== id) _nickUser.set(key, null);
-    };
-    for (const p of (profiles || [])) {
-      if (!p.user_id) continue;
-      if (p.nickname) _addUniqueNick(p.nickname, p.user_id);
-      if (p.real_name) _addUniqueNick(p.real_name, p.user_id);
-      if (p.public_nickname) _addUniqueNick(p.public_nickname, p.user_id);
-    }
-    for (const rec of records) { if (rec.user_id && rec.nickname) _addUniqueNick(rec.nickname, rec.user_id); }
+    const profileNickMap = buildPlayParticipantNickMap(profiles);
+    const _nickUser = buildPlayParticipantNickMap(profiles, records);
     const esc = window.escH;
     const _me = window.getKakaoUser?.();
+    const reviewUserId = String(_me?.id || '');
+    const keepDrafts = body.dataset.reviewUserId === reviewUserId;
+    body.dataset.reviewUserId = reviewUserId;
     const isOwner = window.isOwner?.() || false;
+    const center = body.getBoundingClientRect().left + body.clientWidth / 2;
+    const visibleCard = [...body.children].find(card => card.getBoundingClientRect().right > center);
+    const visibleRecordId = visibleCard?.querySelector('.pr-rec-row')?.dataset.id;
+    const activeElement = body.contains(document.activeElement) ? document.activeElement : null;
+    const activeAction = activeElement?.closest('.record-review-action');
+    const openForms = keepDrafts ? [...body.querySelectorAll('.record-review-form')] : [];
+    const drafts = new Map(openForms.map(form => {
+      const action = form.parentElement;
+      return [action.dataset.recordId, action];
+    }));
+
     body.innerHTML = recentRecords.map(r => {
       const name = rpGameName(r.game_id);
       const thumb = rpThumb(r.game_id);
       const date = rpDate(r.played_at, r.created_at);
       const gameKey = window.getGameKeyById?.(r.game_id) || r.game_id;
+      const recordId = encodeURIComponent(r.id);
+      const recordHref = `./pages/game/game-reviews.html?record=${recordId}#record=${recordId}`;
       const linkedComments = linkedCommentsByRecord.get(String(r.id)) || [];
       // 이 기록이 내 것(또는 오너)인지 — 사진 삭제 권한
       const _canManagePhoto = !!(_me && ((r.user_id && String(r.user_id) === String(_me.id)) || (!r.user_id && r.nickname && r.nickname === (_me.nickname || _me.kakaoNickname)))) || isOwner;
@@ -1450,17 +1453,30 @@ async function initRecentPlay() {
             <div class="pr-rec-row-top">
               ${thumbHtml}
               <div class="pr-rec-main">
-                <span class="pr-rec-game">${esc(name)}</span>
+                <span class="pr-rec-game"><a class="pr-rec-game-link" href="${recordHref}">${esc(name)}</a></span>
                 ${playerHtml}
                 ${metaHtml}
                 ${reviewHtml}${linkedHtml}
+                ${buildRecordReviewAction(r, linkedComments, _me, profileNickMap)}
               </div>
             </div>
             ${photoHtml}
           </div>
         </div>`;
     }).join('');
-    refreshRecentPlayNavigation();
+    let restoreFocus;
+    body.querySelectorAll('.record-review-action').forEach(action => {
+      const draft = drafts.get(action.dataset.recordId);
+      if (draft) {
+        draft.querySelector('.record-review-open').textContent = action.querySelector('.record-review-open').textContent;
+        action.replaceWith(draft);
+      }
+      if (activeAction?.dataset.recordId === action.dataset.recordId) {
+        restoreFocus = draft ? activeElement : action.querySelector('.record-review-open');
+      }
+    });
+    refreshRecentPlayNavigation(visibleRecordId);
+    restoreFocus?.focus({ preventScroll: true });
 
     // 게임 썸네일 → 게임시트
     body.querySelectorAll('.pr-rec-thumb[data-game-key]').forEach(thumb => {
@@ -1541,9 +1557,11 @@ const refreshRecentPlayNavigation = (() => {
   body.addEventListener('scroll', updateNavigation, { passive: true });
   new ResizeObserver(updateNavigation).observe(body);
 
-  return () => {
+  return recordId => {
     controls.hidden = body.children.length < 2;
-    body.scrollLeft = 0;
+    const firstCard = body.firstElementChild;
+    const targetCard = recordId && [...body.children].find(card => card.querySelector('.pr-rec-row')?.dataset.id === recordId);
+    body.scrollLeft = targetCard ? targetCard.offsetLeft - firstCard.offsetLeft : 0;
     updateNavigation();
   };
 })();
@@ -1554,6 +1572,11 @@ initRecentPlay();
 // message 리스너에서도 같은 타입을 받아 한 번 더 호출하지만 초기화 순서가 갈릴 수 있어
 // 여기서도 독립적으로 듣는다 — 두 번 불려도 재조회일 뿐 부작용 없음.
 window.addEventListener('cottage-record-changed', initRecentPlay);
+window.addEventListener('cottage-auth-changed', () => {
+  const body = document.getElementById('recentPlayBody');
+  const userId = String(window.getKakaoUser?.()?.id || '');
+  if (body?.dataset.reviewUserId != null && body.dataset.reviewUserId !== userId) initRecentPlay();
+});
 
 
 /* =========================

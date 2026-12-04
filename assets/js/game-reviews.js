@@ -1,7 +1,8 @@
 (function () {
 
   // GR6: 파일 내부에서만 쓰이는 상태 — window 노출 제거(IIFE 내부화)
-  let _prGroups, _prRecents = [], _prMoreOutsideClickBound, _refreshAutocompleteLists;
+  let _prGroups, _prMoreOutsideClickBound, _refreshAutocompleteLists;
+  let inputGroupName = '';
 
   // ── helpers ─────────────────────────────────────────────────────
 
@@ -135,7 +136,15 @@
   let tried = false;
   function tryInit() { if (tried) return; tried = true; initHub(); }
   window.addEventListener('kakao-auth-ready', tryInit);
-  window.addEventListener('cottage-auth-changed', () => { renderInputPanel(); });
+  window.addEventListener('cottage-auth-changed', () => {
+    renderInputPanel();
+    const panel = document.getElementById('prPanelRecords');
+    if (recordsData && panel?.classList.contains('is-active') &&
+        panel.dataset.reviewUserId !== String(window.getKakaoUser?.()?.id || '')) {
+      _pendingBoardState = _saveViewState(panel);
+      renderRecords(recordsData);
+    }
+  });
   setTimeout(tryInit, 1200);
 
   // embedded modal: switch tab on demand from parent
@@ -165,7 +174,21 @@
     // embed 모드에선 띄우지 않는다(모달 안에 「돌아가기」가 뜨면 갈 곳이 없다).
     if (!embedded && !document.body.classList.contains('embed-mode')) window.renderCrossBackLink?.();
     const hashParams = new URLSearchParams(location.hash.slice(1));
+    const recordParam = params.get('record') ?? hashParams.get('record');
+    if (recordParam !== null) {
+      focusedRecordId = /^\d+$/.test(recordParam) ? recordParam : '';
+      if (!focusedRecordId) {
+        root.innerHTML = recordBackLink + '<p class="pr-empty">해당 플레이 기록을 찾을 수 없어요.</p>';
+        return;
+      }
+      document.title = '플레이 기록 상세 | 코티지보드';
+      if (headerEl) headerEl.hidden = true;
+      root.innerHTML = '<div id="prPanelRecords" class="pr-panel is-active"></div>';
+      loadRecords();
+      return;
+    }
     const startInput = params.get('tab') === 'input' || hashParams.get('tab') === 'input';
+    if (startInput && params.get('from') === 'club-history') inputGroupName = window.clubPlayGroup;
     // ① embed는 홈의 프리로드(사용자가 연 적 없음)라 제외 — 열릴 땐 ③으로 잡힌다
     if (startInput && !embedded) trackRecordStart();
 
@@ -174,7 +197,7 @@
         <button class="pr-tab${startInput ? '' : ' is-active'}" data-tab="records">기록 보기</button>
         <button class="pr-tab${startInput ? ' is-active' : ''}" data-tab="input">기록 입력</button>
       </div>
-      <div id="prPanelInput" class="pr-panel${startInput ? ' is-active' : ''}"></div>
+      <div id="prPanelInput" class="pr-panel play-record-entry${startInput ? ' is-active' : ''}"></div>
       <div id="prPanelRecords" class="pr-panel${startInput ? '' : ' is-active'}"></div>`;
 
     root.querySelectorAll('.pr-tab').forEach(tab => {
@@ -206,34 +229,15 @@
 
   // ── 기록 입력 탭 ─────────────────────────────────────────────
 
-  // rowIdx는 호출자(renderInputPanel)가 증가시켜 넘긴다. 1번 행에만 '최신 기록' 버튼이
-  // 붙으므로, 행을 비우고 다시 시작할 때는 호출자가 카운터도 되돌려야 한다(resetRows).
-  function _buildGameRow(rowIdx, focusInput) {
+  function _buildGameRow(rowIdx, group) {
     const div = document.createElement('div');
     div.className = 'pr-game-row';
-    div.dataset.row = rowIdx;
+    const menuId = `prLastRecordMenu-${rowIdx}`;
     div.innerHTML = `
-      <div class="pr-row-head">
-        <div class="pr-autocomplete-wrap">
-          <input type="text" class="pr-game-name" placeholder="게임명 검색" autocomplete="off">
-          <div class="pr-autocomplete-list"></div>
-        </div>
-        <button class="pr-rm-btn" type="button" title="삭제">✕</button>
-      </div>
-      ${rowIdx === 1
-        ? `<div class="pr-last-record-wrap"><button class="pr-same-as-above-btn pr-last-record-btn" type="button">↑ 최신 기록 (인원·참여자)</button><div class="pr-last-record-menu" hidden></div></div>`
-        : `<button class="pr-same-as-above-btn" type="button">↑ 위와 동일 (인원·참여자)</button>`}
+      ${window.buildRecentPlayField(menuId)}
+      <button class="pr-same-as-above-btn pr-copy-above-btn" type="button">↑ 위와 동일 (인원·참여자)</button>
       <div class="pr-detail-grid">
-        <div>
-          <label class="pr-field-label">인원수</label>
-          <div class="pr-count-toggles">
-            ${[1,2,3,4,5,6,7,8].map(n => `<button class="pr-count-btn" type="button" data-n="${n}">${n}명</button>`).join('')}
-          </div>
-        </div>
-        <div>
-          <label class="pr-field-label">플레이시간(분)</label>
-          <input type="number" class="pr-time" placeholder="–" min="1">
-        </div>
+        ${window.buildPlayCountField()}
         <div>
           <label class="pr-field-label">참여자</label>
           <div class="tag-input-wrap pr-names-wrap">
@@ -241,6 +245,19 @@
             <input type="text" class="tag-text-input" placeholder="이름 입력 후 엔터">
             <input type="hidden" class="pr-names">
           </div>
+        </div>
+      </div>
+      <div class="pr-row-head">
+        <div class="pr-autocomplete-wrap">
+          <input type="text" class="pr-game-name" placeholder="게임명 검색" autocomplete="off">
+          <div class="pr-autocomplete-list"></div>
+        </div>
+        <button class="pr-rm-btn" type="button" title="삭제">✕</button>
+      </div>
+      <div class="pr-detail-grid">
+        <div>
+          <label class="pr-field-label">플레이시간(분)</label>
+          <input type="number" class="pr-time" placeholder="–" min="1">
         </div>
         <div>
           <label class="pr-field-label">점수·메모</label>
@@ -260,16 +277,10 @@
       div.querySelector('.pr-game-name'),
       () => (window.COTTAGE_GAMES || []).map(g => g.display || g.titleKo || g.titleEn || '').filter(Boolean),
       null,
-      div.querySelector('.pr-autocomplete-list')
+      div.querySelector('.pr-row-head .pr-autocomplete-list')
     );
 
-    div.querySelectorAll('.pr-count-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const wasOn = btn.classList.contains('is-on');
-        div.querySelectorAll('.pr-count-btn').forEach(b => b.classList.remove('is-on'));
-        if (!wasOn) btn.classList.add('is-on');
-      });
-    });
+    const countPicker = window.bindPlayCountField(div.querySelector('.play-record-count'));
 
     const photoInput = div.querySelector('.pr-photo');
     const photoGrid  = div.querySelector('.pr-photo-grid');
@@ -281,7 +292,7 @@
       photoInput.value = '';
     });
 
-    initTagInput(div.querySelector('.pr-names-wrap'), div.querySelector('.pr-names'), undefined, name => {
+    const setParticipantNames = initTagInput(div.querySelector('.pr-names-wrap'), div.querySelector('.pr-names'), undefined, name => {
       if (window._prPlayerNames && !window._prPlayerNames.includes(name)) {
         window._prPlayerNames.push(name);
       }
@@ -308,75 +319,28 @@
       div.querySelector('.pr-names-wrap')
     );
 
-    const sameBtn = div.querySelector('.pr-same-as-above-btn');
-    if (sameBtn) {
-      const fillCountAndNames = (count, namesStr) => {
-        div.querySelectorAll('.pr-count-btn').forEach(b => b.classList.remove('is-on'));
-        if (count) div.querySelector(`.pr-count-btn[data-n="${count}"]`)?.classList.add('is-on');
-        const chipsWrap = div.querySelector('.tag-chips');
-        const textInput = div.querySelector('.tag-text-input');
-        const hiddenInput = div.querySelector('.pr-names');
-        chipsWrap.querySelectorAll('.tag-chip').forEach(c => c.remove());
-        hiddenInput.value = '';
-        (namesStr || '').split(',').forEach(name => {
-          name = name.trim(); if (!name) return;
-          textInput.value = name;
-          textInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-        });
-        div.querySelector('.pr-names-wrap .pr-autocomplete-list')?.classList.remove('is-open');
-      };
+    const fillCountAndNames = (count, names) => {
+      countPicker.set(count);
+      setParticipantNames(names);
+      div.querySelector('.pr-names-wrap .pr-autocomplete-list')?.classList.remove('is-open');
+    };
 
-      if (sameBtn.classList.contains('pr-last-record-btn')) {
-        // 행 1: 내 최근 세팅을 드롭다운으로 직접 선택 — 순회(오버슈트) 대신 목록에서 고른다.
-        const menu = div.querySelector('.pr-last-record-menu');
-        const closeMenu = () => {
-          if (menu) menu.hidden = true;
-          document.removeEventListener('click', onDocClick);
-          document.removeEventListener('keydown', onEsc);
-        };
-        const onDocClick = e => { if (!e.target.closest('.pr-last-record-wrap')) closeMenu(); };
-        const onEsc = e => { if (e.key === 'Escape') closeMenu(); };
-        sameBtn.addEventListener('click', e => {
-          e.stopPropagation();
-          if (!menu) return;
-          if (!menu.hidden) { closeMenu(); return; }
-          if (!_prRecents.length) return;
-          menu.innerHTML = _prRecents.map((rec, i) =>
-            `<button class="pr-last-record-item" type="button" data-i="${i}">${escH(rec.group || '그룹없음')} · ${rec.count || '?'}명${rec.names ? ' · ' + escH(rec.names) : ''}</button>`
-          ).join('');
-          menu.querySelectorAll('.pr-last-record-item').forEach(item => {
-            item.addEventListener('click', ev => {
-              ev.stopPropagation();
-              const rec = _prRecents[Number(item.dataset.i)];
-              const grpInput = document.getElementById('prGroup');
-              if (grpInput) grpInput.value = rec.group || '';
-              fillCountAndNames(rec.count, rec.names);
-              closeMenu();
-            });
-          });
-          menu.hidden = false;
-          // 이번 클릭이 바깥클릭으로 즉시 닫는 것 방지 — 다음 틱에 바인딩
-          setTimeout(() => {
-            document.addEventListener('click', onDocClick);
-            document.addEventListener('keydown', onEsc);
-          }, 0);
-        });
-      } else {
-        sameBtn.addEventListener('click', () => {
-          // 행 2+: 바로 위 행에서 복사
-          const allRows = [...document.querySelectorAll('#prGameRows .pr-game-row')];
-          const curIdx = allRows.indexOf(div);
-          if (curIdx <= 0) return;
-          const aboveRow = allRows[curIdx - 1];
-          const activeCountBtn = aboveRow.querySelector('.pr-count-btn.is-on');
-          fillCountAndNames(activeCountBtn?.dataset.n, aboveRow.querySelector('.pr-names').value);
-        });
-      }
-    }
+    const closeMenu = window.bindRecentPlayField(div.querySelector('.pr-last-record-wrap'), group, fillCountAndNames,
+      (user, selectedGroup) => window.getRecentRecordSetups(user, selectedGroup, recordsData, _profileNickMap));
 
-    div.querySelector('.pr-rm-btn').addEventListener('click', () => { window.revokePhotoGridBlobs?.(div); div.remove(); });
+    div.querySelector('.pr-copy-above-btn').addEventListener('click', event => {
+      const aboveRow = div.previousElementSibling;
+      if (!aboveRow) return;
+      fillCountAndNames(aboveRow.querySelector('.play-record-count-value').value, aboveRow.querySelector('.pr-names').value);
+      event.currentTarget.focus({ preventScroll: true });
+    });
+
+    div.querySelector('.pr-rm-btn').addEventListener('click', () => {
+      closeMenu();
+      window.revokePhotoGridBlobs?.(div);
+      div.remove();
+    });
     document.getElementById('prGameRows').appendChild(div);
-    if (focusInput) div.querySelector('.pr-game-name').focus();
   }
 
   async function renderInputPanel() {
@@ -393,15 +357,16 @@
     }
 
     const groups = await window.CottageDB?.getGroupNames() || [];
-    if (!groups.includes('코티지보드 동호회')) groups.unshift('코티지보드 동호회');
+    if (!groups.includes(window.clubPlayGroup)) groups.unshift(window.clubPlayGroup);
     _prGroups = groups;
     window._prPlayerNames = await window.CottageDB?.getPlayerNames() || [];
     const voucherHistory = await window.CottageDB?.getVoucherHistory?.(String(user.id), 1000) || [];
+    if (String(window.getKakaoUser?.()?.id || '') !== String(user.id)) return;
     const hasFirstPlayVoucher = voucherHistory.some((item) => item.reason === 'first_play' && Number(item.delta) > 0);
 
     async function refreshAutocompleteLists() {
       const fresh = await window.CottageDB?.getGroupNames() || [];
-      if (!fresh.includes('코티지보드 동호회')) fresh.unshift('코티지보드 동호회');
+      if (!fresh.includes(window.clubPlayGroup)) fresh.unshift(window.clubPlayGroup);
       _prGroups = fresh;
       window._prPlayerNames = await window.CottageDB?.getPlayerNames() || [];
       _refreshAutocompleteLists = refreshAutocompleteLists;
@@ -415,42 +380,31 @@
           <label class="pr-field-label" for="prDate">날짜</label>
           <input type="date" id="prDate" value="${todayKst()}">
         </div>
-        <div>
-          <label class="pr-field-label">그룹명 (선택)</label>
-          <div class="pr-autocomplete-wrap">
-            <input type="text" id="prGroup" placeholder="동호회명 등" autocomplete="off">
-            <div class="pr-autocomplete-list" id="prGroupAcList"></div>
-          </div>
-        </div>
+        ${window.buildPlayGroupField('prGroup')}
       </div>
 
       <div class="pr-game-rows" id="prGameRows"></div>
       <button class="pr-add-btn" id="prAddBtn" type="button">+ 게임 추가</button>
       <button class="pr-submit-btn" id="prSaveBtn" type="button">저장하기</button>`;
 
+    const group = window.bindPlayGroupField(panel.querySelector('.play-record-group'), () => _prGroups);
+    group.reset(inputGroupName);
+
     let rowIdx = 0;
-    const addRow = focusInput => _buildGameRow(++rowIdx, focusInput);
-    // 저장 후엔 행을 1번부터 다시 시작 — 안 그러면 새 첫 행이 2번째 이상으로 취급돼
-    // '최신 기록' 대신 '위와 동일'(위에 행이 없어 눌러도 무동작)이 붙는다.
-    const resetRows = () => { rowIdx = 0; addRow(false); };
+    const addRow = () => _buildGameRow(++rowIdx, group);
+    addRow();
 
-    // 그룹명 자동완성
-    attachAc(document.getElementById('prGroup'), () => _prGroups || [], null, document.getElementById('prGroupAcList'));
-
-    addRow(false);
-
-    document.getElementById('prAddBtn').addEventListener('click', () => addRow(false));
-
-    document.getElementById('prSaveBtn').addEventListener('click', () => _submitInputRows(user, resetRows));
+    document.getElementById('prAddBtn').addEventListener('click', addRow);
+    document.getElementById('prSaveBtn').addEventListener('click', () => _submitInputRows(user, addRow, group));
   }
 
   // 그룹명 목록은 _prGroups로 참조 — renderInputPanel의 지역 groups와 같은 배열 객체다.
   // _refreshAutocompleteLists()가 _prGroups를 새 배열로 갈아끼우지만 호출~push 사이에
   // await가 없어, push는 항상 갈아끼우기 전 배열에 닿는다(기존 동작과 동일).
-  async function _submitInputRows(user, resetRows) {
+  async function _submitInputRows(user, addRow, group) {
     if (window.CottageDB?.isUserBanned?.()) { showToast('⛔ 이용이 제한된 계정입니다.'); return; }
     const dateVal = document.getElementById('prDate').value || todayKst();
-    const groupVal = document.getElementById('prGroup').value.trim();
+    const groupVal = group.value();
     const rows = document.querySelectorAll('#prGameRows .pr-game-row');
 
     const entries = [];
@@ -463,7 +417,7 @@
     for (const row of rows) {
       rowNum++;
       const name = row.querySelector('.pr-game-name').value.trim();
-      const activeCountBtn = row.querySelector('.pr-count-btn.is-on');
+      const playerCount = Number(row.querySelector('.play-record-count-value').value) || null;
       const time = row.querySelector('.pr-time').value.trim();
       const names = row.querySelector('.pr-names').value.trim();
       const score = row.querySelector('.pr-score').value.trim();
@@ -471,14 +425,14 @@
       const hasPhotos = (row._photoFiles || []).length > 0;
 
       if (!name) {
-        const hasOtherData = activeCountBtn || time || names || score || review || hasPhotos;
+        const hasOtherData = playerCount || time || names || score || review || hasPhotos;
         if (hasOtherData && !firstEmptyTitleRow) firstEmptyTitleRow = { rowNum, input: row.querySelector('.pr-game-name') };
         continue;
       }
       entries.push({
         id: gameIdByName(name),
         label: name,
-        count: activeCountBtn ? parseInt(activeCountBtn.dataset.n) : null,
+        count: playerCount,
         time: parseInt(time) || null,
         names: names || null,
         score: score.split(/\n+/).map(s=>s.trim()).filter(Boolean).join(' / ') || null,
@@ -494,6 +448,7 @@
     }
 
     if (!entries.length) { alert('게임을 하나 이상 입력해주세요.'); return; }
+    if (!group.validate()) return;
 
     const btn = document.getElementById('prSaveBtn');
     btn.disabled = true; btn.textContent = '저장 중...';
@@ -525,7 +480,8 @@
       window.CottageDB?.trackEvent('record_complete');
       window.revokePhotoGridBlobs?.(document.getElementById('prGameRows'));
       document.getElementById('prGameRows').innerHTML = '';
-      resetRows();
+      addRow();
+      group.reset(inputGroupName);
       if (groupVal && !_prGroups.includes(groupVal)) _prGroups.push(groupVal);
       recordsLoaded = false;
       const recTab = root.querySelector('[data-tab="records"]');
@@ -563,6 +519,8 @@
   let recordsLoaded = false;
   let recordsData = null;
   let currentView = 'date';
+  let focusedRecordId = '';
+  const recordBackLink = '<p><a href="?tab=records">← 전체 기록 보기</a></p>';
   // 회원 전체의 현재 닉네임·본명 → userId. loadRecords에서 1회 채운다(renderRecords는 7곳에서 불리는
   // 동기 재렌더라 그 안에서 조회하면 안 됨). 참여자 태그 클릭 진입점이 이 맵을 쓴다.
   let _profileNickMap = new Map();
@@ -580,6 +538,7 @@
   // loadRecords가 "불러오는 중"으로 DOM을 지우기 전에 _saveViewState 결과를 여기 담아두고,
   // 재렌더가 끝나는 renderRecords 끝에서 _restoreViewState로 되살린다(동기 편집 경로가 쓰는 것과 같은 헬퍼).
   let _pendingBoardState = null;
+  let latestRecordsLoad = 0;
 
   async function loadRecords() {
     if (recordsLoaded && recordsData !== null) {
@@ -587,61 +546,40 @@
       return;
     }
     recordsLoaded = true;
+    const load = ++latestRecordsLoad;
     const panel = document.getElementById('prPanelRecords');
     panel.innerHTML = '<p class="pr-empty">불러오는 중...</p>';
 
     try {
       const [_recs, _profiles] = await Promise.all([
-        window.CottageDB.getAllPlayRecordsForHub(),
+        focusedRecordId
+          ? window.CottageDB.getPlayRecordById(focusedRecordId).then(record => record ? [record] : [])
+          : window.CottageDB.getAllPlayRecordsForHub(),
         window.CottageDB?.getAllProfiles?.() || Promise.resolve([]),
       ]);
-      recordsData = _recs;
-      _profileNickMap = new Map();
-      for (const p of _profiles) {
-        if (!p.user_id) continue;
-        if (p.nickname) _setUniqueNicknameMap(_profileNickMap, p.nickname, p.user_id);
-        if (p.real_name) _setUniqueNicknameMap(_profileNickMap, p.real_name, p.user_id);
-        if (p.public_nickname) _setUniqueNicknameMap(_profileNickMap, p.public_nickname, p.user_id);
-      }
-      // (014) 각 기록에 매인 남의 게임평을 한 번에 로드 — 기록 id로 묶어 buildSessionBody가 읽는다.
-      _recordCommentsMap = new Map();
+      if (load !== latestRecordsLoad) return;
+      // 기록과 게임평을 함께 반영해 겹친 새로고침에서 댓글이 섞이지 않게 한다.
+      const commentsByRecord = new Map();
       try {
         const _recIds = (_recs || []).map(r => r.id).filter(id => id != null);
         const _rComments = await window.CottageDB?.getRecordComments?.(_recIds) || [];
         for (const c of _rComments) {
           const k = String(c.record_id);
-          if (!_recordCommentsMap.has(k)) _recordCommentsMap.set(k, []);
-          _recordCommentsMap.get(k).push(c);
+          if (!commentsByRecord.has(k)) commentsByRecord.set(k, []);
+          commentsByRecord.get(k).push(c);
         }
       } catch (e) { console.error('[loadRecords:recordComments]', e); }
-      const _uid = String(window.getKakaoUser?.()?.id || '');
-      const _myNick = window.getKakaoUser?.()?.nickname?.toLowerCase() || '';
-      const _mySorted = _uid ? (recordsData || [])
-        .filter(r =>
-          String(r.user_id) === _uid ||
-          (_myNick && (r.player_names || '').split(',').some(n => n.trim().toLowerCase() === _myNick))
-        )
-        // 정렬 기준은 CottageDB.playRecordSortDate 하나만 쓴다 — played_at NULL 폴백을
-        // 여기서 다시 구현하면 홈과 허브가 서로 다른 「최신」을 내놓는다(js-api.md 참조).
-        .sort((a, b) => {
-          const sd = window.CottageDB.playRecordSortDate;
-          const diff = sd(b).localeCompare(sd(a));
-          return diff !== 0 ? diff : String(b.created_at || '').localeCompare(String(a.created_at || ''));
-        }) : [];
-      // '최신 기록' 토글용: 서로 다른 세팅(그룹·인원·참여자)만 최신순으로 모음.
-      // 같은 모임의 여러 게임 기록은 세팅이 같아 중복이므로 시그니처로 dedup(무의미한 순회 방지).
-      const _seenSetup = new Set();
-      _prRecents = [];
-      for (const r of _mySorted) {
-        const sig = `${r.group_name || ''}|${r.player_count || ''}|${(r.player_names || '').trim()}`;
-        if (_seenSetup.has(sig)) continue;
-        _seenSetup.add(sig);
-        _prRecents.push({ count: r.player_count, names: r.player_names, group: r.group_name });
-      }
+      if (load !== latestRecordsLoad) return;
+      recordsData = _recs;
+      _profileNickMap = buildPlayParticipantNickMap(_profiles);
+      _recordCommentsMap = commentsByRecord;
       renderRecords(recordsData);
     } catch (err) {
+      if (load !== latestRecordsLoad) return;
       console.error(err);
-      document.getElementById('prPanelRecords').innerHTML = '<p class="pr-empty">불러오기 실패</p>';
+      recordsLoaded = false;
+      recordsData = null;
+      panel.innerHTML = (focusedRecordId ? recordBackLink : '') + '<p class="pr-empty">불러오기 실패</p>';
     }
   }
 
@@ -696,7 +634,12 @@
     if (res?.error) { alert('게임평 삭제에 실패했어요.'); return; }
     const k = String(p.dataset.recordId);
     if (_recordCommentsMap.has(k)) _recordCommentsMap.set(k, _recordCommentsMap.get(k).filter(c => String(c.id) !== String(p.dataset.commentId)));
-    p.remove();   // 그 줄만 제거 — 전체 재렌더 안 함
+    p.remove();
+    if (recordsData) {
+      const panel = document.getElementById('prPanelRecords');
+      _pendingBoardState = _saveViewState(panel);
+      renderRecords(recordsData);
+    }
   }
   // 인라인 수정 — 게임평 텍스트를 그 자리에서 textarea로. 저장 시 updateComment 후 그 줄만 갱신.
   function _onEditLinkedReview(e) {
@@ -743,12 +686,23 @@
     const user = window.getKakaoUser?.();
     panel.querySelectorAll('.pr-rec-row').forEach(row => {
       if (String(row.dataset.id) !== k) return;
-      const main = row.querySelector('.pr-rec-main');
+      const main = row.querySelector('.pr-focused-reviews') || row.querySelector('.pr-rec-main');
       if (!main) return;
-      if (comment.id && main.querySelector(`.pr-rec-review-del[data-comment-id="${escH(String(comment.id))}"]`)) return;  // 중복 방지
-      main.insertAdjacentHTML('beforeend', _linkedReviewHtml(comment, recordId, user));
-      _bindLinkedReview(main.lastElementChild);
-      void window.CottageAchievements?.hydrateIdentityIcons?.(main.lastElementChild);
+      if ([...main.querySelectorAll('.pr-rec-review--linked')].some(review => review.dataset.commentId === String(comment.id))) return;
+      const action = main.querySelector('.record-review-action');
+      const html = _linkedReviewHtml(comment, recordId, user);
+      if (action) action.insertAdjacentHTML('beforebegin', html);
+      else main.insertAdjacentHTML('beforeend', html);
+      const review = action ? action.previousElementSibling : main.lastElementChild;
+      if (user?.id && String(comment.user_id) === String(user.id)) {
+        action?.remove();
+        row.querySelector('[onclick="onOpenCommentInput(this)"]')?.remove();
+      } else {
+        const button = action?.querySelector('.record-review-open');
+        if (button) button.textContent = '나도 게임평 쓰기';
+      }
+      _bindLinkedReview(review);
+      void window.CottageAchievements?.hydrateIdentityIcons?.(review);
     });
   };
 
@@ -988,6 +942,7 @@
     // 전체 리로드 경로가 미리 담아둔 펼침·스크롤 상태(있으면). 여기서 꺼내 비워 다음 렌더로 새지 않게 한다.
     const _restoreState = _pendingBoardState; _pendingBoardState = null;
     const user = window.getKakaoUser?.();
+    panel.dataset.reviewUserId = String(user?.id || '');
 
     // identity 별칭 → userId 맵: 회원 전체(현재 닉네임·본명)를 깔고, 기록의 recorder 정보(당시 닉네임)로 보강.
     // 종전엔 recorder만 썼는데, 그러면 "기록을 한 번도 등록한 적 없는 회원"이 맵에 없어 참여자로
@@ -1000,23 +955,35 @@
       }
     }
 
-    const toggleHtml = `<div class="pr-view-toggle">
+    const toggleHtml = focusedRecordId ? recordBackLink : `<div class="pr-view-toggle">
       <button class="pr-vt-btn ${currentView === 'date' ? 'is-active' : ''}" data-view="date">날짜별</button>
       <button class="pr-vt-btn ${currentView === 'group' ? 'is-active' : ''}" data-view="group">모임별</button>
       <button class="pr-vt-btn ${currentView === 'game' ? 'is-active' : ''}" data-view="game">게임별</button>
     </div>`;
 
     if (!data?.length) {
-      panel.innerHTML = toggleHtml + '<p class="pr-empty">아직 기록이 없어요.</p>';
+      const message = focusedRecordId ? '해당 플레이 기록을 찾을 수 없어요.' : '아직 기록이 없어요.';
+      panel.innerHTML = toggleHtml + `<p class="pr-empty">${message}</p>`;
       bindToggle(panel);
       return;
     }
 
-    const contentHtml = currentView === 'date'
-      ? renderDateView(data, user)
-      : currentView === 'group'
-        ? renderGroupView(data, user)
-        : renderGameView(data, user);
+    let contentHtml;
+    if (focusedRecordId) {
+      const record = data[0];
+      const date = window.CottageDB.playRecordSortDate(record);
+      contentHtml = `<section class="pr-focused-record" aria-label="플레이 기록 상세">
+        <h1>${escH(getGameName(record.game_id))}</h1>
+        <p>${escH(formatKstDateWithDay(date))}</p>
+        ${buildSessionBody(data, user, new Map(), record.group_name || '모임 미선택', true)}
+      </section>`;
+    } else {
+      contentHtml = currentView === 'date'
+        ? renderDateView(data, user)
+        : currentView === 'group'
+          ? renderGroupView(data, user)
+          : renderGameView(data, user);
+    }
 
     panel.innerHTML = toggleHtml + contentHtml;
     // The first asynchronous data render must settle the default month after
@@ -1609,7 +1576,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     return html;
   }
 
-  function buildSessionBody(recs, user, orderMap = new Map(), moimLabel = '') {
+  function buildSessionBody(recs, user, orderMap = new Map(), moimLabel = '', focused = false) {
     // 이 날+이 모임 전체 캡션 — 게임별 행 메뉴가 아니라 날짜·모임 헤더(.pr-moim-header/.pr-sub-hd)의
     // ⋯ 메뉴에 심는다(2026-07-27 역할분리). 행마다의 캡션은 아래 각 행에서 [r] 하나로 따로 만든다.
     const _dayCaption = window.escAttr(window.buildRecordCaption?.(recs, getGameName) || '');
@@ -1639,7 +1606,10 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         );
         const reviewHtml = r.review_text ? `<p class="pr-rec-review">${r.nickname ? `<span class="pr-rec-reviewer"${r.user_id ? ` data-user-id="${r.user_id}" data-identity-user-id="${r.user_id}"` : ''}>${escH(r.nickname)}</span> ` : ''}${escH(r.review_text)}</p>` : '';
         // (014) 이 기록에 매인 남의 게임평 — 기록 주인 후기(review_text)와 같은 형식으로 뒤에 잇는다.
-        const linkedHtml = (_recordCommentsMap.get(String(r.id)) || []).map(c => _linkedReviewHtml(c, r.id, user)).join('');
+        const linkedComments = _recordCommentsMap.get(String(r.id)) || [];
+        const linkedHtml = linkedComments.map(c => _linkedReviewHtml(c, r.id, user)).join('');
+        const canContribute = canWriteRecordReview(r, user, _profileNickMap);
+        const reviewAction = buildRecordReviewAction(r, linkedComments, user, _profileNickMap);
         const photoUrls = parsePhotoUrls(r.photo_url);
         const canDelPhoto = photoUrls.length && (isMine || window.isOwner?.());
         const photoHtml = buildPhotoHtml(photoUrls, r.id, canDelPhoto);
@@ -1659,7 +1629,9 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         const editItems = showEdit ? `<button class="pr-rec-edit" data-id="${r.id}" type="button">✏️ 수정</button><button class="pr-rec-del" data-id="${r.id}" type="button">✕ 삭제</button>` : '';
         const _safeGKey = gameKey ? String(gameKey).replace(/'/g,"\\'") : '';
         const likeItems = _safeGKey ? `<button class="pr-rec-add-action pr-rec-like-action" data-game-id="${_safeGKey}" onclick="onPrMenuLike(this)" type="button">👍 좋아요</button><button class="pr-rec-add-action pr-rec-curious-action" data-game-id="${_safeGKey}" onclick="onPrMenuCurious(this)" type="button">🤔 궁금해요</button>` : '';
-        const addItems = _safeGKey ? `<button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)" type="button">💬 게임평 추가</button><button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>` : '';
+        const addItems = _safeGKey && canContribute ? `
+          ${reviewAction ? `<button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenCommentInput(this)" type="button">💬 게임평 추가</button>` : ''}
+          <button class="pr-rec-add-action" data-game-id="${_safeGKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>` : '';
         // 캡션 복사는 로그인·소유 여부를 안 본다 — 회원이 아니어도 필요하면 쓰라는 결정(2026-07-22).
         // 그래서 다른 항목이 하나도 없어도 ⋯ 메뉴 자체는 뜬다.
         // 게임별 캡션은 이 기록 하나만(2026-07-27) — 하루 전체 캡션은 날짜·모임 헤더 ⋯로 옮겼다.
@@ -1670,13 +1642,14 @@ const toggle = hd?.querySelector('.pr-session-toggle');
           <div class="pr-rec-row-top">
             ${thumbHtml}
             <div class="pr-rec-main">
-              <span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>
+              ${focused ? '' : `<span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>`}
               <div class="pr-rec-meta">${dateline}</div>
-              ${reviewHtml}${linkedHtml}
+              ${focused ? '' : reviewHtml + linkedHtml + reviewAction}
             </div>
             ${moreMenu ? `<div class="pr-rec-actions">${moreMenu}</div>` : ''}
           </div>
           ${photoHtml}
+          ${focused ? `<div class="pr-focused-reviews">${reviewHtml}${linkedHtml}${reviewAction}</div>` : ''}
         </div>`;
       }).join('');
 

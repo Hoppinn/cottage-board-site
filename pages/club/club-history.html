@@ -180,7 +180,7 @@
         if (r.user_id && r.nickname) addUniqueNick(r.nickname, r.user_id);
       }
 
-      const tipHtml = `<div class="history-tip">💡 <span><a href="../game/game-reviews.html?from=club-history" style="color:inherit;text-decoration:underline">플레이 기록</a> 시 <strong>"코티지보드 동호회"</strong>에 기록하면 동호회 게시판에도 함께 표시돼요</span></div>`;
+      const tipHtml = `<div class="history-tip">💡 <span><a href="../game/game-reviews.html?from=club-history&amp;tab=input" style="color:inherit;text-decoration:underline">모임 기록 남기기</a>에서 작성한 플레이는 동호회 게시판에도 표시돼요</span></div>`;
 
       const clubRecords = records.filter(r => r.group_name === '코티지보드 동호회');
       if (!clubRecords.length) {

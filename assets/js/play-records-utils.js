@@ -364,6 +364,12 @@
     });
     wrap.addEventListener('click', () => text.focus());
     if (initialValue) initialValue.split(',').forEach(v => addTag(v));
+    return value => {
+      chips.replaceChildren();
+      text.value = '';
+      updateHidden();
+      (value || '').split(',').forEach(addTag);
+    };
   }
 
   // PU2: root(그리드/행/폼) 안의 blob: URL 전부 해제 — innerHTML='' 또는 .remove()로
@@ -517,7 +523,282 @@
     anchor.parentNode.insertBefore(a, anchor);
   }
 
+  const clubPlayGroup = '코티지보드 동호회';
+
+  function buildPlayGroupField(id, maxLength) {
+    return `<div class="play-record-group">
+      <span class="pr-field-label">모임</span>
+      <button class="play-record-group-toggle" type="button" aria-controls="${id}Choices" aria-expanded="false">모임 선택</button>
+      <div class="play-record-group-choices" id="${id}Choices" role="group" aria-label="기존 모임" hidden></div>
+      <input class="sheet-play-detail-input play-record-group-manual" id="${id}" name="group_name" aria-label="모임명" type="text" hidden
+        placeholder="새 모임을 추가하세요 (모임명 직접 입력)" autocomplete="off"${maxLength ? ` maxlength="${maxLength}"` : ''}>
+      <label class="sheet-play-group-check-label">
+        <input type="checkbox" data-play-group-enabled checked>
+        <span>모임 기록으로 남기기</span>
+      </label>
+      <p class="play-record-group-error" role="alert" hidden></p>
+    </div>`;
+  }
+
+  function bindPlayGroupField(root, getGroups) {
+    const enabled = root.querySelector('[data-play-group-enabled]');
+    const toggle = root.querySelector('.play-record-group-toggle');
+    const choices = root.querySelector('.play-record-group-choices');
+    const input = root.querySelector('.play-record-group-manual');
+    const error = root.querySelector('.play-record-group-error');
+
+    function showError(message = '') {
+      error.textContent = message;
+      error.hidden = !message;
+    }
+
+    function updateToggle() {
+      toggle.disabled = !enabled.checked;
+      toggle.textContent = enabled.checked
+        ? (input.hidden && input.value ? input.value : '모임 선택')
+        : '개인 기록';
+    }
+
+    function setOpen(open) {
+      choices.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (!open) choices.replaceChildren();
+    }
+    function updateEnabled() {
+      if (!enabled.checked) input.hidden = true;
+      showError();
+      updateToggle();
+      setOpen(false);
+    }
+    enabled.addEventListener('change', updateEnabled);
+    input.addEventListener('input', () => showError());
+    toggle.addEventListener('click', async () => {
+      if (!choices.hidden) { setOpen(false); return; }
+      setOpen(true);
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = '모임을 불러오는 중이에요.';
+      choices.replaceChildren(status);
+      let names;
+      try {
+        names = await getGroups();
+      } catch (error) {
+        console.error('[플레이 기록 모임 조회]', error);
+      }
+      if (!root.isConnected || status.parentElement !== choices) return;
+      const options = [...new Set([clubPlayGroup, ...(names || [])].map(name => name.trim()).filter(Boolean))];
+      choices.replaceChildren();
+      for (const name of options) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.textContent = name;
+        option.addEventListener('click', () => {
+          input.value = name;
+          input.hidden = true;
+          showError();
+          updateToggle();
+          setOpen(false);
+          toggle.focus({ preventScroll: true });
+        });
+        choices.append(option);
+      }
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.textContent = '새 모임 추가';
+      add.addEventListener('click', () => {
+        if (input.hidden) input.value = '';
+        input.hidden = false;
+        showError();
+        updateToggle();
+        setOpen(false);
+        input.focus();
+      });
+      choices.append(add);
+    });
+
+    return {
+      reset(name = '', useGroup = true) {
+        enabled.checked = useGroup;
+        input.value = name;
+        input.hidden = true;
+        updateEnabled();
+      },
+      value() {
+        return enabled.checked ? input.value.trim() : null;
+      },
+      validate() {
+        if (!enabled.checked || input.value.trim()) return true;
+        showError(input.hidden ? '모임을 선택하거나 모임명을 입력해 주세요.' : '모임명을 입력해 주세요.');
+        if (input.hidden) {
+          if (choices.hidden) toggle.click();
+          toggle.focus();
+        } else {
+          input.focus();
+        }
+        return false;
+      },
+    };
+  }
+
+  function buildPlayCountField() {
+    const choices = [1, 2, 3, 4, 5, 6, 7, 8].map(
+      count => `<button type="button" data-count="${count}" aria-pressed="false">${count}명</button>`
+    ).join('');
+    return `<div>
+      <span class="pr-field-label">인원수</span>
+      <details class="play-record-count">
+        <summary class="play-record-count-toggle">인원수 선택</summary>
+        <div class="play-record-count-options" role="group" aria-label="인원수 목록">
+          ${choices}
+          <button type="button" data-count="">인원수 비우기</button>
+        </div>
+        <input type="hidden" class="play-record-count-value">
+      </details>
+    </div>`;
+  }
+
+  function bindPlayCountField(details) {
+    const toggle = details.querySelector('summary');
+    const options = details.querySelector('.play-record-count-options');
+    const input = details.querySelector('input');
+    const set = count => {
+      input.value = Number(count) > 0 ? String(count) : '';
+      toggle.textContent = input.value ? `${input.value}명` : '인원수 선택';
+      toggle.setAttribute('aria-label', input.value ? `인원수 ${input.value}명` : '인원수 선택');
+      options.querySelectorAll('[aria-pressed]').forEach(option => {
+        option.setAttribute('aria-pressed', String(option.dataset.count === input.value));
+      });
+      details.open = false;
+    };
+    options.addEventListener('click', event => {
+      const option = event.target.closest('button[data-count]');
+      if (!option) return;
+      set(option.dataset.count);
+      toggle.focus({ preventScroll: true });
+    });
+    details.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !details.open) return;
+      event.stopPropagation();
+      details.open = false;
+      toggle.focus({ preventScroll: true });
+    });
+    return { set, value: () => Number(input.value) || null };
+  }
+
+  function buildRecentPlayField(id) {
+    return `<div class="pr-last-record-wrap">
+        <button class="pr-same-as-above-btn pr-last-record-btn" type="button" aria-controls="${id}" aria-expanded="false">지난 기록에서 인원수와 참여자 불러오기</button>
+        <div class="pr-last-record-menu" id="${id}" hidden></div>
+      </div>`;
+  }
+
+  async function getRecentRecordSetups(user, selectedGroup, cachedRecords, cachedPeople) {
+    if (!user?.id) return [];
+    const db = window.CottageDB;
+    const [records, people] = cachedRecords
+      ? [cachedRecords, cachedPeople]
+      : await Promise.all([
+        db.getAllPlayRecordsForHub(),
+        db.getAllProfiles().then(profiles => buildPlayParticipantNickMap(profiles)),
+      ]);
+    const nickname = window.normalizeNick(user.nickname);
+    const sameGroup = records.filter(record => (record.group_name?.trim() || null) === selectedGroup);
+    const eligible = sameGroup.filter(record =>
+      window.canWriteRecordReview(record, user, people) ||
+      (nickname && !people.has(nickname) && (record.player_names || '').split(',').some(
+        name => window.normalizeNick(name) === nickname
+      ))
+    );
+    eligible.sort((a, b) => db.playRecordSortDate(b).localeCompare(db.playRecordSortDate(a)) ||
+      String(b.created_at || '').localeCompare(String(a.created_at || '')));
+
+    const setups = new Map();
+    for (const record of eligible) {
+      const names = record.player_names?.trim() || '';
+      const count = record.player_count;
+      if (!names && !count) continue;
+      const key = JSON.stringify([count, names]);
+      if (!setups.has(key)) setups.set(key, { count, names });
+    }
+    return [...setups.values()];
+  }
+
+  function bindRecentPlayField(root, group, fillCountAndNames, getSetups = getRecentRecordSetups) {
+    const recentButton = root.querySelector('.pr-last-record-btn');
+    const menu = root.querySelector('.pr-last-record-menu');
+    const closeMenu = () => {
+      menu.hidden = true;
+      menu.replaceChildren();
+      recentButton.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onEsc);
+    };
+    const onDocClick = e => { if (!e.target.closest('.pr-last-record-wrap')) closeMenu(); };
+    const onEsc = e => {
+      if (e.key === 'Escape') {
+        closeMenu();
+        recentButton.focus({ preventScroll: true });
+      }
+    };
+    recentButton.addEventListener('click', async e => {
+      e.stopPropagation();
+      if (!menu.hidden) { closeMenu(); return; }
+      const user = window.getKakaoUser?.();
+      const selectedGroup = group.value();
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = '지난 기록을 불러오는 중이에요.';
+      menu.replaceChildren(status);
+      menu.hidden = false;
+      recentButton.setAttribute('aria-expanded', 'true');
+      document.addEventListener('click', onDocClick);
+      document.addEventListener('keydown', onEsc);
+      if (selectedGroup === '') {
+        status.textContent = '모임을 먼저 선택하거나 모임명을 입력해 주세요.';
+        return;
+      }
+      try {
+        const recentSetups = await getSetups(user, selectedGroup);
+        if (!menu.isConnected || status.parentElement !== menu) return;
+        if (group.value() !== selectedGroup || String(window.getKakaoUser?.()?.id || '') !== String(user?.id || '')) {
+          closeMenu();
+          return;
+        }
+        if (!recentSetups.length) {
+          status.textContent = selectedGroup ? '이 모임에서 가져올 지난 기록이 없어요.' : '가져올 지난 개인 기록이 없어요.';
+          return;
+        }
+        menu.replaceChildren(...recentSetups.map(rec => {
+          const option = document.createElement('button');
+          option.type = 'button';
+          option.className = 'pr-last-record-item';
+          option.textContent = [rec.count ? `${rec.count}명` : '', rec.names].filter(Boolean).join(' · ');
+          option.addEventListener('click', () => {
+            if (group.value() !== selectedGroup) { closeMenu(); return; }
+            closeMenu();
+            fillCountAndNames(rec.count, rec.names);
+            recentButton.focus({ preventScroll: true });
+          });
+          return option;
+        }));
+      } catch (error) {
+        console.error('[지난 플레이 기록 조회]', error);
+        if (status.parentElement === menu) status.textContent = '지난 기록을 불러오지 못했어요.';
+      }
+    });
+
+    return closeMenu;
+  }
+
   // 전역 노출
+  window.buildPlayCountField = buildPlayCountField;
+  window.bindPlayCountField = bindPlayCountField;
+  window.buildRecentPlayField = buildRecentPlayField;
+  window.getRecentRecordSetups = getRecentRecordSetups;
+  window.bindRecentPlayField = bindRecentPlayField;
+  window.clubPlayGroup = clubPlayGroup;
+  window.buildPlayGroupField = buildPlayGroupField;
+  window.bindPlayGroupField = bindPlayGroupField;
   window.renderCrossBackLink = renderCrossBackLink;
   window.normalizeNick = normalizeNick;
   window.escAttr = _escAttr;   // 속성값 이스케이프(& 와 ")는 escH가 안 해준다

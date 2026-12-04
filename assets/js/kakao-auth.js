@@ -2443,18 +2443,23 @@ const introVoucherCardHtml = _introVoucher
     const readBtn = n.isNew ? `<button class="notif-read-one-btn" type="button" data-notif-keys="${escH(_keys)}">읽음</button>` : '';
     const _card = (icon, title, desc) =>
       `<div class="notif-card-icon">${icon}</div><div class="notif-card-body"><div class="notif-card-title">${title} ${badge}</div><div class="notif-card-desc">${desc}</div>${dt}</div>`;
-    // 태그는 모임(그룹+날짜) 단위 묶음으로 온다. 1건이면 기존 카드 그대로.
-    const _reviewCta = '<a class="notif-inline-link" href="/pages/game/game-reviews.html" onclick="event.stopPropagation()">게임평 쓰러 가기 →</a>';
     if (n.type === 'tagged') {
-      if (!(n.count > 1))
-        return `<li class="${cls}" data-game-id="${escH(String(n.gameId))}">${_card('🎲', escH(getGameName(n.gameId)) + ' 기록 태그', '새 기록에 내 닉네임이 태그됐어요 · ' + _reviewCta)}${readBtn}</li>`;
-      // 게임 칩은 `data-notif-game-id`로 준다 — `data-game-id`를 쓰면 closest()가 <li>까지
-      // 올라가 어느 칩을 눌러도 대표 게임이 열린다(new_game의 data-game-name과 같은 역할).
-      const chips = (n.gameIds || []).map(id =>
-        `<span class="notif-game-link" data-notif-game-id="${escH(String(id))}">${escH(getGameName(id))}</span>`).join(', ');
-      const who = n.groupName ? escH(n.groupName) + ' ' : '';
-      // 칩과 조사 사이에 공백을 두지 말 것 — "펄서2849 에"로 렌더된다(2026-07-21 스크린샷에서 잡음).
-      return `<li class="${cls}" data-game-id="${escH(String(n.gameId))}">${_card('🎲', `${who}기록 ${n.count}개 태그`, `${chips}에 내 닉네임이 태그됐어요 · ${_reviewCta}`)}${readBtn}</li>`;
+      const links = n.records.map(record => {
+        const id = encodeURIComponent(record.id);
+        const label = [getGameName(record.gameId), record.nickname && record.nickname + '님 기록', record.playerNames]
+          .filter(Boolean).join(' · ');
+        return `<div class="notif-record-entry">
+          <div>${escH(label)}</div>
+          <a class="notif-inline-link notif-record-link" href="/pages/game/game-reviews.html?record=${id}#record=${id}" aria-label="${escH(label)} 게임평 쓰러 가기" onclick="event.stopPropagation()">게임평 쓰러 가기 →</a>
+        </div>`;
+      }).join('');
+      const title = n.count > 1
+        ? `${n.groupName ? escH(n.groupName) + ' ' : ''}기록 ${n.count}개 태그`
+        : escH(getGameName(n.gameId)) + ' 기록 태그';
+      const choices = n.count > 1
+        ? `<details class="notif-record-list" onclick="event.stopPropagation()"><summary>태그된 기록 보기</summary>${links}</details>`
+        : links;
+      return `<li class="${cls}">${_card('🎲', title, '함께한 플레이 기록에 태그됐어요' + choices)}${readBtn}</li>`;
     }
     if (n.type === 'curious_comment')
       return `<li class="${cls}" data-game-key="${escH(String(n.gameKey))}">${_card('🤔', escH(getGameName(n.gameKey)) + ' 새 코멘트', '궁금해요 게임에 코멘트가 달렸어요')}${readBtn}</li>`;

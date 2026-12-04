@@ -1,0 +1,700 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const serveDemo = require('./fixtures/record-demo-server');
+const { existsSync } = require('node:fs');
+const origin = 'http://localhost:3001';
+const route = origin + '/_record-test';
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF6sAAAAASUVORK5CYII=', 'base64');
+
+async function render(url) {
+  const headers = {};
+  let status = 200;
+  let body = '';
+  const response = {
+    setHeader(name, value) { headers[name] = value; },
+    status(value) { status = value; return this; },
+    send(content) { body = content; },
+    end() {},
+  };
+  await serveDemo({ method: 'GET', url }, response);
+  return { status, headers, body };
+}
+
+async function main() {
+  const demo = await render('/_record-test');
+  assert.equal(demo.status, 200);
+  assert.match(demo.headers['Content-Security-Policy'], /connect-src 'none'/);
+  assert.doesNotMatch(demo.body, /supabase-config\.js|kakao_js_sdk/);
+
+  const browser = await chromium.launch({
+    executablePath: process.env.COTTAGE_CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+    headless: true,
+  });
+  try {
+    const blocked = [];
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    let testHomeIframe = false;
+    const types = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png' };
+    await context.route('**/*', async request => {
+      const url = new URL(request.request().url());
+      if (url.origin === origin && url.pathname === '/_record-test') {
+        const response = await render(url.pathname + url.search);
+        if (testHomeIframe && url.searchParams.get('view') === 'home') {
+          response.headers['Content-Security-Policy'] = response.headers['Content-Security-Policy']
+            .replace("frame-src 'none'", "frame-src 'self'");
+        }
+        if (testHomeIframe && url.searchParams.get('asset') === 'record-demo-client.js') {
+          response.body = response.body.replace(', #openRecordModalBtn', '');
+        }
+        return request.fulfill(response);
+      }
+      if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('/@supabase/supabase-js')) {
+        return request.fulfill({ contentType: 'text/javascript', body: await fs.readFile(
+          'node_modules/@supabase/supabase-js/dist/umd/supabase.js') });
+      }
+      if (url.origin === origin && /^\/(assets|game-system)\//.test(url.pathname)) {
+        try {
+          const file = process.cwd() + decodeURIComponent(url.pathname);
+          let body = await fs.readFile(file);
+          if (testHomeIframe && url.pathname === '/assets/js/index-page.js') {
+            body = body.toString().replaceAll('./pages/game/game-reviews.html?embed=1&tab=input', '/_record-test?embed=1&tab=input');
+          }
+          return request.fulfill({ contentType: types[path.extname(file)] || 'application/octet-stream', body });
+        } catch {
+          return request.fulfill({ status: 404, body: '' });
+        }
+      }
+      if (url.hostname === 'cf.geekdo-images.com') return request.fulfill({ contentType: 'image/png', body: png });
+      if (url.hostname.endsWith('.supabase.co') || url.hostname === 'record-demo.invalid' || url.hostname.endsWith('.kakao.com')) blocked.push(url.hostname);
+      return request.abort();
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(7000);
+    page.on('dialog', dialog => dialog.accept());
+    await page.goto(route + '?view=home#recent-play');
+    const card = page.locator('#recentPlayBody .pr-rec-row').first();
+    await card.locator('.pr-rec-review').first().waitFor();
+    await card.locator('.pr-rec-photo').first().waitFor();
+    await card.getByText(/테스트회원/).first().waitFor();
+    assert.ok(await card.locator('.pr-rec-review').first().evaluate(el =>
+      !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    const firstTitle = card.getByRole('link', { name: '페야의늪', exact: true });
+    assert.match(await firstTitle.getAttribute('href', { timeout: 3000 }), /[?]record=802(?:#|$)/);
+    const originalRecords = await page.evaluate(() => window.CottageDB.getAllPlayRecordsForHub());
+    await page.locator('#recentPlayNext').click();
+    const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
+    await secondCard.locator('.pr-rec-thumb').click();
+    await page.locator('.sheet-my-record-item').first().waitFor();
+    const sections = page.locator('.sheet-social-group');
+    assert.deepEqual(await sections.locator('[id^=sheetCommentsCount], [id^=sheetPhotosCount], [id^=sheetPlayWidget]').evaluateAll(els => els.map(el => el.id.split('-')[0])),
+      ['sheetCommentsCount', 'sheetPhotosCount', 'sheetPlayWidget']);
+    const recordsSection = sections.locator('[id^=sheetPlayWidget]');
+    assert.doesNotMatch(await recordsSection.innerText(), /다른 전략|마지막 라운드|이 판에 게임평 쓰기/);
+    const photoButton = sections.getByRole('button', { name: '📷 남기기', exact: true });
+    const photoPicker = sections.getByRole('group', { name: '사진을 남길 기록 선택' });
+    const photoModal = page.getByRole('dialog', { name: '사진 남기기' });
+    await photoButton.click();
+    await photoPicker.getByText('사진을 남길 기록을 고르세요', { exact: true }).waitFor();
+    assert.deepEqual(await photoPicker.getByRole('button').allTextContents(),
+      ['2026.11.28 · 두 번째 기록자님 기록', '2026.11.28 · 첫 번째 기록자님 기록']);
+    const photoButtonBox = await photoButton.boundingBox();
+    const photoPickerBox = await photoPicker.boundingBox();
+    const photoGap = photoPickerBox.y - photoButtonBox.y - photoButtonBox.height;
+    assert.ok(photoGap >= 0 && photoGap <= 14);
+    await photoPicker.getByRole('button', { name: /첫 번째 기록자/ }).click();
+    await photoModal.getByText('2026.11.28 · 첫 번째 기록자님 기록', { exact: true }).waitFor();
+    await photoModal.locator('#sheetPhotoModalInput').setInputFiles({ name: 'play.png', mimeType: 'image/png', buffer: png });
+    await photoModal.locator('.pr-photo-item img').waitFor();
+    await photoModal.getByRole('button', { name: '이 기록에 저장' }).click();
+    await page.getByText('이 기록에 사진을 저장했어요', { exact: true }).waitFor();
+    await photoModal.waitFor({ state: 'hidden' });
+    const addedPhotos = await page.evaluate(async () => {
+      const rows = await window.CottageDB.getAllPlayRecordsForHub();
+      return { rows, photos: window.parsePhotoUrls(rows.find(row => row.id === 801).photo_url) };
+    });
+    const originalTarget = originalRecords.find(row => row.id === 801);
+    assert.equal(addedPhotos.photos.length, 2);
+    assert.equal(addedPhotos.photos[0], originalTarget.photo_url);
+    assert.match(addedPhotos.photos[1], /^data:image\//);
+    assert.deepEqual(addedPhotos.rows.map(row => row.id === 801 ? { ...row, photo_url: originalTarget.photo_url } : row), originalRecords);
+    const concurrentPhotos = await page.evaluate(async () => {
+      const db = window.CottageDB;
+      const urlA = '/assets/images/shelf-locations/strategy.webp';
+      const urlB = '/assets/images/shelf-locations/family.webp';
+      const results = await Promise.all([
+        db.appendPlayRecordPhotos(801, [urlA]),
+        db.appendPlayRecordPhotos(801, [urlB]),
+      ]);
+      const record = await db.getPlayRecordById(801);
+      return { results, photos: window.parsePhotoUrls(record.photo_url) };
+    });
+    assert.deepEqual(concurrentPhotos.results, [{ success: true }, { success: true }]);
+    assert.deepEqual(concurrentPhotos.photos.slice(0, 2), addedPhotos.photos);
+    assert.deepEqual(concurrentPhotos.photos.slice(2).sort(), [
+      '/assets/images/shelf-locations/family.webp', '/assets/images/shelf-locations/strategy.webp',
+    ]);
+    await page.evaluate(({ id, photo_url }) => window.CottageDB.updateGamePlay(id, { photo_url }), originalTarget);
+
+    const reviewButton = sections.getByRole('button', { name: '게임평 쓰기', exact: true });
+    const picker = sections.getByRole('group', { name: '게임평을 남길 곳 선택' });
+    const pickerInput = picker.getByRole('textbox', { name: '게임평' });
+    const originalUrl = page.url();
+    assert.equal(await sections.getByRole('button', { name: '게임에만 남기기', exact: true }).count(), 0);
+    await reviewButton.click();
+    await picker.getByText('게임평을 남길 곳을 고르세요', { exact: true }).waitFor();
+    const choicesInSheet = picker.getByRole('button');
+    assert.deepEqual(await choicesInSheet.allTextContents(), ['2026.11.28 · 두 번째 기록자님 기록', '2026.11.28 · 첫 번째 기록자님 기록', '게임에만 남기기']);
+    const buttonBox = await reviewButton.boundingBox();
+    const pickerBox = await picker.boundingBox();
+    const gap = pickerBox.y - buttonBox.y - buttonBox.height;
+    assert.ok(gap >= 0 && gap <= 14);
+    assert.ok(pickerBox.x <= buttonBox.x && pickerBox.x + pickerBox.width >= buttonBox.x + buttonBox.width);
+    await choicesInSheet.nth(1).click();
+    await pickerInput.fill('개별게임에서 선택한 판에 남긴 게임평');
+    assert.equal(page.url(), originalUrl);
+    assert.equal(await picker.locator('.record-review-action').getAttribute('data-record-id'), '801');
+    await picker.getByRole('button', { name: '이 기록에 저장' }).click();
+    await sections.getByText('개별게임에서 선택한 판에 남긴 게임평').waitFor();
+    const sheetReview = await page.evaluate(async () => {
+      const records = await window.CottageDB.getAllPlayRecordsForHub();
+      const comments = await window.CottageDB.getRecordComments(['801', '802']);
+      return { records, comments };
+    });
+    assert.deepEqual(sheetReview.records, originalRecords);
+    const saved = sheetReview.comments.find(comment => comment.comment_text === '개별게임에서 선택한 판에 남긴 게임평');
+    assert.equal(saved.record_id, '801');
+    await reviewButton.click();
+    await picker.getByText('게임평을 남길 곳을 고르세요', { exact: true }).waitFor();
+    assert.deepEqual(await choicesInSheet.allTextContents(), ['2026.11.28 · 두 번째 기록자님 기록', '게임에만 남기기']);
+    await choicesInSheet.first().click();
+    await pickerInput.waitFor();
+    assert.equal(await picker.locator('.record-review-action').getAttribute('data-record-id'), '802');
+    assert.equal(page.url(), originalUrl);
+    const otherTab = await page.evaluate(() =>
+      window.CottageDB.insertComment('페야의늪', '다른 탭에서 먼저 저장한 게임평', '테스트회원', '501', '802')
+    );
+    assert.ok(otherTab.success);
+    await pickerInput.fill('중복 저장 검사');
+    await picker.getByRole('button', { name: '이 기록에 저장' }).click();
+    await picker.getByRole('status').getByText(/이미 이 판에 게임평을 남겼어요/).waitFor();
+    await picker.getByRole('button', { name: '취소' }).click();
+    await page.evaluate(async ids => {
+      for (const id of ids) await window.CottageDB.deleteComment(id);
+    }, [otherTab.id, saved.id]);
+
+    await page.locator('#gameSheet .sheet-sticky-close').click();
+    await page.locator('#gameSheet.is-active').waitFor({ state: 'detached' });
+    const homeWrite = secondCard.getByRole('button', { name: '나도 게임평 쓰기' });
+    const homeInput = secondCard.getByRole('textbox', { name: '게임평' });
+    assert.equal(await homeInput.count(), 0);
+    await homeWrite.click();
+    await homeInput.fill('홈에서 두 번째 카드에 남긴 게임평');
+    await secondCard.getByRole('button', { name: '이 기록에 저장' }).click();
+    await secondCard.getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
+    assert.equal(await homeInput.count(), 0);
+    assert.equal(await homeWrite.count(), 0);
+    await page.waitForFunction(() => {
+      const carousel = document.querySelector('#recentPlayBody');
+      const cards = carousel.querySelectorAll('.rp-rich-card');
+      return carousel.scrollLeft >= cards[1].offsetLeft - cards[0].offsetLeft - 2;
+    });
+    const secondTitle = secondCard.getByRole('link', { name: '페야의늪', exact: true });
+    await secondTitle.click();
+    await page.waitForURL(/[?]record=801(?:#|$)/);
+    const homeRecord = page.getByRole('region', { name: '플레이 기록 상세' });
+    await homeRecord.getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
+    assert.match(await homeRecord.getByRole('img', { name: '사진' }).getAttribute('src'), /heavy_strategy[.]webp$/);
+    assert.equal(await homeRecord.getByText(/두 번째 판에는 다른 전략/).count(), 0);
+    assert.equal(await homeRecord.locator('.record-review-open, [onclick="onOpenCommentInput(this)"]').count(), 0);
+    await page.evaluate(async () => {
+      const db = window.CottageDB;
+      const comments = await db.getRecordComments(['801']);
+      const homeReview = comments.find(comment => comment.comment_text === '홈에서 두 번째 카드에 남긴 게임평');
+      if (homeReview) await db.deleteComment(homeReview.id);
+    });
+    await page.goto(route);
+    await page.getByRole('button', { name: '샘플 태그 알림' }).click();
+    const alert = page.locator('.notif-card-title').filter({ hasText: /기록 2개 태그/ });
+    await alert.waitFor();
+    const choices = alert.locator('..').locator('.notif-record-list');
+    await choices.locator('summary').click();
+    const links = choices.getByRole('link', { name: /게임평 쓰러 가기/ });
+    assert.equal(await links.count(), 2);
+    assert.deepEqual(await links.allTextContents(), ['게임평 쓰러 가기 →', '게임평 쓰러 가기 →']);
+    assert.match(await links.nth(0).getAttribute('href'), /record=802/);
+    await links.nth(1).click();
+    await page.waitForURL(/\?record=801/);
+    const detail = page.getByRole('region', { name: '플레이 기록 상세' });
+    await detail.getByRole('heading', { name: '페야의늪' }).waitFor();
+    assert.equal(await page.locator('#reviewPageHeader').isVisible(), false);
+    await detail.getByText('11월 28일 (토)').waitFor();
+    await detail.locator('.pr-player-header').filter({ hasText: /첫 번째 기록자.*테스트회원.*샘플 참여자/ }).waitFor();
+    await detail.getByText(/52분/).waitFor();
+    await detail.getByText(/마지막 라운드까지/).waitFor();
+    await detail.getByText(/다음에는 다른 시작 카드를/).waitFor();
+    await page.evaluate(() => {
+      const db = window.CottageDB;
+      const getComments = db.getRecordComments;
+      const pending = [];
+      db.getRecordComments = (...args) => new Promise(resolve => pending.push({ args, resolve }));
+      window.pendingRecordReviewLoads = () => pending.length;
+      window.finishRecordReviewLoads = async () => {
+        db.getRecordComments = getComments;
+        await Promise.all(pending.map(async ({ args, resolve }) => resolve(await getComments(...args))));
+      };
+      window.refreshPlayRecordsBoard();
+    });
+    await page.waitForFunction(() => window.pendingRecordReviewLoads() === 1);
+    await page.evaluate(() => window.refreshPlayRecordsBoard());
+    await page.waitForFunction(() => window.pendingRecordReviewLoads() === 2);
+    await page.evaluate(() => window.finishRecordReviewLoads());
+    assert.equal(await detail.getByText(/다음에는 다른 시작 카드를/).count(), 1);
+    assert.equal(await detail.locator('.pr-rec-row').count(), 1);
+    const photo = detail.getByRole('img', { name: '사진' });
+    assert.match(await photo.getAttribute('src'), /heavy_strategy\.webp$/);
+    await photo.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('.pr-focused-record img.pr-rec-photo')?.naturalWidth > 0);
+    const input = detail.getByRole('textbox', { name: '게임평' });
+    const write = detail.getByRole('button', { name: '나도 게임평 쓰기' });
+    assert.equal(await input.count(), 0);
+    await write.click();
+    assert.equal(await write.getAttribute('aria-expanded'), 'true');
+    await input.fill('태그 알림에서 확인한 판에 남긴 게임평');
+    assert.equal(await write.evaluate(button => getComputedStyle(button).borderTopWidth), '0px');
+    await page.evaluate(() => {
+      const db = window.CottageDB;
+      const insert = db.insertComment;
+      db.insertComment = () => {
+        db.insertComment = insert;
+        return Promise.resolve({ error: 'isolated test failure' });
+      };
+    });
+    const submit = detail.getByRole('button', { name: '이 기록에 저장' });
+    await page.evaluate(() => {
+      const db = window.CottageDB;
+      const getRecord = db.getPlayRecordById;
+      db.getPlayRecordById = async id => {
+        db.getPlayRecordById = getRecord;
+        return { ...(await getRecord(id)), player_names: '첫 번째 기록자, 샘플 참여자' };
+      };
+    });
+    await submit.click();
+    await detail.getByText('기록 작성자와 이 판에 태그된 참여자만 게임평을 쓸 수 있어요.').waitFor();
+    await submit.click();
+    await detail.getByRole('status').getByText('게임평을 저장하지 못했어요. 다시 시도해 주세요.').waitFor();
+    assert.equal(await input.inputValue(), '태그 알림에서 확인한 판에 남긴 게임평');
+    await submit.click();
+    const added = detail.getByText('태그 알림에서 확인한 판에 남긴 게임평');
+    await added.waitFor();
+    assert.equal(await input.count(), 0);
+    assert.equal(await detail.locator('.record-review-open, [onclick="onOpenCommentInput(this)"]').count(), 0);
+    const result = await page.evaluate(async () => ({
+      records: await window.CottageDB.getAllPlayRecordsForHub(),
+      reviews: await window.CottageDB.getRecordComments(['801', '802']),
+    }));
+    assert.deepEqual(result.records, originalRecords);
+    assert.deepEqual(result.reviews.map(review => String(review.record_id)), ['801', '801']);
+    await page.reload();
+    await added.waitFor();
+
+    await page.evaluate(() => window.CottageDB.updateGamePlay('802', { review_text: '' }));
+    await page.goto(route + '?record=802');
+    const firstWrite = detail.getByRole('button', { name: '첫 게임평 쓰기' });
+    await firstWrite.click();
+    await input.fill('취소할 게임평');
+    await detail.getByRole('button', { name: '취소' }).click();
+    assert.equal(await input.count(), 0);
+    await firstWrite.click();
+    await input.fill('이 판의 첫 게임평');
+    await detail.getByRole('button', { name: '이 기록에 저장' }).click();
+    await detail.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
+    assert.equal(await detail.locator('.record-review-open').count(), 0);
+    await page.getByRole('link', { name: '← 전체 기록 보기' }).click();
+    const boardRow = page.locator('#prPanelRecords .pr-rec-row[data-id="802"]');
+    await boardRow.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
+    assert.equal(await boardRow.locator('.record-review-open, [onclick="onOpenCommentInput(this)"]').count(), 0);
+
+    async function switchDemoUser(user) {
+      await page.evaluate(nextUser => {
+        const key = 'cottage_record_demo_user';
+        if (nextUser) sessionStorage.setItem(key, JSON.stringify(nextUser));
+        else sessionStorage.removeItem(key);
+        window.dispatchEvent(new CustomEvent('cottage-auth-changed', { detail: { user: nextUser } }));
+      }, user);
+    }
+
+    const reviewedByAuthor = page.locator('#prPanelRecords .pr-rec-row[data-id="801"]');
+    await switchDemoUser({ id: '601', nickname: '바꾼 닉네임' });
+    await reviewedByAuthor.getByText(/마지막 라운드까지/).waitFor();
+    assert.equal(await reviewedByAuthor.locator('.record-review-open, [onclick="onOpenCommentInput(this)"]').count(), 0);
+
+    const otherParticipant = { id: '603', nickname: '샘플 참여자' };
+    await switchDemoUser(otherParticipant);
+    await boardRow.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
+    assert.equal(await boardRow.locator('.record-review-open, [onclick^="onOpenCommentInput"]').count(), 0);
+    await page.goto(route + '?record=802');
+    await detail.getByText('이 판의 첫 게임평', { exact: true }).waitFor();
+    await switchDemoUser(otherParticipant);
+    await detail.getByRole('img', { name: '사진' }).waitFor();
+    assert.equal(await detail.locator('.record-review-open, [onclick^="onOpenCommentInput"]').count(), 0);
+    await switchDemoUser({ id: '602', nickname: '바꾼 닉네임' });
+    await detail.getByRole('button', { name: '나도 게임평 쓰기' }).waitFor();
+    const detailRow = detail.locator('.pr-rec-row[data-id="802"]');
+    await detailRow.locator('.pr-rec-more-btn').click();
+    await detailRow.getByRole('button', { name: '📷 사진 추가', exact: true }).click();
+    await photoModal.getByText('2026.11.28 · 두 번째 기록자님 기록', { exact: true }).waitFor();
+    await photoModal.getByRole('button', { name: '취소' }).click();
+
+    await page.goto(route + '?view=home#recent-play');
+    const otherCard = page.locator('#recentPlayBody .pr-rec-row[data-id="802"]');
+    await otherCard.getByText(/이 판의 첫 게임평/).waitFor();
+    assert.equal(await otherCard.locator('.record-review-open').count(), 0);
+    await switchDemoUser(otherParticipant);
+    await otherCard.locator('.record-review-open').waitFor({ state: 'detached' });
+    await secondCard.getByText(/다음에는 다른 시작 카드를/).waitFor();
+    assert.equal(await secondCard.locator('.record-review-open').count(), 0);
+    await otherCard.locator('.pr-rec-thumb').click();
+    await page.locator('.sheet-my-record-item').first().waitFor();
+    await recordsSection.getByRole('button', { name: '1건 더보기 ▾' }).click();
+    assert.equal(await recordsSection.getByRole('link', { name: /게임평/ }).count(), 0);
+    const recordItems = recordsSection.locator('.sheet-my-record-item');
+    assert.equal(await recordItems.first().getByRole('button', { name: '사진 추가' }).count(), 0);
+    await recordItems.nth(1).getByRole('button', { name: '사진 추가', exact: true }).click();
+    await recordItems.nth(1).getByRole('button', { name: '📷 사진 추가', exact: true }).click();
+    await photoModal.getByText('2026.11.28 · 첫 번째 기록자님 기록', { exact: true }).waitFor();
+    await photoModal.getByRole('button', { name: '취소' }).click();
+    await photoButton.click();
+    await photoModal.getByText('2026.11.28 · 첫 번째 기록자님 기록', { exact: true }).waitFor();
+    assert.equal(await photoPicker.isVisible(), false);
+    await photoModal.getByRole('button', { name: '취소' }).click();
+    assert.equal(await recordsSection.getByRole('link', { name: /게임평/ }).count(), 0);
+    await page.evaluate(() => {
+      const db = window.CottageDB;
+      const getRecords = db.getGamePlayRecords;
+      db.getGamePlayRecords = (...args) => new Promise(resolve => {
+        window.resumeReviewRecords = () => {
+          db.getGamePlayRecords = getRecords;
+          resolve(getRecords(...args));
+        };
+      });
+    });
+    await reviewButton.click();
+    await picker.getByText('플레이 기록을 불러오는 중이에요.').waitFor();
+    await picker.getByRole('button', { name: '게임에만 남기기', exact: true }).click();
+    const modal = page.locator('#sheetCommentModal');
+    await modal.getByText('게임에만 남기기', { exact: true }).waitFor();
+    await page.evaluate(() => window.resumeReviewRecords());
+    await modal.locator('#sheetCommentModalInput').fill('판과 연결하지 않는 게임평');
+    assert.equal(await modal.locator('#sheetCommentPlayLink').isVisible(), false);
+    await modal.getByRole('button', { name: '등록', exact: true }).click();
+    await sections.getByText('판과 연결하지 않는 게임평').waitFor();
+    assert.equal(await picker.isVisible(), false);
+    assert.deepEqual(await page.evaluate(async () => {
+      const db = window.CottageDB;
+      const reviews = await db.getGameComments('페야의늪');
+      const review = reviews.find(item => item.comment_text === '판과 연결하지 않는 게임평');
+      return [review?.record_id, (await db.getAllPlayRecordsForHub()).length];
+    }), [null, 2]);
+
+    await reviewButton.click();
+    await picker.getByText(/참여한 판에는 이미 게임평을 남겼어요/).waitFor();
+    assert.equal(await pickerInput.count(), 0);
+    await reviewButton.click();
+    await switchDemoUser({ id: '601', nickname: '첫 번째 기록자' });
+    await reviewButton.click();
+    await picker.getByText(/참여한 판에는 이미 게임평을 남겼어요/).waitFor();
+    assert.equal(await pickerInput.count(), 0);
+    await reviewButton.click();
+    await switchDemoUser({ id: '999', nickname: '다른 회원' });
+    await reviewButton.click();
+    await picker.getByRole('button', { name: '게임에만 남기기', exact: true }).waitFor();
+    await picker.getByText('플레이 기록을 불러오는 중이에요.').waitFor({ state: 'hidden' });
+    assert.equal(await picker.getByRole('button').count(), 1);
+    await picker.getByRole('button', { name: '게임에만 남기기', exact: true }).click();
+    await modal.locator('#sheetCommentModalInput').waitFor();
+    await modal.getByText('게임에만 남기기', { exact: true }).waitFor();
+    assert.equal(await picker.count(), 0);
+    await modal.getByRole('button', { name: '취소' }).click();
+    await switchDemoUser(null);
+    await secondCard.locator('.record-review-open').waitFor({ state: 'detached' });
+
+    assert.deepEqual(await page.evaluate(() => {
+      const reviewer = { id: '1' };
+      const profiles = [
+        { user_id: '1', nickname: '현재 이름', real_name: '고유 본명', public_nickname: '공용 이름' },
+        { user_id: '2', nickname: '공용 이름' },
+      ];
+      const map = window.buildPlayParticipantNickMap(profiles);
+      const record = { id: '99', game_id: '13' };
+      return [
+        window.canWriteRecordReview({ ...record, user_id: '1' }, reviewer, map),
+        window.canWriteRecordReview({ ...record, nickname: '고유 본명' }, reviewer, map),
+        window.canWriteRecordReview({ ...record, user_id: '2', nickname: '고유 본명' }, reviewer, map),
+        window.canWriteRecordReview({ ...record, player_names: '타인, 고유본명' }, reviewer, map),
+        window.canWriteRecordReview({ ...record, player_names: '타인, 먼저고유본명' }, reviewer, map),
+        window.canWriteRecordReview({ ...record, player_names: '공용 이름' }, reviewer, map),
+      ];
+    }), [true, true, false, true, false, false]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('kakao_user')), null);
+    const pageCounts = await page.evaluate(async () => {
+      const db = window.CottageDB;
+      const records = Array.from({ length: 100 }, (_, index) => ({
+        id: 1000 + index, game_id: '438442', played_at: '2026-11-29',
+      }));
+      const response = await window.fetch('https://record-demo.invalid/rest/v1/game_play_records', {
+        method: 'POST', body: JSON.stringify(records),
+      });
+      if (!response.ok) throw new Error('Could not add the pagination fixtures');
+      const all = await db.getGamePlayRecords('438442', null);
+      return [all.length, new Set(all.map(record => record.id)).size, all.some(record => record.id === 801)];
+    });
+    assert.deepEqual(pageCounts, [102, 102, true]);
+    assert.ok(await page.evaluate(async () => (await window.fetch(
+      'https://record-demo.invalid/rest/v1/game_play_records?id=gt.999', { method: 'DELETE' }
+    )).ok));
+    async function assertRecordFormFits(form) {
+      assert.deepEqual(await form.evaluate(el => {
+        const rowHead = el.querySelector('.pr-row-head');
+        const viewport = document.documentElement;
+        return [
+          viewport.scrollWidth - viewport.clientWidth,
+          el.scrollWidth - el.clientWidth,
+          rowHead.scrollWidth - rowHead.clientWidth,
+        ];
+      }), [0, 0, 0]);
+    }
+
+    async function assertRecordCardOrder(form) {
+      const card = form.locator('.pr-game-row').first();
+      const bounds = await card.evaluate(el => {
+        const box = selector => el.querySelector(selector).getBoundingClientRect().toJSON();
+        return {
+          load: box('.pr-last-record-btn'),
+          count: box('.play-record-count-toggle'),
+          people: box('.pr-names-wrap'),
+          game: box('.pr-game-name'),
+          time: box('.pr-time'),
+          score: box('.pr-score'),
+          photo: box('.pr-photo-trigger'),
+          review: box('.pr-review'),
+        };
+      });
+      assert.ok(bounds.load.bottom <= bounds.count.top);
+      assert.ok(Math.abs(bounds.count.top - bounds.people.top) <= 2);
+      assert.ok(bounds.count.right <= bounds.people.left);
+      assert.ok(Math.max(bounds.count.bottom, bounds.people.bottom) < bounds.game.top);
+      assert.ok(bounds.game.bottom <= bounds.time.top && bounds.game.bottom <= bounds.score.top);
+      assert.ok(Math.max(bounds.time.bottom, bounds.score.bottom) <= bounds.photo.top);
+      assert.ok(bounds.photo.bottom <= bounds.review.top);
+    }
+
+    async function choosePlayerCount(form, value) {
+      const toggle = form.locator('.play-record-count-toggle').first();
+      const choices = form.getByRole('group', { name: '인원수 목록' });
+      assert.equal(await choices.count(), 0);
+      await toggle.click();
+      const toggleBox = await toggle.boundingBox();
+      const choicesBox = await choices.boundingBox();
+      const gap = choicesBox.y - toggleBox.y - toggleBox.height;
+      assert.ok(gap >= 0 && gap <= 9);
+      assert.ok(Math.abs(choicesBox.x - toggleBox.x) < 2);
+      assert.deepEqual(await choices.getByRole('button').allTextContents(), [
+        '1명', '2명', '3명', '4명', '5명', '6명', '7명', '8명', '인원수 비우기',
+      ]);
+      await choices.getByRole('button', { name: value, exact: true }).click();
+      assert.equal(await choices.count(), 0);
+      assert.equal(await toggle.innerText(), value === '인원수 비우기' ? '인원수 선택' : value);
+    }
+
+    async function checkGroupPicker(form, startingName = '') {
+      const checked = form.getByRole('checkbox', { name: '모임 기록으로 남기기' });
+      const name = form.locator('.play-record-group-manual');
+      const toggle = form.locator('.play-record-group-toggle');
+      const choices = form.getByRole('group', { name: '기존 모임' });
+      await checked.waitFor();
+      assert.ok(await checked.isChecked());
+      assert.equal(await name.inputValue(), startingName);
+      assert.equal(await name.isVisible(), false);
+      const date = form.locator('#prDate');
+      if (await date.count()) {
+        const dateBox = await date.boundingBox();
+        const groupBox = await toggle.boundingBox();
+        assert.ok(Math.abs(dateBox.y - groupBox.y) <= 2 && dateBox.x + dateBox.width <= groupBox.x);
+      }
+      assert.equal(await name.getAttribute('placeholder'), '새 모임을 추가하세요 (모임명 직접 입력)');
+      await toggle.click();
+      const club = choices.getByRole('button', { name: '코티지보드 동호회', exact: true });
+      await club.waitFor();
+      const buttonBox = await toggle.boundingBox();
+      const listBox = await choices.boundingBox();
+      const gap = listBox.y - buttonBox.y - buttonBox.height;
+      assert.ok(gap >= 0 && gap <= 10);
+      assert.ok(listBox.x <= buttonBox.x && listBox.x + listBox.width >= buttonBox.x + buttonBox.width);
+      await club.click();
+      assert.equal(await name.inputValue(), '코티지보드 동호회');
+      assert.equal(await toggle.innerText(), '코티지보드 동호회');
+      assert.equal(await name.isVisible(), false);
+      assert.equal(await choices.isVisible(), false);
+      return { checked, name, toggle, choices };
+    }
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    testHomeIframe = true;
+    await page.goto(route + '?view=home&groupTest=1#recent-play');
+    await page.locator('#openRecordModalBtn').click();
+    const homeInputPanel = page.frameLocator('#recordIframeFrame').locator('#prPanelInput');
+    const homeRecentRecords = homeInputPanel.getByRole('button', { name: '지난 기록에서 인원수와 참여자 불러오기', exact: true });
+    await homeRecentRecords.click();
+    await homeInputPanel.getByText('모임을 먼저 선택하거나 모임명을 입력해 주세요.', { exact: true }).waitFor();
+    await homeRecentRecords.click();
+    await homeInputPanel.locator('.pr-game-name').fill('모임명 미입력 검사');
+    await homeInputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
+    await homeInputPanel.getByRole('alert').getByText('모임을 선택하거나 모임명을 입력해 주세요.', { exact: true }).waitFor();
+    assert.equal(await homeInputPanel.evaluate(() => window.CottageDB.getGamePlayCount('모임명 미입력 검사')), 0);
+    await homeInputPanel.locator('.play-record-group-toggle').click();
+    await checkGroupPicker(homeInputPanel);
+    await assertRecordFormFits(homeInputPanel);
+    await assertRecordCardOrder(homeInputPanel);
+    await choosePlayerCount(homeInputPanel, '4명');
+    await choosePlayerCount(homeInputPanel, '인원수 비우기');
+    await homeInputPanel.getByRole('button', { name: '지난 기록에서 인원수와 참여자 불러오기', exact: true }).click();
+    await homeInputPanel.getByRole('button', { name: '2명 · 두 번째 기록자, 테스트회원', exact: true }).click();
+    assert.equal(await homeInputPanel.locator('.play-record-count-toggle').innerText(), '2명');
+    assert.ok(await homeRecentRecords.evaluate(el => document.activeElement === el));
+    testHomeIframe = false;
+
+    await page.goto(route);
+    await page.getByRole('button', { name: '기록 입력', exact: true }).click();
+    const inputPanel = page.locator('#prPanelInput');
+    const groupInput = await checkGroupPicker(inputPanel);
+    await page.locator('#prPanelRecords .pr-rec-row[data-id="802"]').waitFor({ state: 'attached' });
+    await assertRecordFormFits(inputPanel);
+    await assertRecordCardOrder(inputPanel);
+    await page.evaluate(() => {
+      window.refreshPlayRecordsBoard();
+      const db = window.CottageDB;
+      const getRecords = db.getAllPlayRecordsForHub;
+      db.getAllPlayRecordsForHub = (...args) => new Promise(resolve => {
+        window.resumeRecentRecordSetups = () => {
+          db.getAllPlayRecordsForHub = getRecords;
+          resolve(getRecords(...args).then(records => [
+            ...records,
+            { ...records[0], id: '900', group_name: '다른 모임', player_count: 5, player_names: '테스트회원, 다른 모임 참여자' },
+            { ...records[0], id: '901', group_name: null, player_count: 1, player_names: '테스트회원' },
+          ]));
+        };
+      });
+    });
+    await inputPanel.getByRole('button', { name: '지난 기록에서 인원수와 참여자 불러오기', exact: true }).click();
+    await inputPanel.getByRole('status').getByText('지난 기록을 불러오는 중이에요.').waitFor();
+    await page.evaluate(() => window.resumeRecentRecordSetups());
+    const pastRecord = inputPanel.getByRole('button', { name: '2명 · 두 번째 기록자, 테스트회원', exact: true });
+    await pastRecord.waitFor();
+    assert.deepEqual(await inputPanel.locator('.pr-last-record-item').allTextContents(), [
+      '2명 · 두 번째 기록자, 테스트회원',
+      '3명 · 첫 번째 기록자, 테스트회원, 샘플 참여자',
+    ]);
+    await assertRecordFormFits(inputPanel);
+    await pastRecord.click();
+    assert.ok(await groupInput.checked.isChecked());
+    assert.equal(await groupInput.name.inputValue(), '코티지보드 동호회');
+    assert.equal(await inputPanel.locator('.play-record-count-toggle').innerText(), '2명');
+    assert.match(await inputPanel.locator('.pr-names').inputValue(), /두 번째 기록자/);
+    assert.ok(await inputPanel.locator('.pr-last-record-btn').first().evaluate(el => document.activeElement === el));
+    const addGame = inputPanel.getByRole('button', { name: '+ 게임 추가', exact: true });
+    const gameRows = inputPanel.locator('.pr-game-row');
+    const copyAbove = row => row.getByRole('button', { name: /위와 동일/ });
+    const reuseParticipants = row => row.getByRole('button', { name: '지난 기록에서 인원수와 참여자 불러오기', exact: true });
+    await addGame.click();
+    await addGame.click();
+    await copyAbove(gameRows.nth(1)).click();
+    assert.ok(await copyAbove(gameRows.nth(1)).evaluate(el => document.activeElement === el));
+    assert.equal(await gameRows.nth(1).locator('.play-record-count-toggle').innerText(), '2명');
+    assert.equal(await gameRows.nth(1).locator('.pr-names').inputValue(), await gameRows.first().locator('.pr-names').inputValue());
+    await gameRows.first().locator('.pr-rm-btn').click();
+    await reuseParticipants(gameRows.first()).waitFor();
+    assert.equal(await copyAbove(gameRows.first()).count(), 0);
+    assert.equal(await copyAbove(gameRows.nth(1)).count(), 1);
+    await gameRows.last().locator('.pr-rm-btn').click();
+    assert.equal(await gameRows.count(), 1);
+    await reuseParticipants(gameRows.first()).click();
+    await pastRecord.click();
+    assert.ok(await reuseParticipants(gameRows.first()).evaluate(el => document.activeElement === el));
+    await gameRows.first().locator('.pr-rm-btn').click();
+    assert.equal(await gameRows.count(), 0);
+    await addGame.click();
+    await reuseParticipants(gameRows.first()).waitFor();
+    assert.equal(await copyAbove(gameRows.first()).count(), 0);
+    await groupInput.toggle.click();
+    await groupInput.choices.getByRole('button', { name: '새 모임 추가', exact: true }).click();
+    await groupInput.name.waitFor();
+    await assertRecordFormFits(inputPanel);
+    await inputPanel.locator('.pr-game-name').fill('검사용 모임 선택');
+    await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
+    await inputPanel.getByRole('alert').getByText('모임명을 입력해 주세요.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.CottageDB.getGamePlayCount('검사용 모임 선택')), 0);
+    await groupInput.name.fill('직접 입력한 모임');
+    await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
+    await page.waitForFunction(async () => (await window.CottageDB.getGamePlayRecords('검사용 모임 선택'))[0]?.group_name === '직접 입력한 모임');
+    await page.getByRole('button', { name: '기록 입력', exact: true }).click();
+    assert.ok(await groupInput.checked.isChecked());
+    assert.equal(await groupInput.name.inputValue(), '');
+    await groupInput.checked.uncheck();
+    assert.equal(await groupInput.name.isVisible(), false);
+    await inputPanel.locator('.pr-game-name').fill('검사용 개인 기록');
+    await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
+    await page.waitForFunction(async () => (await window.CottageDB.getGamePlayRecords('검사용 개인 기록'))[0]?.group_name === null);
+
+    await page.goto(route + '?from=club-history&tab=input');
+    await checkGroupPicker(inputPanel, '코티지보드 동호회');
+
+    await page.goto(route + '?view=home#recent-play');
+    await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
+    await page.getByRole('button', { name: '+ 남기기', exact: true }).click();
+    const playModal = page.locator('#sheetPlayModal');
+    const playsBefore = await page.evaluate(() => window.CottageDB.getGamePlayCount('438442'));
+    await playModal.getByRole('button', { name: '남기기', exact: true }).click();
+    await playModal.getByRole('alert').getByText('모임을 선택하거나 모임명을 입력해 주세요.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.CottageDB.getGamePlayCount('438442')), playsBefore);
+    await playModal.locator('.play-record-group-toggle').click();
+    await checkGroupPicker(playModal);
+    assert.ok(await playModal.evaluate(el => {
+      const box = selector => el.querySelector(selector).getBoundingClientRect();
+      const [date, group, recent, count, people, time, score, photo, review] = [
+        '#sheetPlayModalDate', '.play-record-group-toggle', '.pr-last-record-btn',
+        '.play-record-count-toggle', '.sheet-play-names-wrap', '#sheetPlayModalTime',
+        '#sheetPlayModalScore', '.pr-photo-trigger', '#sheetPlayModalReview',
+      ].map(box);
+      return Math.abs(date.top - group.top) <= 2 && date.right <= group.left &&
+        group.bottom < recent.top && recent.bottom < count.top &&
+        Math.abs(count.top - people.top) <= 2 && count.right <= people.left &&
+        Math.max(count.bottom, people.bottom) < time.top &&
+        Math.max(time.bottom, score.bottom) <= photo.top && photo.bottom <= review.top &&
+        el.querySelector('.sheet-play-modal-box').scrollWidth === el.querySelector('.sheet-play-modal-box').clientWidth;
+    }));
+    await choosePlayerCount(playModal, '4명');
+    await playModal.getByRole('button', { name: '지난 기록에서 인원수와 참여자 불러오기', exact: true }).click();
+    await playModal.getByRole('button', { name: '2명 · 두 번째 기록자, 테스트회원', exact: true }).click();
+    assert.equal(await playModal.locator('.play-record-count-toggle').innerText(), '2명');
+    assert.match(await playModal.locator('#sheetPlayModalNames').inputValue(), /두 번째 기록자/);
+    assert.ok(await playModal.locator('.pr-last-record-btn').evaluate(el => document.activeElement === el));
+    await playModal.getByRole('button', { name: '남기기', exact: true }).click();
+    await playModal.waitFor({ state: 'hidden' });
+    await page.waitForFunction(async () => (await window.CottageDB.getGamePlayRecords('438442')).some(
+      record => record.user_id === '501' && record.group_name === '코티지보드 동호회' &&
+        record.player_count === 2 && record.player_names.includes('두 번째 기록자')
+    ));
+    await page.getByRole('button', { name: '+ 남기기', exact: true }).click();
+    assert.ok(await playModal.getByRole('checkbox', { name: '모임 기록으로 남기기' }).isChecked());
+    assert.equal(await playModal.locator('.play-record-group-manual').inputValue(), '');
+    await playModal.getByRole('button', { name: '취소', exact: true }).click();
+
+    assert.deepEqual(blocked, []);
+    console.log('PASS isolated mobile review, photo and meeting flows, including home iframe and personal records');
+  } finally {
+    await browser.close();
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
