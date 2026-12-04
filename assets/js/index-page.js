@@ -1407,15 +1407,18 @@ async function initRecentPlay() {
       const thumb = rpThumb(r.game_id);
       const date = rpDate(r.played_at, r.created_at);
       const gameKey = window.getGameKeyById?.(r.game_id) || r.game_id;
-      const recordId = encodeURIComponent(r.id);
-      const recordHref = `./pages/game/game-reviews.html?record=${recordId}#record=${recordId}`;
+      const gameAction = gameKey ? `type="button" data-game-key="${esc(gameKey)}" aria-haspopup="dialog"` : '';
       const linkedComments = linkedCommentsByRecord.get(String(r.id)) || [];
       // 이 기록이 내 것(또는 오너)인지 — 사진 삭제 권한
       const _canManagePhoto = !!(_me && ((r.user_id && String(r.user_id) === String(_me.id)) || (!r.user_id && r.nickname && r.nickname === (_me.nickname || _me.kakaoNickname)))) || isOwner;
 
-      const thumbHtml = thumb
-        ? `<img class="pr-rec-thumb${gameKey ? ' pr-rec-thumb--link' : ''}"${gameKey ? ` data-game-key="${esc(gameKey)}"` : ''} src="${esc(thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">`
-        : '';
+      const thumbImage = thumb ? `<img class="pr-rec-thumb" src="${esc(thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : '';
+      const thumbHtml = thumbImage && gameAction
+        ? `<button class="rp-game-open rp-game-open--thumb" ${gameAction} aria-label="${esc(name)} 기록 열기">${thumbImage}</button>`
+        : thumbImage;
+      const titleHtml = gameAction
+        ? `<button class="pr-rec-game-link rp-game-open" ${gameAction}>${esc(name)}</button>`
+        : esc(name);
 
       const countTag = r.player_count
         ? `<span class="pr-rec-tag pr-tag-count"><span class="pr-tag-icon">👥</span> ${r.player_count}명</span>`
@@ -1453,7 +1456,7 @@ async function initRecentPlay() {
             <div class="pr-rec-row-top">
               ${thumbHtml}
               <div class="pr-rec-main">
-                <span class="pr-rec-game"><a class="pr-rec-game-link" href="${recordHref}">${esc(name)}</a></span>
+                <span class="pr-rec-game">${titleHtml}</span>
                 ${playerHtml}
                 ${metaHtml}
                 ${reviewHtml}${linkedHtml}
@@ -1478,12 +1481,12 @@ async function initRecentPlay() {
     refreshRecentPlayNavigation(visibleRecordId);
     restoreFocus?.focus({ preventScroll: true });
 
-    // 게임 썸네일 → 게임시트
-    body.querySelectorAll('.pr-rec-thumb[data-game-key]').forEach(thumb => {
-      thumb.addEventListener('click', e => {
+    // 게임명과 썸네일 모두 같은 개별게임 기록을 연다.
+    body.querySelectorAll('.rp-game-open[data-game-key]').forEach(button => {
+      button.addEventListener('click', e => {
         e.stopPropagation();
         window.ensureGameSheet?.();
-        window.openGameRecordSheet?.(thumb.dataset.gameKey);
+        window.openGameRecordSheet?.(button.dataset.gameKey);
       });
     });
 

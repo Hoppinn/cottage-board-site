@@ -8465,6 +8465,9 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-session-game-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pr-rec-game-link { color: inherit; text-decoration: none; }
 .pr-rec-game-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.rp-game-open { padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rp-game-open--thumb { align-self: flex-start; flex: 0 0 auto; border-radius: 6px; }
+.rp-game-open--thumb .pr-rec-thumb { display: block; }
 .pr-session.is-open .pr-session-arrow { transform: rotate(180deg); }
 .pr-session-body { display: none; background: var(--bg); }
 .pr-session.is-open .pr-session-body { display: block; }

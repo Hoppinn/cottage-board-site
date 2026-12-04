@@ -335,7 +335,7 @@
     '.profile-panel-nick', '.profile-subsheet-back',
     '.pr-tag-who[data-identity-user-id]', '.pr-rec-reviewer[data-user-id]', '.sheet-comment-nick[data-user-id]',
     '.sheet-liker-chip[data-user-id]', '.notif-member-link[data-intro-member-uid]',
-    '.dd-game-hit[data-game-id]', '.pr-rec-thumb--link', '.meeting-record-open',
+    '.dd-game-hit[data-game-id]', '.pr-rec-thumb--link', '.meeting-record-open', '.rp-game-open[data-game-key]',
     '.taste-game-item--clickable[data-game-id] :is(.taste-game-thumb, .taste-game-thumb-empty)',
     '.profile-activity-item[data-game-id] :is(.profile-record-thumb, .profile-record-thumb-empty, .profile-game-link)',
     '.pr-game-card[role="button"]', '.profile-codex-game-item[data-game-id]',

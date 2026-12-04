@@ -3111,7 +3111,7 @@ const introVoucherCardHtml = _introVoucher
           <ul class="mb-past-games">${meeting.plays.map(play => {
             const thumbnail = window.gameData?.[_getGameKeyById(play.game_id)]?.images?.thumbnail;
             const people = (play.player_names || '').split(',').map(name => name.trim()).filter(Boolean);
-            const participants = [play.player_count ? `${play.player_count}명` : '', ...people].filter(Boolean).join(' ');
+            const participants = [play.player_count ? `${play.player_count}명` : '', people.join(' ')].filter(Boolean).join(' · ');
             const usedRegistrationDate = !play.played_at && !_confirmedMeetingFor(play);
             return `<li><button class="taste-game-item taste-game-item--clickable meeting-record-open" type="button" data-record-id="${escH(play.id)}" aria-haspopup="dialog">
               <img class="taste-game-thumb" src="${escH(thumbnail || '/assets/images/main/hero.png')}" width="24" height="24" loading="lazy" alt="">

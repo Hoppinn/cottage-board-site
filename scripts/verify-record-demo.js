@@ -83,8 +83,10 @@ async function main() {
     await card.getByText(/테스트회원/).first().waitFor();
     assert.ok(await card.locator('.pr-rec-review').first().evaluate(el =>
       !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING)));
-    const firstTitle = card.getByRole('link', { name: '페야의늪', exact: true });
-    assert.match(await firstTitle.getAttribute('href', { timeout: 3000 }), /[?]record=802(?:#|$)/);
+    const firstTitle = card.getByRole('button', { name: '페야의늪', exact: true });
+    const firstThumb = card.getByRole('button', { name: '페야의늪 기록 열기', exact: true });
+    assert.ok(await firstTitle.getAttribute('data-game-key'));
+    assert.equal(await firstTitle.getAttribute('data-game-key'), await firstThumb.getAttribute('data-game-key'));
     const originalRecords = await page.evaluate(() => window.CottageDB.getAllPlayRecordsForHub());
     await page.locator('#recentPlayNext').click();
     const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
@@ -203,9 +205,14 @@ async function main() {
       const cards = carousel.querySelectorAll('.rp-rich-card');
       return carousel.scrollLeft >= cards[1].offsetLeft - cards[0].offsetLeft - 2;
     });
-    const secondTitle = secondCard.getByRole('link', { name: '페야의늪', exact: true });
+    const secondTitle = secondCard.getByRole('button', { name: '페야의늪', exact: true });
+    const homeUrl = page.url();
     await secondTitle.click();
-    await page.waitForURL(/[?]record=801(?:#|$)/);
+    await page.locator('#gameSheet.is-active .sheet-sticky-title').getByText('페야의늪 기록', { exact: true }).waitFor();
+    assert.equal(page.url(), homeUrl);
+    await page.locator('#gameSheet .sheet-sticky-close').click();
+    await page.locator('#gameSheet.is-active').waitFor({ state: 'detached' });
+    await page.goto(route + '?record=801');
     const homeRecord = page.getByRole('region', { name: '플레이 기록 상세' });
     await homeRecord.getByText('홈에서 두 번째 카드에 남긴 게임평').waitFor();
     assert.match(await homeRecord.getByRole('img', { name: '사진' }).getAttribute('src'), /heavy_strategy[.]webp$/);
@@ -754,7 +761,7 @@ async function main() {
     assert.equal(await savedGroup.getByRole('button').count(), 2);
     const greenwood = savedGroup.getByRole('button', { name: '그린우드' });
     assert.ok(await greenwood.isVisible());
-    assert.deepEqual((await greenwood.innerText()).split('\n'), ['그린우드', '3명 테스트회원 첫 번째 기록자 샘플 참여자']);
+    assert.deepEqual((await greenwood.innerText()).split('\n'), ['그린우드', '3명 · 테스트회원 첫 번째 기록자 샘플 참여자']);
     assert.ok(await sessions.filter({ hasText: '다른 모임' }).getByRole('button').isVisible());
     const afternoon = sessions.filter({ hasText: '오후 모임' });
     const morning = sessions.filter({ hasText: '오전 모임' });
@@ -765,7 +772,7 @@ async function main() {
     assert.equal(await registrationGroup.locator('time').getAttribute('datetime'), '2026-11-27');
     await meetingHistory.getByRole('button', { name: '전체보기 ▼', exact: true }).click();
     assert.equal(await registrationGroup.getByText('등록일 기준', { exact: false }).count(), 2);
-    assert.match(await registrationGroup.getByRole('button', { name: '에버델' }).innerText(), /2명 첫 번째 기록자 테스트회원\s+등록일 기준/);
+    assert.match(await registrationGroup.getByRole('button', { name: '에버델' }).innerText(), /2명 · 첫 번째 기록자 테스트회원\s+등록일 기준/);
     const missingInfo = meetingHistory.locator('.profile-activity-group').filter({ hasText: '모임 카드로 묶이지 않은 기록' });
     assert.equal(await missingInfo.locator('.profile-activity-item').count(), 1);
     assert.ok(await missingInfo.getByText('11월 30일 (등록일 기준)', { exact: true }).isVisible());
@@ -791,7 +798,7 @@ async function main() {
     await page.goto(route + '?view=home');
     await page.evaluate(() => window.openProfilePanel('meeting', { userId: '601', nickname: '첫 번째 기록자', readOnly: true }));
     const otherMemberCard = page.locator('.mb-date-card--past').filter({ hasText: '날짜 미입력 모임' });
-    await otherMemberCard.getByText('2명 첫 번째 기록자 테스트회원', { exact: true }).waitFor();
+    await otherMemberCard.getByText('2명 · 첫 번째 기록자 테스트회원', { exact: true }).waitFor();
     assert.equal(await otherMemberCard.locator('time').getAttribute('datetime'), '2026-11-27');
 
     assert.deepEqual(blocked, []);
