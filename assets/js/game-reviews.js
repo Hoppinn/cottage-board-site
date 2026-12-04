@@ -256,13 +256,10 @@
       </div>
       <div class="pr-detail-grid">
         <div>
-          <label class="pr-field-label">플레이시간(분)</label>
+          <label class="pr-field-label">플레이 시간(분)</label>
           <input type="number" class="pr-time" placeholder="–" min="1">
         </div>
-        <div>
-          <label class="pr-field-label">점수·메모</label>
-          <textarea class="pr-score" placeholder="1등: 홍길동" rows="2"></textarea>
-        </div>
+        ${window.buildPlayScoreField(`prScore-${rowIdx}`)}
       </div>
       <label class="pr-photo-trigger">
         📷 사진 추가 (선택, 여러 장)
@@ -281,6 +278,7 @@
     );
 
     const countPicker = window.bindPlayCountField(div.querySelector('.play-record-count'));
+    div._score = window.bindPlayScoreField(div, div.querySelector('.play-record-count-value'));
 
     const photoInput = div.querySelector('.pr-photo');
     const photoGrid  = div.querySelector('.pr-photo-grid');
@@ -420,7 +418,7 @@
       const playerCount = Number(row.querySelector('.play-record-count-value').value) || null;
       const time = row.querySelector('.pr-time').value.trim();
       const names = row.querySelector('.pr-names').value.trim();
-      const score = row.querySelector('.pr-score').value.trim();
+      const score = row._score.value();
       const review = row.querySelector('.pr-review').value.trim();
       const hasPhotos = (row._photoFiles || []).length > 0;
 
@@ -429,6 +427,7 @@
         if (hasOtherData && !firstEmptyTitleRow) firstEmptyTitleRow = { rowNum, input: row.querySelector('.pr-game-name') };
         continue;
       }
+      if (!row._score.validate()) return;
       entries.push({
         id: gameIdByName(name),
         label: name,
@@ -815,8 +814,7 @@
       <input id="pie-count-${btn.dataset.id}" name="pie-count" class="pie-count" type="number" placeholder="명" value="${escH(String(rec.count||''))}">
       <label for="pie-time-${btn.dataset.id}" style="font-size:11px;color:var(--muted)">플레이 시간(분)</label>
       <input id="pie-time-${btn.dataset.id}" name="pie-time" class="pie-time" type="number" placeholder="분" value="${escH(String(rec.time||''))}">
-      <label for="pie-score-${btn.dataset.id}" style="font-size:11px;color:var(--muted)">점수·메모</label>
-      <textarea id="pie-score-${btn.dataset.id}" name="pie-score" class="pie-score" placeholder="예: 83 / 75점" rows="2">${escH(rec.score||'')}</textarea>
+      ${window.buildPlayScoreField(`pie-score-${btn.dataset.id}`)}
       <label for="pie-group-${btn.dataset.id}" style="font-size:11px;color:var(--muted)">모임명</label>
       <input id="pie-group-${btn.dataset.id}" name="pie-group" class="pie-group" placeholder="예: 코티지보드 동호회" value="${escH(rec.group||'')}">
       <label for="pie-date-${btn.dataset.id}" style="font-size:11px;color:var(--muted)">날짜</label>
@@ -835,6 +833,8 @@
       </div>`;
     row.querySelector('.pr-rec-main').appendChild(form);
     row.classList.add('is-editing');
+    const score = window.bindPlayScoreField(form, form.querySelector('.pie-count'));
+    score.reset(rec.score || '');
 
     // 게임명 자동완성 (COTTAGE_GAMES display 목록)
     attachAc(form.querySelector('.pie-game'), () =>
@@ -888,6 +888,7 @@
     form.querySelector('.pr-inline-cancel').addEventListener('click', () => { window.revokePhotoGridBlobs?.(form); form.remove(); row.classList.remove('is-editing'); });
     form.querySelector('.pr-inline-cancel-top').addEventListener('click', () => { window.revokePhotoGridBlobs?.(form); form.remove(); row.classList.remove('is-editing'); });
     form.querySelector('.pr-inline-save').addEventListener('click', async () => {
+      if (!score.validate()) return;
       const saveBtn = form.querySelector('.pr-inline-save');
       saveBtn.disabled = true;
       // 게임명 → game_id (gameKey 우선)
@@ -916,7 +917,7 @@
         player_names: form.querySelector('.pie-names').value.trim() || null,
         player_count: parseInt(form.querySelector('.pie-count').value) || null,
         play_time_min: parseInt(form.querySelector('.pie-time').value) || null,
-        score_note: form.querySelector('.pie-score').value.trim().split(/\n+/).map(s=>s.trim()).filter(Boolean).join(' / ') || null,
+        score_note: score.value().split(/\n+/).map(s=>s.trim()).filter(Boolean).join(' / ') || null,
         group_name: form.querySelector('.pie-group').value.trim() || null,
         played_at: form.querySelector('.pie-date').value || null,
         review_text: form.querySelector('.pie-review').value.trim() || null,
