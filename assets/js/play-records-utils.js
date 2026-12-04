@@ -622,7 +622,7 @@
       },
       validate() {
         if (!enabled.checked || input.value.trim()) return true;
-        showError('모임을 선택하거나 이름을 입력해 주세요.');
+        showError(input.hidden ? '모임을 선택하거나 모임명을 입력해 주세요.' : '모임명을 입력해 주세요.');
         if (input.hidden) {
           if (choices.hidden) toggle.click();
           toggle.focus();

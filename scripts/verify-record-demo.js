@@ -490,6 +490,11 @@ async function main() {
     await page.goto(route + '?view=home&groupTest=1#recent-play');
     await page.locator('#openRecordModalBtn').click();
     const homeInputPanel = page.frameLocator('#recordIframeFrame').locator('#prPanelInput');
+    await homeInputPanel.locator('.pr-game-name').fill('모임명 미입력 검사');
+    await homeInputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
+    await homeInputPanel.getByRole('alert').getByText('모임을 선택하거나 모임명을 입력해 주세요.', { exact: true }).waitFor();
+    assert.equal(await homeInputPanel.evaluate(() => window.CottageDB.getGamePlayCount('모임명 미입력 검사')), 0);
+    await homeInputPanel.locator('.play-record-group-toggle').click();
     await checkGroupPicker(homeInputPanel);
     testHomeIframe = false;
 
@@ -510,7 +515,7 @@ async function main() {
     await groupInput.name.waitFor();
     await inputPanel.locator('.pr-game-name').fill('검사용 모임 선택');
     await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
-    await inputPanel.getByRole('alert').getByText('모임을 선택하거나 이름을 입력해 주세요.').waitFor();
+    await inputPanel.getByRole('alert').getByText('모임명을 입력해 주세요.', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => window.CottageDB.getGamePlayCount('검사용 모임 선택')), 0);
     await groupInput.name.fill('직접 입력한 모임');
     await inputPanel.getByRole('button', { name: '저장하기', exact: true }).click();
@@ -531,6 +536,11 @@ async function main() {
     await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
     await page.getByRole('button', { name: '+ 남기기', exact: true }).click();
     const playModal = page.locator('#sheetPlayModal');
+    const playsBefore = await page.evaluate(() => window.CottageDB.getGamePlayCount('438442'));
+    await playModal.getByRole('button', { name: '남기기', exact: true }).click();
+    await playModal.getByRole('alert').getByText('모임을 선택하거나 모임명을 입력해 주세요.', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.CottageDB.getGamePlayCount('438442')), playsBefore);
+    await playModal.locator('.play-record-group-toggle').click();
     await checkGroupPicker(playModal);
     await playModal.getByRole('button', { name: '2명', exact: true }).click();
     await playModal.getByRole('button', { name: '남기기', exact: true }).click();
