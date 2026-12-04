@@ -8263,10 +8263,30 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .pr-game-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .pr-game-row { background: var(--card-bg,#fff); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
 .pr-row-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-.pr-game-row > .pr-detail-grid + .pr-row-head { margin-top: 12px; }
+.pr-game-row > .pr-detail-grid + .pr-row-head,
+.sheet-play-modal-box > .pr-detail-grid + .pr-detail-grid {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
 .pr-row-head .pr-autocomplete-wrap { min-width: 0; }
-.pr-row-head .pr-game-name { display: block; width: 100%; min-width: 0; box-sizing: border-box; }
-.pr-row-head input { flex: 1; border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 14px; font-family: inherit; background: var(--bg); }
+.pr-row-head .pr-game-name {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+}
+.pr-row-head .pr-game-name:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
 .pr-rm-btn { background: none; border: none; font-size: 18px; color: var(--muted); cursor: pointer; padding: 2px 6px; flex-shrink: 0; }
 .pr-rm-btn:hover { color: #c0392b; }
 .pr-same-as-above-btn { font-size: 11px; color: var(--green); background: #f5ede6; border: 1px solid #d4a98a; border-radius: 6px; padding: 3px 10px; cursor: pointer; margin-bottom: 6px; font-family: inherit; }
@@ -8596,6 +8616,9 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 
 /* photo upload */
 .pr-photo-trigger { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); cursor: pointer; border: 1px dashed var(--border); border-radius: 7px; padding: 6px 10px; margin-top: 6px; box-sizing: border-box; }
+.pr-game-row > .pr-photo-trigger { margin-top: 14px; }
+.pr-game-row > .pr-photo-grid + .pr-field-label { margin-top: 10px; }
+.sheet-play-modal-box > .pr-photo-trigger { margin-top: 4px; }
 .pr-photo-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pr-photo-item { position: relative; width: 80px; height: 80px; border-radius: 7px; overflow: hidden; flex-shrink: 0; }
 .pr-photo-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -9749,7 +9772,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   .pr-add-btn{ font-size:20px; padding:13px 16px; }
   .pr-submit-btn{ font-size:22px; padding:14px; }
   .pr-game-row{ padding:16px; }
-  .pr-row-head input{ font-size:19px; padding:10px 13px; }
+  .pr-row-head .pr-game-name{ font-size:19px; padding:10px 13px; }
   .pr-detail-grid input{ font-size:18px; padding:10px 11px; }
   .pr-score,.pie-score{ font-size:18px; padding:10px 11px; }
   .pr-review-ta{ font-size:18px; padding:10px 11px; }
@@ -9973,7 +9996,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   .pr-meta-grid input:not([type="checkbox"]){ font-size:12px; }
   .pr-add-btn{ font-size:12px; }
   .pr-submit-btn{ font-size:14px; }
-  .pr-row-head input{ font-size:12px; }
+  .pr-row-head .pr-game-name{ font-size:12px; }
   .pr-detail-grid input{ font-size:11px; }
   .pr-score,.pie-score{ font-size:11px; }
   .pr-review-ta{ font-size:11px; }
