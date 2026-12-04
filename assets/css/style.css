@@ -4581,6 +4581,17 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .profile-activity-group{margin-top:14px;}
 .profile-activity-header{display:flex;align-items:center;background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700;color:var(--text);gap:6px;position:sticky;top:0;z-index:5;}
 .meeting-recent-header{display:flex;align-items:center;gap:6px;}
+.meeting-recent-section .meeting-play-session { display: block; }
+.meeting-play-session details {
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.meeting-play-session summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
+.meeting-play-session summary span { padding-left: 4px; font-weight: normal; }
+.meeting-play-session ul { margin: 0; padding: 0 0 8px 12px; }
+.meeting-play-session a { padding: 6px 0; }
 .profile-activity-count{font-size:11px;font-weight:400;color:var(--muted);margin-right:auto;}
 .profile-section-more-btn,.profile-activity-header .profile-more-btn,.meeting-recent-header .profile-more-btn,.profile-char-toggle-btn,.profile-title-toggle-btn,.profile-codex-toggle-btn,.profile-ach-toggle-btn,.profile-codex-more-btn,.taste-more-btn,.pr-session-toggle,.pr-month-toggle,.pr-sub-toggle,.pr-dates-more-btn{margin-left:auto;flex-shrink:0;background:none;border:none;color:var(--green);font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:6px 4px;white-space:nowrap;line-height:1;text-decoration:none;}
 .profile-section-more-btn:hover,.profile-activity-header .profile-more-btn:hover,.meeting-recent-header .profile-more-btn:hover,.profile-char-toggle-btn:hover,.profile-title-toggle-btn:hover,.profile-codex-toggle-btn:hover,.profile-ach-toggle-btn:hover,.profile-codex-more-btn:hover,.taste-more-btn:hover,.pr-session-toggle:hover,.pr-month-toggle:hover,.pr-sub-toggle:hover,.pr-dates-more-btn:hover{text-decoration:none;color:var(--green);}

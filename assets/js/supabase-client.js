@@ -1894,15 +1894,32 @@ window._cottageSess = (function () {
         if (!r.group_name && !d) continue; // 세션 식별 불가(game-sheet.js 731번 줄과 같은 기준)
         moimSessions.add(`${r.group_name || ''}_${d}`);
       }
+      let meetingByRecordId = {};
+      for (let offset = 0; offset < merged.length; offset += 100) {
+        const ids = merged.slice(offset, offset + 100).map(record => record.id);
+        const { data, error } = await db.from('play_meeting_records')
+          .select('record_id, session:play_meeting_sessions(id, meeting_date, group_name, starts_at, session_label)')
+          .in('record_id', ids);
+        if (error) {
+          // Roll out the reader before the optional schema without losing legacy plays.
+          if (!['42P01', 'PGRST205'].includes(error.code)) console.error('[getMyStats:play_meeting_records]', error);
+          meetingByRecordId = {};
+          break;
+        }
+        for (const link of data || []) {
+          if (link.session) meetingByRecordId[link.record_id] = link.session;
+        }
+      }
       return {
         plays: merged,
+        meetingByRecordId,
         comments: commentRes.data || [],
         suggestions: suggestRes.count || 0,
         moimCount: moimSessions.size,
         profile: profile.data || null,
         reviewCount: reviewRes?.count || 0,
       };
-    } catch (err) { console.error('[getMyStats]', err); return { plays: [], comments: [], suggestions: 0, moimCount: 0, profile: null, reviewCount: 0 }; }
+    } catch (err) { console.error('[getMyStats]', err); return { plays: [], meetingByRecordId: {}, comments: [], suggestions: 0, moimCount: 0, profile: null, reviewCount: 0 }; }
   }
 
 

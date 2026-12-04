@@ -723,6 +723,26 @@ async function main() {
     assert.equal(await playModal.locator('.play-score-field textarea').inputValue(), '1등 83.5점 / 2등 -4점');
     await playModal.getByRole('button', { name: '취소', exact: true }).click();
 
+    await page.goto(route + '?view=home');
+    await page.evaluate(() => window.openProfilePanel('meeting'));
+    const meetingHistory = page.locator('.meeting-recent-section');
+    await meetingHistory.getByText('최근 참여 · 2회', { exact: true }).waitFor();
+    const sessions = meetingHistory.locator('details');
+    assert.equal(await sessions.count(), 2);
+    assert.equal(await sessions.locator('[href*="record="]:visible').count(), 0);
+    const afternoon = sessions.filter({ hasText: '오후 모임' });
+    const morning = sessions.filter({ hasText: '오전 모임' });
+    await morning.locator('summary').click();
+    await afternoon.locator('summary').click();
+    assert.match(await morning.getByRole('link').getAttribute('href'), /\?record=801#/);
+    assert.match(await afternoon.getByRole('link').getAttribute('href'), /\?record=802#/);
+    await meetingHistory.getByText('모임 연결 정보가 없는 기록', { exact: true }).waitFor();
+    await afternoon.getByRole('link').click();
+    await page.waitForURL(route + '?record=802#record=802');
+    const meetingPlayDetail = page.locator('#prPanelRecords');
+    await meetingPlayDetail.locator('.pr-rec-row[data-id="802"]').waitFor();
+    assert.equal(await meetingPlayDetail.locator('.pr-rec-row').count(), 1);
+
     assert.deepEqual(blocked, []);
     console.log('PASS isolated mobile review, photo and meeting flows, including home iframe and personal records');
   } finally {

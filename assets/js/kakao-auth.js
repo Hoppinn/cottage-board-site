@@ -3044,21 +3044,43 @@ const introVoucherCardHtml = _introVoucher
     if (diffDay <= 0) return '오늘';
     return `${diffDay}일 전`;
   };
+  const _unlinkedPlays = [];
+  const _recentMeetings = new Map();
   const _recentPlays = [...stats.plays].sort((a, b) => {
     const da = a.played_at || (a.created_at || '').slice(0, 10);
     const db = b.played_at || (b.created_at || '').slice(0, 10);
     return da < db ? 1 : da > db ? -1 : 0;
   });
+  for (const play of _recentPlays) {
+    const meeting = stats.meetingByRecordId?.[play.id];
+    if (!meeting || (play.played_at && play.played_at !== meeting.meeting_date)) {
+      _unlinkedPlays.push(play);
+      continue;
+    }
+    if (!_recentMeetings.has(meeting.id)) _recentMeetings.set(meeting.id, { ...meeting, plays: [] });
+    _recentMeetings.get(meeting.id).plays.push(play);
+  }
+  const _recentMeetingRows = [..._recentMeetings.values()].sort((a, b) =>
+    b.meeting_date.localeCompare(a.meeting_date) || (b.starts_at || '').localeCompare(a.starts_at || ''));
+  const _recentMeetingHtml = meeting => {
+    const context = [meeting.starts_at?.slice(0, 5), meeting.session_label].filter(Boolean).join(' · ');
+    const dateLabel = fmt(meeting.meeting_date + 'T00:00:00');
+    return `<li class="meeting-play-session">
+      <details>
+        <summary>${escH(meeting.group_name)} <span>${escH([dateLabel, context, `${meeting.plays.length}판`].filter(Boolean).join(' · '))}</span></summary>
+        <ul>${meeting.plays.map(play => {
+          const id = encodeURIComponent(play.id);
+          return `<li><a class="profile-game-link" href="/pages/game/game-reviews.html?record=${id}#record=${id}">${escH(getGameName(play.game_id) || '플레이 기록')}</a></li>`;
+        }).join('')}</ul>
+      </details>
+    </li>`;
+  };
   const _recentPlayItemHtml = r => {
     const _gk = _getGameKeyById(r.game_id);
     const _gd = _gk ? window.gameData?.[_gk] : null;
     const _th = `<img class="profile-record-thumb${_gd?.images?.thumbnail ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_gd?.images?.thumbnail || '/assets/images/main/hero.png')}" alt="" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
     return `<li class="profile-activity-item profile-activity-item--thumb" data-game-id="${escH(String(r.game_id || ''))}">${_th}<button class="profile-game-link profile-game-link--light" type="button">${escH(getGameName(r.game_id))}</button><span class="profile-review-date">${_relDay(r.played_at || r.created_at)}</span></li>`;
   };
-  // 5개 초과분은 buildActivityList의 더 보기 뒤로 — 기록 보드 3섹션과 같은 패턴(2026-07-30)
-  const _recentPlaysHtml = _recentPlays.length
-    ? _openActivityList(buildActivityList(_recentPlays, _recentPlayItemHtml, 5))
-    : _emptyList('아직 모임 참여 기록이 없어요');
 
   const _introFrequencyRange = (min, max) => {
     if (min == null || max == null) return '';
@@ -3074,9 +3096,17 @@ const introVoucherCardHtml = _introVoucher
       <p class="taste-game-empty">불러오는 중…</p>
       </div>
     </section>
-    <section class="meeting-board-section meeting-recent-section profile-activity-group">
-      <div class="taste-section-label meeting-recent-header">최근 참여${stats.moimCount ? ` · ${stats.moimCount}회` : ''}</div>
-      ${_recentPlaysHtml}
+    <section class="meeting-board-section meeting-recent-section">
+      <div class="profile-activity-group">
+        <div class="taste-section-label meeting-recent-header">최근 참여${_recentMeetingRows.length ? ` · ${_recentMeetingRows.length}회` : ''}</div>
+        ${_recentMeetingRows.length ? _openActivityList(buildActivityList(_recentMeetingRows, _recentMeetingHtml)) : ''}
+        ${!_recentPlays.length ? _emptyList('아직 모임 참여 기록이 없어요') : ''}
+        ${!_recentMeetingRows.length && _unlinkedPlays.length ? _openActivityList(buildActivityList(_unlinkedPlays, _recentPlayItemHtml)) : ''}
+      </div>
+      ${_recentMeetingRows.length && _unlinkedPlays.length ? `<div class="profile-activity-group">
+        <div class="taste-section-label meeting-recent-header">모임 연결 정보가 없는 기록</div>
+        ${_openActivityList(buildActivityList(_unlinkedPlays, _recentPlayItemHtml))}
+      </div>` : ''}
     </section>
     `;
   }
