@@ -108,6 +108,21 @@
     .sched-wday-dow.is-sat { color: #5080e0; }
     .sched-wday-dow.is-sun { color: #e05050; }
     .sched-wday-card.is-past .sched-wday-dow { color: var(--muted); }
+    .sched-wday-status {
+      flex-shrink: 0;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--green);
+      color: white;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    .sched-wday-card.is-past .sched-wday-status {
+      background: var(--border);
+      color: var(--text-info);
+    }
     .sched-wday-count {
       font-size: 12px;
       font-weight: 600;
@@ -2783,7 +2798,8 @@
         const pastCls = past ? ' is-past' : '';
         const todCls  = tod  ? ' is-today' : '';
         const tgtCls  = (targetDate && ds === targetDate && !tod) ? ' is-target' : '';
-        const todayBadge = tod ? '<span class="sdc-today-label">오늘</span>' : '';
+        const statusLabel = tod ? '<span class="sdc-today-label">오늘</span>'
+          : dayVotes.length ? `<span class="sched-wday-status">${past ? '지난 일정' : '예정'}</span>` : '';
 
         let headerBtns = '';
         if (user && !past && !myVote) {
@@ -2796,7 +2812,7 @@
           <div class="sched-wday-header" data-date="${ds}">
             <div class="sched-wday-left">
               <span class="sched-wday-dow${dowCls}">${date.getMonth()+1}/${date.getDate()}(${DOW[dow]})</span>
-              ${todayBadge}
+              ${statusLabel}
               <span class="sched-wday-count">👥 ${cnt}명</span>
             </div>
             ${headerBtns}
