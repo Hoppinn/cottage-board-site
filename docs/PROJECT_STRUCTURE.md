@@ -281,6 +281,7 @@ assets/js/
 ├── game-display-adapter.js     # gameData → 화면 출력용 view adapter (window.COTTAGE_GAMES 생성) · 난이도 시스템(getDifficultyData/normalizeLevelValue, GS7 이관)
 ├── game-reviews.js             # 플레이기록 허브 (game-reviews.html 전용)
 │                               # 기록 등록·수정·삭제, 모임/게임별 보기, 사진 업로드
+│                               # 게임명 자동완성은 보유 목록과 game_play_records.game_id의 저장 이름을 합친다.
 ├── achievements.js             # 업적·캐릭터·칭호 체크 및 지급 (window.checkAchievements 노출)
 ├── day-detail.js               # 일정 상세 모달 + 막대 공용 컴포넌트 (즉시실행 IIFE, CSS 자기주입)
 │                               # window 노출: renderDayDetailHTML / openDayDetailModal /

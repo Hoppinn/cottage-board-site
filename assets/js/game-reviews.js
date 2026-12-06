@@ -3,6 +3,8 @@
   // GR6: 파일 내부에서만 쓰이는 상태 — window 노출 제거(IIFE 내부화)
   let _prGroups, _prMoreOutsideClickBound, _refreshAutocompleteLists;
   let inputGroupName = '';
+  let recordedGameIds = new Set();
+  let recordedGamesRequest = 0;
 
   // ── helpers ─────────────────────────────────────────────────────
 
@@ -22,6 +24,52 @@
       return label.trim() === name.trim();
     });
     return found ? (found.bggId || found.id) : name;
+  }
+
+  function gameNameSuggestions() {
+    const catalogue = window.COTTAGE_GAMES || [];
+    const ownedIds = new Set(catalogue.flatMap(game => [game.id, game.bggId]).filter(Boolean).map(String));
+    const suggestions = new Map();
+    const add = name => {
+      const label = String(name ?? '').trim();
+      const key = label.normalize('NFC').toLowerCase();
+      if (key && !suggestions.has(key)) suggestions.set(key, label);
+    };
+    for (const game of catalogue) add(game.display || game.titleKo || game.titleEn);
+    for (const id of recordedGameIds) {
+      if (!ownedIds.has(String(id).trim())) add(id);
+    }
+    return [...suggestions.values()];
+  }
+
+  async function refreshRecordedGames() {
+    const db = window._cottageSupabaseDb;
+    if (!db) return;
+    const request = ++recordedGamesRequest;
+    try {
+      const ids = new Set();
+      const pageSize = 1000;
+      let after = null;
+      for (;;) {
+        let query = db.from('game_play_records').select('game_id')
+          .not('game_id', 'is', null).order('game_id', {ascending: true}).limit(pageSize);
+        if (after !== null) query = query.gt('game_id', after);
+        const {data, error} = await query;
+        if (request !== recordedGamesRequest) return;
+        if (error) throw error;
+        for (const row of data) ids.add(row.game_id);
+        if (data.length < pageSize) break;
+        // 같은 게임의 기록이 페이지 경계에 걸쳐도 이름은 이미 수집했다.
+        after = data.at(-1).game_id;
+      }
+      recordedGameIds = ids;
+      const input = document.activeElement;
+      if (input?.matches('.pr-game-name, .pie-game') && input.value.trim()) {
+        input.dispatchEvent(new Event('input'));
+      }
+    } catch (error) {
+      console.error('[refreshRecordedGames]', error);
+    }
   }
 
   // 미보유 게임(표지 없음) 썸네일 플레이스홀더 — hero.png(= DEFAULT_GAME_IMAGE, 미보유 기록시트 헤더와 동일).
@@ -151,7 +199,10 @@
     if (e.data?.type === 'cottage-switch-tab' && e.data.tab && root) {
       const tab = root.querySelector(`.pr-tab[data-tab="${e.data.tab}"]`);
       if (tab && !tab.classList.contains('is-active')) tab.click();
-      else if (e.data.tab === 'input') trackRecordStart();  // ③ 이미 활성이라 click이 안 일어남
+      else if (e.data.tab === 'input') {
+        trackRecordStart();  // ③ 이미 활성이라 click이 안 일어남
+        if (window.getKakaoUser?.()) refreshRecordedGames();
+      }
       if (window.parent !== window) window.parent.postMessage({ type: 'cottage-hub-tab-ready', tab: e.data.tab }, '*');
     } else if (e.data?.type === 'cottage-close-lightbox') {
       document.querySelectorAll('.pr-lightbox').forEach(el => el.remove());
@@ -201,7 +252,10 @@
         tab.classList.add('is-active');
         document.getElementById('prPanel' + cap(tab.dataset.tab)).classList.add('is-active');
         if (tab.dataset.tab === 'records') loadRecords();
-        if (tab.dataset.tab === 'input') trackRecordStart();  // ②
+        if (tab.dataset.tab === 'input') {
+          trackRecordStart();  // ②
+          if (window.getKakaoUser?.()) refreshRecordedGames();
+        }
       });
     });
 
@@ -261,7 +315,7 @@
     // 게임명 자동완성
     attachAc(
       div.querySelector('.pr-game-name'),
-      () => (window.COTTAGE_GAMES || []).map(g => g.display || g.titleKo || g.titleEn || '').filter(Boolean),
+      gameNameSuggestions,
       null,
       div.querySelector('.pr-row-head .pr-autocomplete-list')
     );
@@ -343,6 +397,7 @@
       return;
     }
 
+    refreshRecordedGames();
     const groups = await window.CottageDB?.getGroupNames() || [];
     if (!groups.includes(window.clubPlayGroup)) groups.unshift(window.clubPlayGroup);
     _prGroups = groups;
@@ -442,6 +497,7 @@
     btn.disabled = true; btn.textContent = '저장 중...';
 
     let ok = true;
+    let savedAny = false;
     for (const e of entries) {
       let photoUrl = null;
       if (e.photoFiles?.length) {
@@ -459,7 +515,12 @@
         user.nickname, user.id, groupVal || null, dateVal, photoUrl, e.review || null
       );
       if (res?.error) { ok = false; continue; }
+      if (res?.success) {
+        recordedGameIds.add(e.id);
+        savedAny = true;
+      }
     }
+    if (savedAny) refreshRecordedGames();
 
     btn.disabled = false; btn.textContent = '저장하기';
 
@@ -844,10 +905,7 @@
     const score = window.bindPlayScoreField(form, form.querySelector('.pie-count'));
     score.reset(rec.score || '');
 
-    // 게임명 자동완성 (COTTAGE_GAMES display 목록)
-    attachAc(form.querySelector('.pie-game'), () =>
-      (window.COTTAGE_GAMES || []).map(g => g.display).filter(Boolean)
-    );
+    attachAc(form.querySelector('.pie-game'), gameNameSuggestions);
 
     // 모임명 자동완성
     attachAc(form.querySelector('.pie-group'), () => _prGroups || []);
@@ -899,13 +957,8 @@
       if (!score.validate()) return;
       const saveBtn = form.querySelector('.pr-inline-save');
       saveBtn.disabled = true;
-      // 게임명 → game_id (gameKey 우선)
       const gameDisplayInput = form.querySelector('.pie-game').value.trim();
-      let newGameId = null;
-      if (gameDisplayInput) {
-        const found = (window.COTTAGE_GAMES || []).find(g => g.display === gameDisplayInput);
-        newGameId = found ? (found.bggId || found.id) : gameDisplayInput;
-      }
+      const newGameId = gameIdByName(gameDisplayInput);
       // 사진 처리 — 남은 기존 URL + 새 업로드 URL 합산
       const remainingUrls = [...form.querySelectorAll('.pie-existing-item')].map(el => el.dataset.url).filter(Boolean);
       const uploadedUrls = [];
@@ -936,6 +989,7 @@
       if (!res?.error) {
         const idx = recordsData.findIndex(r => String(r.id) === String(btn.dataset.id));
         if (idx !== -1) Object.assign(recordsData[idx], updFields);
+        refreshRecordedGames();
         const { _openSess, _openSub, _openMonth, _sy } = _saveViewState(panel);
         renderRecords(recordsData); _refreshAutocompleteLists?.();
         _restoreViewState(panel, _openSess, _openSub, _sy, _openMonth);
@@ -1255,6 +1309,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         const res = await window.CottageDB?.deleteGamePlay(btn.dataset.id);
         if (!res?.error) {
           recordsData = recordsData.filter(r => String(r.id) !== String(btn.dataset.id));
+          refreshRecordedGames();
           const { _openSess, _openSub, _openMonth, _sy } = _saveViewState(panel);
           renderRecords(recordsData);
           _restoreViewState(panel, _openSess, _openSub, _sy, _openMonth);

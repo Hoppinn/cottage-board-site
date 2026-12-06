@@ -675,6 +675,16 @@ async function main() {
 
     await page.goto(route + '?from=club-history&tab=input');
     await checkGroupPicker(inputPanel, '코티지보드 동호회');
+    const gameNameInput = inputPanel.locator('.pr-game-name');
+    await gameNameInput.fill('검사용 개');
+    const historicalGame = inputPanel.locator('.pr-autocomplete-item', { hasText: /^검사용 개인 기록$/ });
+    await historicalGame.waitFor();
+    assert.equal(await historicalGame.count(), 1);
+    await gameNameInput.press('ArrowDown');
+    await gameNameInput.press('Enter');
+    assert.equal(await gameNameInput.inputValue(), '검사용 개인 기록');
+    await gameNameInput.fill('페야의');
+    await inputPanel.locator('.pr-autocomplete-item', { hasText: /^페야의늪$/ }).waitFor();
 
     await page.goto(route + '?view=home#recent-play');
     await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
