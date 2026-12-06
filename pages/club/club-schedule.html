@@ -2808,15 +2808,16 @@
       const siteHeaderBottom = document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0;
       const nav = document.querySelector('.sched-week-nav').getBoundingClientRect();
       const visibleTop = Math.max(siteHeaderBottom, nav.bottom);
-      if (top >= visibleTop && bottom <= window.innerHeight) return;
+      const enteringCurrentWeek = offset === 0 && !targetDate;
+      if (!enteringCurrentWeek && top >= visibleTop && bottom <= window.innerHeight) return;
 
       window.scrollBy({
         top: top - siteHeaderBottom - nav.height - 8,
-        behavior: reducedMotion.matches ? 'instant' : 'smooth',
+        behavior: 'instant',
       });
     }
 
-    async function renderWeekView(offset, targetDate = null, { refreshVotes = false } = {}) {
+    async function renderWeekView(offset, targetDate = null, { refreshVotes = false, revealDate = false } = {}) {
       const renderId = ++latestWeekRender;
       resetWeekSlide();
       renderingWeek = true;
@@ -2827,7 +2828,7 @@
         await loadWeekPanel(panel, monday, targetDate);
         if (renderId !== latestWeekRender) return;
         showWeekPanel(panel, offset, monday);
-        if (targetDate) revealWeekDate(panel, offset, targetDate);
+        if (targetDate || revealDate) revealWeekDate(panel, offset, targetDate);
       } finally {
         if (renderId === latestWeekRender) renderingWeek = false;
       }
@@ -3148,7 +3149,7 @@
 
       document.getElementById('mainLoading').style.display = 'none';
       document.getElementById('viewWeek').style.display = '';
-      await renderWeekView(0);
+      await renderWeekView(0, null, { revealDate: true });
       _initDone = true;
       if (_pendingRegisterOpen) {
         _pendingRegisterOpen = false;
@@ -3190,7 +3191,7 @@
     let neighbor = null;
     let settling = false;
     let queuedSteps = 0;
-    let weekAnimations = [];
+    let weekAnimation = null;
     let swipe = null;
     let swipeHandled = false;
 
@@ -3227,8 +3228,8 @@
     }
 
     function resetWeekSlide() {
-      for (const animation of weekAnimations) animation.cancel();
-      weekAnimations = [];
+      weekAnimation?.cancel();
+      weekAnimation = null;
       neighbor?.panel.remove();
       neighbor = null;
       weekTrack.style.transform = '';
@@ -3253,21 +3254,15 @@
 
       if (!reducedMotion.matches) {
         const timing = { duration: 220, easing: 'ease-out', fill: 'forwards' };
-        const animations = [weekTrack.animate([
+        const animation = weekTrack.animate([
           { transform: weekTrack.style.transform || 'translateX(0px)' },
           { transform: advance ? `translateX(${-step * 100}%)` : 'translateX(0px)' },
-        ], timing)];
-        if (advance) {
-          animations.push(weekList.animate([
-            { height: `${weekList.clientHeight}px` },
-            { height: `${destination.panel.offsetHeight}px` },
-          ], timing));
-        }
-        weekAnimations = animations;
-        await Promise.allSettled(animations.map(animation => animation.finished));
+        ], timing);
+        weekAnimation = animation;
+        await animation.finished.catch(() => {});
         if (destination !== neighbor) return;
-        for (const animation of animations) animation.cancel();
-        weekAnimations = [];
+        animation.cancel();
+        weekAnimation = null;
       }
 
       if (advance) showWeekPanel(destination.panel, destination.offset, destination.monday);
@@ -3354,7 +3349,7 @@
         if (_cal) _cal.style.display = 'none';
         if (_calBtn) { _calBtn.textContent = '달력 보기 ▾'; _calBtn.classList.remove('is-open'); }
         // 재사용 iframe이라 외부 변경(홈 프리뷰 삭제 등)을 반영하려면 다시 열 때 재조회 필요.
-        if (_initDone) await renderWeekView(offset, null, { refreshVotes: true });
+        if (_initDone) await renderWeekView(offset, null, { refreshVotes: true, revealDate: true });
         return;
       }
       if (e.data?.type === 'cottage-edit') {
