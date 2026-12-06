@@ -2798,9 +2798,11 @@
     }
 
     function revealWeekDate(panel, offset, targetDate) {
+      const meetingCards = panel.querySelectorAll('.sched-wday-card:has(.meeting-date-status)');
+      const lastPastMeeting = offset < 0 ? meetingCards.item(meetingCards.length - 1) : null;
       const card = targetDate ? panel.querySelector(`.sched-wday-card[data-date="${targetDate}"]`)
         : offset === 0 ? panel.querySelector('.sched-wday-card.is-today')
-        : panel.querySelector('.sched-wday-card:has(.meeting-date-status)') || panel.firstElementChild;
+        : (offset < 0 ? lastPastMeeting : meetingCards.item(0)) || panel.firstElementChild;
       const heading = card?.querySelector('.sched-wday-header');
       if (!heading) return;
 
@@ -2808,8 +2810,8 @@
       const siteHeaderBottom = document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0;
       const nav = document.querySelector('.sched-week-nav').getBoundingClientRect();
       const visibleTop = Math.max(siteHeaderBottom, nav.bottom);
-      const enteringCurrentWeek = offset === 0 && !targetDate;
-      if (!enteringCurrentWeek && top >= visibleTop && bottom <= window.innerHeight) return;
+      const alignDate = !targetDate && (offset === 0 || lastPastMeeting);
+      if (!alignDate && top >= visibleTop && bottom <= window.innerHeight) return;
 
       window.scrollBy({
         top: top - siteHeaderBottom - nav.height - 8,

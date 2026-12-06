@@ -2337,17 +2337,16 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     statusEl.classList.toggle('is-glow', isGlowworthyMeetingCount(weekPeople, offset));
 
     const dateKeys = Object.keys(byDate).sort();
+    const voteDates = dateKeys.filter(d => byDate[d].length > 0);
+    // 다가오는 첫 모임의 강조는 사용자가 다른 요일을 선택해도 유지한다.
+    const earliestVoteDate = voteDates.find(d => d >= todayStr) || null;
 
-    // 초기 선택(또는 이전 선택이 이번주 범위 밖이 됐을 때만 재계산): 오늘 이후 vote 있는 가장 빠른 날 → 없으면 오늘 이후 첫 날
+    // 해당 주의 수동 선택은 유지하고, 지난 주의 기본값은 가장 최근 참여 등록일이다.
     if (selectedDate == null || !dateKeys.includes(selectedDate)) {
-      selectedDate = dateKeys.find(d => d >= todayStr && byDate[d].length > 0)
-        || dateKeys.find(d => d >= todayStr)
-        || dateKeys[0];
+      selectedDate = offset < 0
+        ? voteDates.at(-1) || dateKeys[0]
+        : earliestVoteDate || dateKeys.find(d => d >= todayStr) || dateKeys[0];
     }
-
-    // 다가오는 가장 빠른 일정 — 클릭으로 바뀌는 is-selected와 별개로 고정. 사용자가 다른 요일을 눌러도
-    // 이 칩의 강조는 그대로 남아야 "가장 빠른 일정"이라는 의미가 유지된다.
-    const earliestVoteDate = dateKeys.find(d => d >= todayStr && byDate[d].length > 0) || null;
 
     function renderChips() {
       daysEl.innerHTML = dateKeys.map((ds, i) => {
