@@ -46,6 +46,7 @@
   --ink:#2f2a21;
   --muted:#6f5d43;
   --text-info:#505050;
+  --past-meeting-bar:#818181;
 
   --selected-pill-bg:#fdf0e4;
   --selected-pill-border:#d4a878;
@@ -8210,7 +8211,8 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   background:#fdece2;
   border-color:#dba07a;
 }
-.meeting-day-chip.is-past{opacity:0.45;}
+.meeting-day-chip.is-past{background:var(--card-bg);border-color:var(--border);}
+.meeting-day-chip.is-past.has-vote{background:var(--bg-soft);}
 .meeting-day-chip.is-selected{outline:2px solid var(--green);outline-offset:1px;}
 .meeting-day-chip.is-earliest{animation:earliestChipGlow 3.6s ease-in-out infinite;}
 /* 트로프에서 border-color도 var(--border)(=일반 칩과 동일)로 돌아간다 — has-vote가
@@ -8223,7 +8225,30 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .meeting-day-chip .mdc-count{font-size:13px;font-weight:800;color:var(--ink);}
 .meeting-day-chip.has-vote .mdc-day{color:#96522a;}
 .meeting-day-chip.has-vote .mdc-count{color:#6b3a1c;}
+.meeting-day-chip.is-past .mdc-day{color:var(--muted);}
+.meeting-day-chip.is-past .mdc-count{color:var(--ink);}
 .meeting-preview-card{margin-top:14px;background:#faf7f4;border-radius:10px;padding:12px 14px 0;display:flex;flex-direction:column;gap:6px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.meeting-date-status {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--green);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+:is(.sched-wday-card, .meeting-preview-card).is-past .meeting-date-status {
+  background: var(--border);
+  color: var(--text-info);
+}
+:is(.sched-wday-card, .meeting-preview-card).is-past .sched-bar-fill {
+  background: var(--past-meeting-bar);
+  opacity: 1;
+}
+.meeting-preview-card > .meeting-date-status { align-self: flex-start; }
+.meeting-preview-card > .meeting-date-status + .sched-card-bars { margin-top: 0; }
 @media (hover: hover){
   .meeting-preview-card:hover:not(:has(:is(.sched-bar-item, .game-coordination-summary, button, a):hover)){background:#f5f0eb;}
   .meeting-preview-card .game-coordination-summary:hover{border-color:var(--line-strong);}

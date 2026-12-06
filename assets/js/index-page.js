@@ -2114,7 +2114,10 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
           <button class="mpc-detail-btn" type="button">모임 조율 ›</button>
         </div>`;
 
-    previewEl.innerHTML = `<div class="meeting-preview-card" role="button" tabindex="0">
+    const statusLabel = isPastDate ? '지난 모임'
+      : dateStr === toDateStr(new Date()) ? '오늘' : '다가오는 모임';
+    previewEl.innerHTML = `<div class="meeting-preview-card${isPastDate ? ' is-past' : ''}" role="button" tabindex="0">
+      <span class="meeting-date-status">${statusLabel}</span>
       ${window.buildBarsInCard(dayVotes, dayGames, myVote, true)}
       ${actionsHtml}
     </div>`;
