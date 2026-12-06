@@ -64,7 +64,22 @@
       font-weight: 600;
       color: var(--text);
     }
-    #weekDayList { touch-action: pan-y pinch-zoom; }
+    #weekDayList {
+      overflow: hidden;
+      overflow: clip;
+      margin-inline: -3px;
+      padding-inline: 3px;
+      touch-action: pan-y pinch-zoom;
+    }
+    .sched-week-track { position: relative; }
+    .sched-week-panel { display: flow-root; }
+    .sched-week-panel[data-side] {
+      position: absolute;
+      inset-block-start: 0;
+      width: 100%;
+    }
+    .sched-week-panel[data-side="previous"] { inset-inline-end: 100%; }
+    .sched-week-panel[data-side="next"] { inset-inline-start: 100%; }
     .sched-week-swipe-hint { display: none; }
     @media (any-pointer: coarse) {
       .sched-week-swipe-hint {
@@ -865,7 +880,7 @@
           </div>
           <!-- 주간 날짜 카드 리스트 -->
           <p class="sched-week-swipe-hint">옆으로 밀어 다른 주 보기</p>
-          <div id="weekDayList"></div>
+          <div id="weekDayList"><div class="sched-week-track"></div></div>
         </div>
 
       </div>
@@ -904,6 +919,7 @@
     let _loadedVoteEnd   = null;
     let weekOffset    = 0;
     let latestWeekRender = 0;
+    let renderingWeek = false;
     let calMonthDate  = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
     let _sheetDs   = null;   // 바텀시트 대상 날짜 (null = 닫힘)
     let _syncSheet = null;   // initScheduleSheet에서 주입되는 슬라이더 sync 함수
@@ -2753,18 +2769,26 @@
       return `${m}월 ${ord[weekNum - 1] || weekNum + '번째'} 주`;
     }
 
-    async function renderWeekView(offset, targetDate = null) {
-      const renderId = ++latestWeekRender;
-      weekOffset = offset;
+    function getWeekMonday(offset) {
       const todayDow = TODAY.getDay();
       const daysToMon = todayDow === 0 ? -6 : 1 - todayDow;
       const monday = new Date(TODAY);
       monday.setDate(TODAY.getDate() + daysToMon + offset * 7);
+      return monday;
+    }
+
+    async function loadWeekPanel(panel, monday, targetDate = null) {
       const sunday = new Date(monday);
       sunday.setDate(monday.getDate() + 6);
       await _ensureVoteRangeLoaded(toDateStr(monday), toDateStr(sunday));
-      if (renderId !== latestWeekRender) return;
+      panel.innerHTML = buildWeekCards(monday, targetDate);
+    }
 
+    function showWeekPanel(panel, offset, monday) {
+      weekOffset = offset;
+      panel.inert = false;
+      delete panel.dataset.side;
+      weekTrack.replaceChildren(panel);
       const _relLabel = offset === 0 ? '이번주' : offset === -1 ? '지난주' : offset === 1 ? '다음주' : null;
       document.getElementById('weekTitle').textContent = getWeekTitle(monday) + (_relLabel ? ` (${_relLabel})` : '');
 
@@ -2777,8 +2801,29 @@
       if (regBtn) {
         regBtn.onclick = () => _openMultiSheet?.({ startStep: 1 });
       }
+      bindWeekCards(panel);
+      weekNeighbors.clear();
+      prepareWeekNeighbor(-1);
+      prepareWeekNeighbor(1);
+    }
 
-      const el   = document.getElementById('weekDayList');
+    async function renderWeekView(offset, targetDate = null, { refreshVotes = false } = {}) {
+      const renderId = ++latestWeekRender;
+      resetWeekSlide();
+      renderingWeek = true;
+      const monday = getWeekMonday(offset);
+      const panel = createWeekPanel();
+      try {
+        if (refreshVotes) await _loadAllVotes();
+        await loadWeekPanel(panel, monday, targetDate);
+        if (renderId === latestWeekRender) showWeekPanel(panel, offset, monday);
+      } finally {
+        if (renderId === latestWeekRender) renderingWeek = false;
+      }
+    }
+
+    function buildWeekCards(monday, targetDate) {
+      const user = window.getKakaoUser?.();
       let html = '';
 
       for (let d = 0; d < 7; d++) {
@@ -2820,7 +2865,10 @@
           ${dayVotes.length ? `<button class="sched-card-detail-btn" type="button" data-date="${ds}">모임 조율 ›</button>` : ''}
         </div>`;
       }
-      el.innerHTML = html;
+      return html;
+    }
+
+    function bindWeekCards(el) {
       void window.CottageAchievements?.hydrateIdentityIcons?.(el);
 
       // 이날 모임 한눈에 보기 → 집계 모달 (홈 미리보기와 동일 모달)
@@ -3124,37 +3172,141 @@
       }
     }
 
-    function changeWeek(step) {
-      void renderWeekView(weekOffset + step);
-    }
-
     const weekList = document.getElementById('weekDayList');
+    const weekTrack = weekList.querySelector('.sched-week-track');
+    const weekNeighbors = new Map();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let neighbor = null;
+    let settling = false;
+    let queuedSteps = 0;
+    let weekAnimations = [];
     let swipe = null;
     let swipeHandled = false;
+
+    function createWeekPanel() {
+      const panel = document.createElement('div');
+      panel.className = 'sched-week-panel';
+      return panel;
+    }
+
+    function prepareWeekNeighbor(step) {
+      if (weekNeighbors.has(step)) return weekNeighbors.get(step);
+      const offset = weekOffset + step;
+      const monday = getWeekMonday(offset);
+      const panel = createWeekPanel();
+      panel.inert = true;
+      panel.dataset.side = step < 0 ? 'previous' : 'next';
+      panel.innerHTML = '<div class="sched-loading">불러오는 중...</div>';
+      const ready = loadWeekPanel(panel, monday).then(() => true, error => {
+        console.error('[meeting planner: neighboring week]', error);
+        if (weekNeighbors.get(step)?.panel === panel) weekNeighbors.delete(step);
+        return false;
+      });
+      const next = { step, offset, monday, panel, ready };
+      weekNeighbors.set(step, next);
+      return next;
+    }
+
+    function showWeekNeighbor(step) {
+      if (neighbor?.step === step) return neighbor;
+      neighbor?.panel.remove();
+      neighbor = prepareWeekNeighbor(step);
+      weekTrack.append(neighbor.panel);
+      return neighbor;
+    }
+
+    function resetWeekSlide() {
+      for (const animation of weekAnimations) animation.cancel();
+      weekAnimations = [];
+      neighbor?.panel.remove();
+      neighbor = null;
+      weekTrack.style.transform = '';
+      weekNeighbors.clear();
+      settling = false;
+      queuedSteps = 0;
+      if (swipe?.horizontal) swipeHandled = true;
+      swipe = null;
+    }
+
+    async function settleWeekSlide(step) {
+      if (renderingWeek || !weekTrack.firstElementChild) return;
+      if (settling) {
+        queuedSteps += step;
+        return;
+      }
+      const destination = step ? showWeekNeighbor(step) : neighbor;
+      if (!destination) return;
+      settling = true;
+      const advance = Boolean(step && await destination.ready);
+      if (destination !== neighbor) return;
+
+      if (!reducedMotion.matches) {
+        const timing = { duration: 220, easing: 'ease-out', fill: 'forwards' };
+        const animations = [weekTrack.animate([
+          { transform: weekTrack.style.transform || 'translateX(0px)' },
+          { transform: advance ? `translateX(${-step * 100}%)` : 'translateX(0px)' },
+        ], timing)];
+        if (advance) {
+          animations.push(weekList.animate([
+            { height: `${weekList.clientHeight}px` },
+            { height: `${destination.panel.offsetHeight}px` },
+          ], timing));
+        }
+        weekAnimations = animations;
+        await Promise.allSettled(animations.map(animation => animation.finished));
+        if (destination !== neighbor) return;
+        for (const animation of animations) animation.cancel();
+        weekAnimations = [];
+      }
+
+      if (advance) showWeekPanel(destination.panel, destination.offset, destination.monday);
+      else destination.panel.remove();
+      weekTrack.style.transform = '';
+      neighbor = null;
+      settling = false;
+      if (queuedSteps) {
+        const next = Math.sign(queuedSteps);
+        queuedSteps -= next;
+        void settleWeekSlide(next);
+      }
+    }
+
     weekList.addEventListener('pointerdown', event => {
       swipeHandled = false;
+      if (settling || renderingWeek) return;
+      if (!event.isPrimary && swipe?.horizontal) void settleWeekSlide(0);
       swipe = event.pointerType === 'touch' && event.isPrimary
         ? { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false }
         : null;
     });
     weekList.addEventListener('pointermove', event => {
-      if (event.pointerId !== swipe?.id || swipe.horizontal) return;
-      const dx = Math.abs(event.clientX - swipe.x);
+      if (event.pointerId !== swipe?.id) return;
+      const dx = event.clientX - swipe.x;
       const dy = Math.abs(event.clientY - swipe.y);
-      if (Math.max(dx, dy) < 8) return;
-      if (dx < dy * 1.5) swipe = null;
-      else swipe.horizontal = true;
+      if (!swipe.horizontal) {
+        if (Math.max(Math.abs(dx), dy) < 8) return;
+        if (Math.abs(dx) < dy * 1.5) {
+          swipe = null;
+          return;
+        }
+        swipe.horizontal = true;
+        weekList.setPointerCapture(event.pointerId);
+      }
+      showWeekNeighbor(dx > 0 ? -1 : 1);
+      const width = weekTrack.clientWidth;
+      weekTrack.style.transform = `translateX(${Math.max(-width, Math.min(width, dx))}px)`;
     });
-    weekList.addEventListener('pointerup', event => {
+    function endWeekSwipe(event) {
       if (event.pointerId !== swipe?.id) return;
       const dx = event.clientX - swipe.x;
       swipeHandled = swipe.horizontal;
       swipe = null;
-      if (swipeHandled && Math.abs(dx) >= 40) changeWeek(dx < 0 ? 1 : -1);
-    });
-    weekList.addEventListener('pointercancel', event => {
-      if (event.pointerId === swipe?.id) swipe = null;
-    });
+      if (!swipeHandled) return;
+      const step = event.type === 'pointerup' && Math.abs(dx) >= 40 ? (dx < 0 ? 1 : -1) : 0;
+      void settleWeekSlide(step);
+    }
+    weekList.addEventListener('pointerup', endWeekSwipe);
+    weekList.addEventListener('pointercancel', endWeekSwipe);
     weekList.addEventListener('click', event => {
       if (!swipeHandled || event.detail === 0) return;
       swipeHandled = false;
@@ -3162,8 +3314,8 @@
       event.stopPropagation();
     }, { capture: true });
 
-    document.getElementById('btnPrevWeek').addEventListener('click', () => changeWeek(-1));
-    document.getElementById('btnNextWeek').addEventListener('click', () => changeWeek(1));
+    document.getElementById('btnPrevWeek').addEventListener('click', () => void settleWeekSlide(-1));
+    document.getElementById('btnNextWeek').addEventListener('click', () => void settleWeekSlide(1));
     document.getElementById('btnToggleCal').addEventListener('click', () => {
       const cal = document.getElementById('viewCalendar');
       const btn = document.getElementById('btnToggleCal');
@@ -3183,13 +3335,13 @@
         // 홈 빠른진입(is-quick-entry) 잔여 클래스를 여기서 정리 — 주간뷰를 실제로
         // 보여주는 유일한 진입점이라, 닫기(close)가 아니라 이 자리에서 떼야 깜빡임이 없다.
         document.body.classList.remove('is-quick-entry');
-        weekOffset = e.data.offset ?? 0;
+        const offset = e.data.offset ?? 0;
         const _cal = document.getElementById('viewCalendar');
         const _calBtn = document.getElementById('btnToggleCal');
         if (_cal) _cal.style.display = 'none';
         if (_calBtn) { _calBtn.textContent = '달력 보기 ▾'; _calBtn.classList.remove('is-open'); }
         // 재사용 iframe이라 외부 변경(홈 프리뷰 삭제 등)을 반영하려면 다시 열 때 재조회 필요.
-        if (_initDone) { await _loadAllVotes(); renderWeekView(weekOffset); }
+        if (_initDone) await renderWeekView(offset, null, { refreshVotes: true });
         return;
       }
       if (e.data?.type === 'cottage-edit') {
