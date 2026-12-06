@@ -652,13 +652,14 @@
     /* 눌러도 색만 살짝 바뀌어 "눌렸는지 안 눌렸는지" 구분이 안 된다는 지적(2026-07-28) —
        배경까지 채워 star(⭐/☆)처럼 상태가 한눈에 갈리게 한다. */
     .sm-game-sync.is-active { color: white; background: var(--green); }
-    .sm-sync-all-btn {
-      width: 100%; padding: 8px 12px; margin-bottom: 10px;
+    .sm-copy-btn {
+      width: 100%; min-height: 36px; padding: 8px 12px; margin-bottom: 10px;
       border: 1.5px dashed #c8c0b4; border-radius: 8px;
-      background: #faf8f5; font-size: 12.5px; color: var(--muted);
+      background: #faf8f5; font-size: 13px; font-weight: 600; color: var(--green);
       cursor: pointer; font-family: inherit; transition: border-color .15s, color .15s;
     }
-    .sm-sync-all-btn:hover { border-color: var(--green); color: var(--green); }
+    .sm-copy-btn:hover { border-color: var(--green); }
+    .sm-time-row .sm-copy-btn { margin: 6px 0 0; }
     .sm-game-input-row { display: flex; gap: 8px; margin-top: 4px; }
     /* 🚨 줄어들어야 하는 건 input이 아니라 **그 래퍼**다 — attachAc가 입력칸을
        클래스 없는 <div style="position:relative">로 감싼다(play-records-utils.js).
@@ -1178,7 +1179,7 @@
       function close() {
         overlay.style.display = 'none';
         _popPlannerViewToken();
-        _days = []; _timeMap = {}; _gameMap = {}; _intentMap = {}; _activeDay = null; _step = 1; _pickerOpen = null; _gameOpen = {want:true, learn:true};
+        _days = []; _timeMap = {}; _guestMap = {}; _gameMap = {}; _intentMap = {}; _activeDay = null; _step = 1; _pickerOpen = null; _gameOpen = {want:true, learn:true};
         _pastOpen = {want:false, learn:false}; _srcOpen = {want:false, learn:false}; _othersOpen = {want:false, learn:false};
         _modalWeekOffset = 0; _historicalVotes = null;
         _dateChangeMap = {}; _dateChangeWeekOffset = 0;
@@ -1357,23 +1358,28 @@
         }).join('');
       }
 
+      function copyButton(label, sourceDate = '') {
+        if (_days.length < 2) return '';
+        return `<button class="sm-copy-btn" type="button"${sourceDate ? ` data-ds="${esc(sourceDate)}"` : ''}>${label} · 다른 ${_days.length - 1}일에 복사</button>`;
+      }
+
       function initDay(ds) {
+        const user = window.getKakaoUser?.();
+        const uid = user ? String(user.id) : null;
+        const ex = uid && allVotes.find(v => v.vote_date === ds && String(v.user_id) === uid);
         if (!_timeMap[ds]) {
-          const user = window.getKakaoUser?.();
-          const ex = user && allVotes.find(v => v.vote_date === ds && String(v.user_id) === String(user.id));
-          _timeMap[ds] = { s: ex?.time_start ?? 10, e: ex?.time_end ?? 22 };
+          const recent = uid && _historicalVotes?.find(v => String(v.user_id) === uid);
+          const time = ex || recent;
+          _timeMap[ds] = { s: time?.time_start ?? 10, e: time?.time_end ?? 22 };
+          _guestMap[ds] = clampGuest(ex?.guest_count);
         }
         if (!_gameMap[ds]) {
-          const user = window.getKakaoUser?.();
-          const uid = user ? String(user.id) : null;
           _gameMap[ds] = {
             want:  uid ? allVoteGames.filter(g => g.vote_date===ds && String(g.user_id)===uid && g.list_type==='want') .map(g=>({game_id:g.game_id, custom_name:g.custom_name, is_priority:g.is_priority??false, player_condition:g.player_condition??'any'})) : [],
             learn: uid ? allVoteGames.filter(g => g.vote_date===ds && String(g.user_id)===uid && g.list_type==='learn').map(g=>({game_id:g.game_id, custom_name:g.custom_name, is_priority:g.is_priority??false, player_condition:g.player_condition??'any'})) : []
           };
         }
         if (!_intentMap[ds]) {
-          const user = window.getKakaoUser?.();
-          const ex = user && allVotes.find(v => v.vote_date === ds && String(v.user_id) === String(user.id));
           _intentMap[ds] = {
             gameStyle: ex?.game_style ?? '',
             gameStyleCustom: ex?.game_style_custom ?? '',
@@ -1581,6 +1587,7 @@
               </div>
               <span class="sched-guest-total" id="smGT_${ds}">나 포함 1명</span>
             </div>
+            ${copyButton('이 시간·동반 인원', ds)}
           </div>`;
         }).join('');
 
@@ -1589,6 +1596,19 @@
 
         $s('smBody').querySelectorAll('.sm-date-change-btn').forEach(btn => {
           btn.addEventListener('click', e => { e.stopPropagation(); renderDateChangePicker(btn.dataset.ds); });
+        });
+        $s('smBody').querySelectorAll('.sm-copy-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const source = btn.dataset.ds;
+            for (const ds of _days) {
+              if (ds === source) continue;
+              _timeMap[ds] = {..._timeMap[source]};
+              _guestMap[ds] = _guestMap[source];
+            }
+            renderStep2();
+            $s('smBody').querySelector(`.sm-copy-btn[data-ds="${source}"]`)?.focus({preventScroll:true});
+            showToast('시간과 동반 인원을 복사했어요.');
+          });
         });
 
         // 프리셋 ✕ — 확인 후 계정별로 숨기고 다시 그린다(presets는 날짜 무관 — 내 과거
@@ -1881,12 +1901,10 @@
           </div>`;
         }
 
-        const todayGameCount = (_gameMap[_activeDay]?.want?.length||0) + (_gameMap[_activeDay]?.learn?.length||0);
-        const syncAllBtn = (_days.length > 1 && todayGameCount > 0)
-          ? `<button class="sm-sync-all-btn" type="button">↔ 오늘 고른 게임 전체 다른 날짜에도 적용</button>` : '';
+        const {want, learn} = _gameMap[_activeDay];
 
         wrap.innerHTML = `<div class="sm-game-toggle-wrap">
-          ${syncAllBtn}
+          ${want.length || learn.length ? copyButton('이 게임 목록') : ''}
           ${sectionHtml('want')}
           ${sectionHtml('learn')}
         </div>`;
@@ -2033,15 +2051,20 @@
           });
         });
 
-        // ↔ 오늘 고른 게임 전체를 다른 날짜에도 일괄 적용
-        wrap.querySelector('.sm-sync-all-btn')?.addEventListener('click', () => {
-          ['want', 'learn'].forEach(type => {
-            (_gameMap[_activeDay]?.[type] || []).forEach(g => {
-              g._syncOther = true;
-              applyToOtherDates(type, g);
-            });
-          });
-          renderStep3();
+        wrap.querySelector('.sm-copy-btn')?.addEventListener('click', () => {
+          const targets = _syncTargetDates();
+          const hasGames = targets.some(ds => _gameMap[ds].want.length || _gameMap[ds].learn.length);
+          if (hasGames && !confirm('다른 선택 날짜의 기존 게임 목록을 이 목록으로 바꿀까요?')) return;
+          for (const game of [...want, ...learn]) delete game._syncOther;
+          for (const ds of targets) {
+            _gameMap[ds] = {
+              want: want.map(game => ({...game})),
+              learn: learn.map(game => ({...game})),
+            };
+          }
+          renderStep2Games();
+          wrap.querySelector('.sm-copy-btn')?.focus({preventScroll:true});
+          showToast('하고 싶은 게임과 배우고 싶은 게임을 복사했어요.');
         });
 
         // 인원 조건 칩 선택
@@ -2156,6 +2179,7 @@
         $s('smBack').style.visibility = 'visible';
         $s('smBack').textContent = '← 시간 수정';
         $s('smBody').innerHTML = `${tabsHtml}
+          ${copyButton('이 판 설정')}
           <p class="sm-hint">오늘 함께하고 싶은 판을 알려주세요.</p>
           <div class="sm-intent-section">
             <span class="sm-intent-label">게임 유형 <span class="sm-intent-required">필수</span></span>
@@ -2183,6 +2207,14 @@
           </div>`;
         $s('smFooter').innerHTML = `<button class="sched-confirm-btn" id="smNext3" type="button">게임 선택 →</button>`;
 
+        $s('smBody').querySelector('.sm-copy-btn')?.addEventListener('click', () => {
+          readStep4Form();
+          const source = _intentMap[_activeDay];
+          for (const ds of _syncTargetDates()) {
+            _intentMap[ds] = {...source, playTraits: [...source.playTraits]};
+          }
+          showToast('원하는 판 설정을 복사했어요.');
+        });
         document.getElementById('smIntentTabs')?.querySelectorAll('.sm-tab').forEach(tab => {
           tab.addEventListener('click', () => {
             readStep4Form();
@@ -2429,7 +2461,7 @@
         _historicalVotes = null;
         _dateChangeMap = {}; _dateChangeWeekOffset = 0;
         _days = [...dates].sort();
-        _timeMap = {}; _gameMap = {}; _intentMap = {}; _activeDay = null; _gameOpen = {want:true, learn:true};
+        _timeMap = {}; _guestMap = {}; _gameMap = {}; _intentMap = {}; _activeDay = null; _gameOpen = {want:true, learn:true};
         _pastOpen = {want:false, learn:false}; _srcOpen = {want:false, learn:false}; _othersOpen = {want:false, learn:false};
         _days.forEach(initDay);
         overlay.style.display = '';
@@ -2440,24 +2472,24 @@
         // 8주 이력 비차단 조회 — Step2 프리셋·초기값 반영
         const _histUser = window.getKakaoUser?.();
         if (_histUser) {
+          const draftTimes = _timeMap;
+          const initialTimes = {...draftTimes};
           const past = new Date(TODAY);
           past.setDate(TODAY.getDate() - 56);
           window.CottageDB?.getMeetingVotes(toDateStr(past), toDateStr(TODAY))
             .then(votes => {
-              _historicalVotes = votes || [];
-              const myPast = _historicalVotes
-                .filter(v => String(v.user_id) === String(_histUser.id))
-                .sort((a, b) => b.vote_date.localeCompare(a.vote_date));
-              if (!myPast.length) return;
-              const recent = myPast[0];
+              if (draftTimes !== _timeMap) return;
+              _historicalVotes = [...(votes || [])].sort((a, b) => b.vote_date.localeCompare(a.vote_date));
+              const recent = _historicalVotes.find(v => String(v.user_id) === String(_histUser.id));
+              if (!recent || _step !== 1) return;
               _days.forEach(ds => {
                 const hasExisting = allVotes.some(v => v.vote_date === ds && String(v.user_id) === String(_histUser.id));
-                if (!hasExisting && _timeMap[ds] && _timeMap[ds].s === 10 && _timeMap[ds].e === 22) {
+                if (!hasExisting && initialTimes[ds] && _timeMap[ds] === initialTimes[ds]) {
                   _timeMap[ds] = { s: recent.time_start, e: recent.time_end };
                 }
               });
             })
-            .catch(() => { _historicalVotes = []; });
+            .catch(() => { if (draftTimes === _timeMap) _historicalVotes = []; });
         }
       };
     }
