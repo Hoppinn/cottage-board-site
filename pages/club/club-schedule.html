@@ -64,6 +64,17 @@
       font-weight: 600;
       color: var(--text);
     }
+    #weekDayList { touch-action: pan-y pinch-zoom; }
+    .sched-week-swipe-hint { display: none; }
+    @media (any-pointer: coarse) {
+      .sched-week-swipe-hint {
+        display: block;
+        margin: 4px 0 8px;
+        color: var(--muted);
+        font-size: 12px;
+        text-align: center;
+      }
+    }
     .sched-toggle-cal-btn {
       display: block;
       width: 100%;
@@ -842,7 +853,7 @@
         <div id="viewWeek" style="display:none">
           <div class="sched-week-nav profile-fixed-header">
             <button class="sched-week-nav-btn" id="btnPrevWeek">← 이전주</button>
-            <span class="sched-week-title" id="weekTitle"></span>
+            <span class="sched-week-title" id="weekTitle" aria-live="polite"></span>
             <button class="sched-week-nav-btn" id="btnNextWeek">다음주 →</button>
           </div>
           <button class="sched-toggle-cal-btn" id="btnToggleCal">달력 보기 ▾</button>
@@ -853,6 +864,7 @@
             <button class="sched-register-btn" id="btnScheduleRegister" type="button">+ 모임 등록</button>
           </div>
           <!-- 주간 날짜 카드 리스트 -->
+          <p class="sched-week-swipe-hint">옆으로 밀어 다른 주 보기</p>
           <div id="weekDayList"></div>
         </div>
 
@@ -891,6 +903,7 @@
     let _loadedVoteStart = null;
     let _loadedVoteEnd   = null;
     let weekOffset    = 0;
+    let latestWeekRender = 0;
     let calMonthDate  = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
     let _sheetDs   = null;   // 바텀시트 대상 날짜 (null = 닫힘)
     let _syncSheet = null;   // initScheduleSheet에서 주입되는 슬라이더 sync 함수
@@ -2741,6 +2754,7 @@
     }
 
     async function renderWeekView(offset, targetDate = null) {
+      const renderId = ++latestWeekRender;
       weekOffset = offset;
       const todayDow = TODAY.getDay();
       const daysToMon = todayDow === 0 ? -6 : 1 - todayDow;
@@ -2749,6 +2763,7 @@
       const sunday = new Date(monday);
       sunday.setDate(monday.getDate() + 6);
       await _ensureVoteRangeLoaded(toDateStr(monday), toDateStr(sunday));
+      if (renderId !== latestWeekRender) return;
 
       const _relLabel = offset === 0 ? '이번주' : offset === -1 ? '지난주' : offset === 1 ? '다음주' : null;
       document.getElementById('weekTitle').textContent = getWeekTitle(monday) + (_relLabel ? ` (${_relLabel})` : '');
@@ -3109,8 +3124,46 @@
       }
     }
 
-    document.getElementById('btnPrevWeek').addEventListener('click', () => { renderWeekView(weekOffset - 1); });
-    document.getElementById('btnNextWeek').addEventListener('click', () => { renderWeekView(weekOffset + 1); });
+    function changeWeek(step) {
+      void renderWeekView(weekOffset + step);
+    }
+
+    const weekList = document.getElementById('weekDayList');
+    let swipe = null;
+    let swipeHandled = false;
+    weekList.addEventListener('pointerdown', event => {
+      swipeHandled = false;
+      swipe = event.pointerType === 'touch' && event.isPrimary
+        ? { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false }
+        : null;
+    });
+    weekList.addEventListener('pointermove', event => {
+      if (event.pointerId !== swipe?.id || swipe.horizontal) return;
+      const dx = Math.abs(event.clientX - swipe.x);
+      const dy = Math.abs(event.clientY - swipe.y);
+      if (Math.max(dx, dy) < 8) return;
+      if (dx < dy * 1.5) swipe = null;
+      else swipe.horizontal = true;
+    });
+    weekList.addEventListener('pointerup', event => {
+      if (event.pointerId !== swipe?.id) return;
+      const dx = event.clientX - swipe.x;
+      swipeHandled = swipe.horizontal;
+      swipe = null;
+      if (swipeHandled && Math.abs(dx) >= 40) changeWeek(dx < 0 ? 1 : -1);
+    });
+    weekList.addEventListener('pointercancel', event => {
+      if (event.pointerId === swipe?.id) swipe = null;
+    });
+    weekList.addEventListener('click', event => {
+      if (!swipeHandled || event.detail === 0) return;
+      swipeHandled = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, { capture: true });
+
+    document.getElementById('btnPrevWeek').addEventListener('click', () => changeWeek(-1));
+    document.getElementById('btnNextWeek').addEventListener('click', () => changeWeek(1));
     document.getElementById('btnToggleCal').addEventListener('click', () => {
       const cal = document.getElementById('viewCalendar');
       const btn = document.getElementById('btnToggleCal');
