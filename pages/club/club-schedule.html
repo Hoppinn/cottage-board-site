@@ -10,11 +10,7 @@
   <link rel="stylesheet" href="../../assets/css/style.css">
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" crossorigin="anonymous"></script>
   <style>
-    :root {
-      --sched-past-panel: #f5f2eb;
-      --sched-past-border: #d8d4cb;
-      --sched-past-bar: #877a69;
-    }
+    :root { --sched-past-bar: #818181; }
     .sched-confirm-btn {
       flex: 1;
       padding: 12px;
@@ -92,18 +88,12 @@
       cursor: pointer;
     }
     .sched-wday-card:hover { background: #f0ebe0; }
-    .sched-wday-card.is-today { background: #faf4eb; outline: 1px solid rgba(122,72,40,.38); }
-    .sched-wday-card.is-target { background: #f5ede3; outline: 1px solid rgba(122,72,40,.72); }
-    .sched-wday-card.is-past { background: var(--cream); }
-    .sched-wday-card.is-past:hover { background: var(--paper-2); }
-    .sched-wday-card.is-past :is(.sched-bar-item, .game-coordination-summary) {
-      background: var(--sched-past-panel);
-      border-color: var(--sched-past-border);
-    }
     .sched-wday-card.is-past .sched-bar-fill {
       background: var(--sched-past-bar);
       opacity: 1;
     }
+    .sched-wday-card.is-today { background: #faf4eb; outline: 1px solid rgba(122,72,40,.38); }
+    .sched-wday-card.is-target { background: #f5ede3; outline: 1px solid rgba(122,72,40,.72); }
     .sched-wday-header {
       display: flex;
       align-items: center;
@@ -122,22 +112,6 @@
     }
     .sched-wday-dow.is-sat { color: #5080e0; }
     .sched-wday-dow.is-sun { color: #e05050; }
-    .sched-wday-card.is-past .sched-wday-dow { color: var(--muted); }
-    .sched-wday-status {
-      flex-shrink: 0;
-      padding: 2px 7px;
-      border-radius: 5px;
-      background: var(--green);
-      color: white;
-      font-size: 11px;
-      font-weight: 700;
-      line-height: 1.4;
-      white-space: nowrap;
-    }
-    .sched-wday-card.is-past .sched-wday-status {
-      background: var(--border);
-      color: var(--text-info);
-    }
     .sched-wday-count {
       font-size: 12px;
       font-weight: 600;
@@ -2813,8 +2787,7 @@
         const pastCls = past ? ' is-past' : '';
         const todCls  = tod  ? ' is-today' : '';
         const tgtCls  = (targetDate && ds === targetDate && !tod) ? ' is-target' : '';
-        const statusLabel = tod ? '<span class="sdc-today-label">오늘</span>'
-          : dayVotes.length ? `<span class="sched-wday-status">${past ? '지난 일정' : '예정'}</span>` : '';
+        const todayBadge = tod ? '<span class="sdc-today-label">오늘</span>' : '';
 
         let headerBtns = '';
         if (user && !past && !myVote) {
@@ -2827,7 +2800,7 @@
           <div class="sched-wday-header" data-date="${ds}">
             <div class="sched-wday-left">
               <span class="sched-wday-dow${dowCls}">${date.getMonth()+1}/${date.getDate()}(${DOW[dow]})</span>
-              ${statusLabel}
+              ${todayBadge}
               <span class="sched-wday-count">👥 ${cnt}명</span>
             </div>
             ${headerBtns}
@@ -2860,7 +2833,7 @@
         if (control.matches('[role="button"]')) control.addEventListener('keydown', openMeeting);
       });
 
-      // 날짜 헤더로 해당 날짜를 선택한다.
+      // 헤더 클릭만 상세(등록) 화면 이동 — 바 영역 클릭은 이동 없음
       el.querySelectorAll('.sched-wday-header[data-date]').forEach(hdr => {
         hdr.addEventListener('click', () => navigateToDate(hdr.dataset.date));
       });
