@@ -41,7 +41,7 @@
       justify-content: space-between;
       margin-bottom: 12px;
       position: sticky;
-      top: 0;
+      top: var(--header-total-h);
       z-index: 1;
       height: 49px;
       min-height: 49px;
@@ -50,6 +50,7 @@
       background: var(--bg);
       border-bottom: 1px solid var(--border);
     }
+    body:is(.is-embedded, .embed-mode) .sched-week-nav { top: 0; }
     .sched-week-nav-btn {
       background: none;
       border: none;
@@ -80,16 +81,6 @@
     }
     .sched-week-panel[data-side="previous"] { inset-inline-end: 100%; }
     .sched-week-panel[data-side="next"] { inset-inline-start: 100%; }
-    .sched-week-swipe-hint { display: none; }
-    @media (any-pointer: coarse) {
-      .sched-week-swipe-hint {
-        display: block;
-        margin: 4px 0 8px;
-        color: var(--muted);
-        font-size: 12px;
-        text-align: center;
-      }
-    }
     .sched-toggle-cal-btn {
       display: block;
       width: 100%;
@@ -879,7 +870,6 @@
             <button class="sched-register-btn" id="btnScheduleRegister" type="button">+ 모임 등록</button>
           </div>
           <!-- 주간 날짜 카드 리스트 -->
-          <p class="sched-week-swipe-hint">옆으로 밀어 다른 주 보기</p>
           <div id="weekDayList"><div class="sched-week-track"></div></div>
         </div>
 
@@ -2807,6 +2797,25 @@
       prepareWeekNeighbor(1);
     }
 
+    function revealWeekDate(panel, offset, targetDate) {
+      const card = targetDate ? panel.querySelector(`.sched-wday-card[data-date="${targetDate}"]`)
+        : offset === 0 ? panel.querySelector('.sched-wday-card.is-today')
+        : panel.querySelector('.sched-wday-card:has(.meeting-date-status)') || panel.firstElementChild;
+      const heading = card?.querySelector('.sched-wday-header');
+      if (!heading) return;
+
+      const { top, bottom } = heading.getBoundingClientRect();
+      const siteHeaderBottom = document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0;
+      const nav = document.querySelector('.sched-week-nav').getBoundingClientRect();
+      const visibleTop = Math.max(siteHeaderBottom, nav.bottom);
+      if (top >= visibleTop && bottom <= window.innerHeight) return;
+
+      window.scrollBy({
+        top: top - siteHeaderBottom - nav.height - 8,
+        behavior: reducedMotion.matches ? 'instant' : 'smooth',
+      });
+    }
+
     async function renderWeekView(offset, targetDate = null, { refreshVotes = false } = {}) {
       const renderId = ++latestWeekRender;
       resetWeekSlide();
@@ -2816,7 +2825,9 @@
       try {
         if (refreshVotes) await _loadAllVotes();
         await loadWeekPanel(panel, monday, targetDate);
-        if (renderId === latestWeekRender) showWeekPanel(panel, offset, monday);
+        if (renderId !== latestWeekRender) return;
+        showWeekPanel(panel, offset, monday);
+        if (targetDate) revealWeekDate(panel, offset, targetDate);
       } finally {
         if (renderId === latestWeekRender) renderingWeek = false;
       }
@@ -3268,6 +3279,8 @@
         const next = Math.sign(queuedSteps);
         queuedSteps -= next;
         void settleWeekSlide(next);
+      } else if (advance) {
+        revealWeekDate(destination.panel, destination.offset);
       }
     }
 
