@@ -22,7 +22,467 @@ async function render(url) {
   return { status, headers, body };
 }
 
+async function verifyNavigation(context) {
+  const datesPage = await context.newPage();
+  await datesPage.goto(route + '?view=home');
+  await datesPage.evaluate(async () => {
+    const game = { game_id: '438442', user_id: '601', nickname: '첫 번째 기록자' };
+    const response = await window.fetch('https://record-demo.invalid/rest/v1/game_play_records', {
+      method: 'POST',
+      body: JSON.stringify([
+        { ...game, id: 901, played_at: '2026-10-31', created_at: '2026-12-07T10:00:00Z', group_name: '코티지보드 동호회', review_text: '10월에 남긴 게임평' },
+        { ...game, id: 902, played_at: '2026-12-01', group_name: '다른 모임', review_text: '12월에 남긴 게임평' },
+        { ...game, id: 903, game_id: '199792', played_at: '2026-08-13', group_name: '다른 모임', review_text: '에버델의 게임평' },
+      ]),
+    });
+    if (!response.ok) throw new Error('Could not add navigation dates');
+  });
+  await datesPage.goto(route + '?embed=1');
+  const datePanel = datesPage.locator('#prPanelRecords');
+  const december = datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]');
+  await december.getByRole('button', { name: '이전 기록 날짜' }).waitFor();
+  assert.ok(await december.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
+  assert.equal(await december.locator('.play-date-arrow').last().getAttribute('aria-label'), '이전 기록 날짜');
+
+  const touch = await context.newCDPSession(datesPage);
+  const touchEvent = (type, point) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+  const swipe = async (target, dx) => {
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    assert.ok(box);
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await touchEvent('touchStart', point);
+    await touchEvent('touchMove', { ...point, x: point.x + dx / 3 });
+    await touchEvent('touchMove', { ...point, x: point.x + dx });
+    await touchEvent('touchEnd');
+  };
+  const makePhotoStripOverflow = strip => strip.evaluate(el => {
+    el.style.width = '250px';
+    const item = el.querySelector('.pr-rec-photo-item');
+    item.style.width = '110px';
+    item.querySelector('img').style.width = '100%';
+    el.append(item.cloneNode(true), item.cloneNode(true));
+  });
+  const assertPhotoStripAtEnd = async strip => {
+    const { left, max } = await strip.evaluate(el => ({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth }));
+    assert.ok(max > 0 && left === max);
+  };
+  const header = await december.locator('.pr-sub-hd').boundingBox();
+  const contact = { x: header.x + header.width / 2, y: header.y + header.height / 2 };
+  await touchEvent('touchStart', contact);
+  await touchEvent('touchMove', { ...contact, x: contact.x - 24 });
+  const incoming = datesPage.locator('.play-date-slide-layer .play-date-preview[data-date="2026-11-28"]');
+  await incoming.waitFor({ state: 'attached' });
+  await touchEvent('touchMove', { ...contact, x: contact.x - 116 });
+  assert.match(await datesPage.locator('.play-date-slide-track').evaluate(el => el.style.transform), /^translateX\(-\d+px\)$/);
+  await touchEvent('touchEnd');
+  const november = datePanel.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
+  await november.waitFor();
+  await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
+  const tabsBottom = await datesPage.locator('.pr-tabs').evaluate(el => el.getBoundingClientRect().bottom);
+  assert.ok(Math.abs((await november.boundingBox()).y - tabsBottom) < 3);
+
+  const novemberHeader = await november.locator('.pr-sub-date').boundingBox();
+  const shortDrag = { x: novemberHeader.x + 35, y: novemberHeader.y + 10 };
+  await touchEvent('touchStart', shortDrag);
+  await touchEvent('touchMove', { ...shortDrag, x: shortDrag.x + 20 });
+  await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'attached' });
+  await touchEvent('touchEnd');
+  await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
+  assert.ok(await november.isVisible());
+
+  const photos = november.locator('.pr-rec-photo-wrap').first();
+  await makePhotoStripOverflow(photos);
+  await swipe(photos.locator('img').first(), -116);
+  await assertPhotoStripAtEnd(photos);
+  assert.equal(await datesPage.locator('.play-date-slide-layer').count(), 0);
+  assert.ok(await november.isVisible());
+  await swipe(photos.locator('img').last(), -116);
+  await datePanel.locator('.pr-sub-session.is-open[data-date="2026-10-31"]').waitFor();
+  await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
+
+  await datePanel.getByRole('button', { name: '모임별', exact: true }).click();
+  const club = datePanel.locator('.pr-session').filter({ has: datesPage.getByText('코티지보드 동호회', { exact: true }) });
+  await club.locator('.pr-session-toggle').click();
+  const clubNovember = club.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
+  assert.ok(await clubNovember.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
+  const singlePhoto = clubNovember.locator('.pr-rec-photo-wrap').first();
+  await singlePhoto.locator('img').first().evaluate(img => { img.style.width = '180px'; });
+  assert.ok(await singlePhoto.evaluate(strip => strip.scrollWidth === strip.clientWidth));
+  await swipe(singlePhoto.locator('img').first(), -116);
+  await club.locator('.pr-sub-session.is-open[data-date="2026-10-31"]').waitFor();
+
+  await datePanel.getByRole('button', { name: '게임별', exact: true }).click();
+  await datePanel.getByRole('button', { name: /페야의늪/ }).click();
+  const gameSheet = datesPage.locator('#gameSheet.is-active');
+  const gameTitle = gameSheet.locator('.sheet-sticky-title');
+  assert.match(await gameTitle.innerText(), /페야의늪 기록/);
+  const sheetPanel = gameSheet.locator('.game-sheet-panel');
+  const gameNavigation = sheetPanel.locator(':scope > .play-date-controls');
+  const previousGame = gameNavigation.getByRole('button', { name: '이전 게임' });
+  const nextGame = gameNavigation.getByRole('button', { name: '다음 게임' });
+  assert.ok(await previousGame.isDisabled());
+  assert.ok(await nextGame.isEnabled());
+  const social = gameSheet.locator('.sheet-social-group');
+  await social.locator('.sheet-comments-list').getByText('12월에 남긴 게임평').waitFor();
+  await social.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
+  const gameRecords = social.locator('.sheet-my-records-list');
+  await gameRecords.locator('.sheet-my-record-item').first().getByText('26.12.01(화)', { exact: false }).waitFor();
+  for (const [index, label] of ['게임평', '사진', '플레이기록'].entries()) {
+    assert.ok((await social.locator(':scope > div').nth(index).innerText()).startsWith(label));
+  }
+  await gameRecords.locator('.sheet-list-more-btn').click();
+  await gameRecords.locator('.sheet-my-record-item').nth(1).getByText('26.11.28(토)', { exact: false }).waitFor();
+  assert.equal(await gameRecords.locator('.sheet-play-record-photos .pr-rec-photo').count(), 2);
+  assert.equal(await gameRecords.locator('.sheet-comment-text').count(), 0);
+  await gameRecords.scrollIntoViewIfNeeded();
+  await gameSheet.locator('.game-sheet-scroll').evaluate(el => {
+    if (el.scrollTop === 0) el.scrollTop = el.scrollHeight;
+  });
+  const shellBox = await sheetPanel.boundingBox();
+  const arrowBox = await nextGame.boundingBox();
+  assert.ok(Math.abs(arrowBox.y + arrowBox.height / 2 - shellBox.y - shellBox.height / 2) < 3);
+  if (process.env.RECORD_DEMO_SCREENSHOT) {
+    await sheetPanel.locator('.game-sheet-scroll').evaluate(el => { el.scrollTop = 0; });
+    await datesPage.screenshot({ path: process.env.RECORD_DEMO_SCREENSHOT });
+  }
+
+  const nextRecordedTitle = await datePanel.locator('.pr-game-card-name').nth(1).innerText();
+  await nextGame.click();
+  await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
+  assert.equal(await sheetPanel.locator('.game-sheet-scroll').evaluate(el => el.scrollTop), 0);
+  assert.ok(await previousGame.isEnabled());
+  const titleBox = await gameTitle.boundingBox();
+  const gameContact = { x: titleBox.x + titleBox.width / 2, y: titleBox.y + titleBox.height / 2 };
+  await touchEvent('touchStart', gameContact);
+  await touchEvent('touchMove', { ...gameContact, x: gameContact.x + 35 });
+  const incomingGame = datesPage.locator('.play-date-slide-layer--sheet [data-game-key]');
+  await incomingGame.waitFor({ state: 'attached' });
+  assert.match(await incomingGame.textContent(), /페야의늪 기록/);
+  await touchEvent('touchMove', { ...gameContact, x: gameContact.x + 116 });
+  await touchEvent('touchEnd');
+  await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
+  await social.locator('.sheet-comments-list').getByText('12월에 남긴 게임평').waitFor();
+  await gameRecords.locator('.sheet-list-more-btn').getByText('3건 더보기 ▾').waitFor();
+  for (const target of [
+    social.locator('.sheet-photo-grid .pr-rec-photo').first(),
+    gameRecords.locator('.sheet-list-more-btn'),
+    sheetPanel.locator('#sheetLikeBtnWrap .sheet-reaction-btn'),
+    sheetPanel.locator('#sheetCuriousBtnWrap .sheet-reaction-btn'),
+  ]) {
+    await swipe(target, -116);
+    await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
+    await previousGame.click();
+    await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
+  }
+  await gameRecords.locator('.sheet-list-more-btn').click();
+  const sheetPhotos = gameRecords.locator('.sheet-play-record-photos .pr-rec-photo-wrap').first();
+  await makePhotoStripOverflow(sheetPhotos);
+  await swipe(sheetPhotos.locator('img').first(), -116);
+  await assertPhotoStripAtEnd(sheetPhotos);
+  assert.match(await gameTitle.innerText(), /페야의늪 기록/);
+  await swipe(sheetPhotos.locator('img').last(), -116);
+  await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
+  await gameSheet.locator('.sheet-sticky-close').click();
+  await gameSheet.waitFor({ state: 'hidden' });
+  await datePanel.getByRole('button', { name: /페야의늪/ }).waitFor();
+  await datePanel.getByRole('button', { name: '날짜별', exact: true }).click();
+  await datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"] .pr-rec-thumb').click();
+  const regularRecords = gameSheet.locator('.sheet-my-records-list');
+  await regularRecords.locator('.sheet-my-record-item').first().getByText('26.12.01(화)', { exact: false }).waitFor();
+  await regularRecords.locator('.sheet-list-more-btn').click();
+  await regularRecords.locator('.sheet-my-record-item').nth(1).getByText('26.11.28(토)', { exact: false }).waitFor();
+  await regularRecords.locator('.pr-rec-photo').first().waitFor();
+  assert.deepEqual(await datesPage.evaluate(() => {
+    const el = document.createElement('div');
+    el.innerHTML = window.buildPlayPeopleHtml({ user_id: '1', nickname: '덕 지', player_names: '덕지, 설애, 설 애' });
+    return Array.from(el.querySelectorAll('[data-nick]'), item => item.dataset.nick);
+  }), ['덕 지', '설애']);
+
+  const assertScrollAdvance = async (current, older) => {
+    const toggle = datesPage.getByRole('switch', { name: '스크롤로 날짜 자동 펼치기' });
+    assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+    assert.match(await toggle.innerText(), /켜짐/);
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+    assert.match(await toggle.innerText(), /꺼짐/);
+    await current.evaluate(card => {
+      card.querySelector('.pr-sub-body').style.minHeight = '650px';
+      document.body.style.paddingTop = '420px';
+      document.body.style.paddingBottom = '800px';
+    });
+    const crossing = await current.evaluate(card => window.scrollY + card.getBoundingClientRect().bottom - window.innerHeight / 2);
+    const scroll = top => datesPage.evaluate(async y => {
+      window.scrollTo({ top: y, behavior: 'instant' });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }, top);
+    await scroll(crossing + 12);
+    await current.waitFor();
+    await toggle.click();
+    await scroll(crossing - 30);
+    await current.waitFor();
+    await scroll(crossing + 12);
+    await older.waitFor();
+    await current.waitFor({ state: 'hidden' });
+    assert.equal(await datesPage.locator('.pr-sub-session.is-open:visible').count(), 1);
+    await older.evaluate(card => { card.querySelector('.pr-sub-body').style.minHeight = '650px'; });
+    const upwardCrossing = await older.evaluate(card => window.scrollY + card.getBoundingClientRect().top - window.innerHeight / 2);
+    assert.ok(upwardCrossing > 12);
+    await scroll(upwardCrossing + 30);
+    await older.waitFor();
+    await scroll(upwardCrossing - 12);
+    await current.waitFor();
+    await older.waitFor({ state: 'hidden' });
+    assert.equal(await datesPage.locator('.pr-sub-session.is-open:visible').count(), 1);
+  };
+  await datesPage.goto(route + '?embed=1');
+  await assertScrollAdvance(
+    datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]'),
+    datePanel.locator('.pr-sub-session.is-open[data-date="2026-11-28"]')
+  );
+  await datePanel.getByRole('button', { name: '모임별', exact: true }).click();
+  await club.locator('.pr-session-toggle').click();
+  await assertScrollAdvance(
+    club.locator('.pr-sub-session.is-open[data-date="2026-11-28"]'),
+    club.locator('.pr-sub-session.is-open[data-date="2026-10-31"]')
+  );
+
+  await datesPage.evaluate(async () => {
+    const game = { game_id: '438442', user_id: '601', nickname: '첫 번째 기록자' };
+    const newerImports = Array.from({ length: 501 }, (_, i) => ({
+      ...game, id: 2000 + i, group_name: '다른 모임',
+      played_at: '2025-06-19', created_at: '2026-12-08T00:00:00Z',
+    }));
+    const response = await window.fetch('https://record-demo.invalid/rest/v1/game_play_records', {
+      method: 'POST', body: JSON.stringify([
+        { ...game, id: 1000, group_name: '코티지보드 동호회',
+          played_at: '2026-12-06', created_at: '2026-12-06T12:00:00Z', review_text: '최신 동호회 모임 후기' },
+        ...newerImports,
+      ]),
+    });
+    if (!response.ok) throw new Error('Could not seed the club history fixture');
+  });
+  await datesPage.goto(route + '?view=history');
+  const history = datesPage.locator('#historyRoot');
+  const latestClubDate = history.locator('.pr-sub-session.is-open[data-date="2026-12-06"]');
+  await latestClubDate.getByText('최신 동호회 모임 후기').waitFor();
+  assert.equal(await history.locator('.pr-sub-session[data-date="2026-12-01"]').count(), 0);
+  assert.equal(await history.locator('.pr-sub-session[data-date="2025-06-19"]').count(), 0);
+  assert.match(await latestClubDate.locator('.pr-sub-date').innerText(), /26\.12\.06\(일\)/);
+  await swipe(latestClubDate.locator('.pr-sub-date'), -116);
+  const previousClubDate = history.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
+  await previousClubDate.locator('.pr-group-card').first().waitFor();
+  assert.match(await previousClubDate.locator('.pr-player-header').first().innerText(), /첫 번째 기록자/);
+  await previousClubDate.getByRole('button', { name: '다음 기록 날짜' }).click();
+  await latestClubDate.waitFor();
+  await assertScrollAdvance(latestClubDate, previousClubDate);
+
+  await datesPage.goto(route + '?view=owned');
+  await datesPage.setViewportSize({ width: 380, height: 640 });
+  const ownedList = datesPage.locator('#ownedGameList');
+  const pagination = datesPage.locator('#ownedPagination');
+  const firstOwned = ownedList.locator('.owned-game-item').first();
+  await firstOwned.waitFor();
+  const firstGameKey = await firstOwned.getAttribute('data-game');
+  assert.ok(await ownedList.getByRole('button', { name: '이전 페이지' }).isDisabled());
+  await swipe(firstOwned, -116);
+  await pagination.locator('[data-page="2"].is-active').waitFor();
+  assert.notEqual(await firstOwned.getAttribute('data-game'), firstGameKey);
+  assert.equal(await datesPage.locator('#gameSheet.is-active').count(), 0);
+  await ownedList.getByRole('button', { name: '이전 페이지' }).click();
+  await pagination.locator('[data-page="1"].is-active').waitFor();
+  assert.equal(await firstOwned.getAttribute('data-game'), firstGameKey);
+  const lastPage = Number(await pagination.locator('[data-page]').last().getAttribute('data-page'));
+  await pagination.locator(`[data-page="${lastPage}"]`).click();
+  for (let i = 0; i < 3; i++) await pagination.locator('[data-page-action="prev"]').click();
+  assert.equal(await pagination.locator('.pagination-ellipsis').count(), 2);
+  const pageNumbers = await pagination.locator('button').evaluateAll(buttons => buttons.map(button => button.offsetTop));
+  assert.equal(new Set(pageNumbers).size, 1);
+  assert.ok(await pagination.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  const visibleCard = ownedList.locator('.owned-game-item').nth(1);
+  await visibleCard.scrollIntoViewIfNeeded();
+  const scrollTopBeforeSwipe = await datesPage.evaluate(() => window.scrollY);
+  assert.ok(scrollTopBeforeSwipe > 0);
+  await swipe(visibleCard, 116);
+  await pagination.locator(`[data-page="${lastPage - 4}"].is-active`).waitFor();
+  assert.ok(Math.abs((await datesPage.evaluate(() => window.scrollY)) - scrollTopBeforeSwipe) < 2);
+  await datesPage.locator('#ownedSearchInput').fill('검색 결과가 없어야 하는 값 ZZZ');
+  await ownedList.locator('.owned-empty').waitFor();
+  assert.equal(await ownedList.locator('.play-date-controls').count(), 0);
+  await datesPage.evaluate(async () => {
+    for (const [table, game_id] of [['game_curious', '에버델'], ['game_likes', '스플렌더']]) {
+      const response = await fetch(`https://record-demo.invalid/rest/v1/${table}`, {
+        method: 'POST', body: JSON.stringify({ game_id, user_id: '501' }),
+      });
+      if (!response.ok) throw new Error('Could not seed personal filters');
+    }
+  });
+  await datesPage.reload();
+  await datesPage.locator('#ownedToolsToggle').click();
+  const filter = datesPage.locator('#ownedPlayFilter');
+  assert.match(await filter.getAttribute('aria-label'), /전체 게임.+안 해본 게임/);
+  await filter.click();
+  assert.match(await filter.getAttribute('aria-label'), /안 해본 게임.+해본 게임/);
+  assert.equal(await ownedList.locator('[data-game="페야의늪"]').count(), 0);
+  for (const [label, gameKey] of [
+    ['해본 게임', '페야의늪'], ['궁금한 게임', '에버델'], ['좋아하는 게임', '스플렌더'],
+  ]) {
+    await filter.click();
+    assert.ok((await filter.getAttribute('aria-label')).includes(`필터: ${label}.`));
+    assert.deepEqual(await ownedList.locator('.owned-game-item').evaluateAll(items => items.map(item => item.dataset.game)), [gameKey]);
+  }
+  await filter.click();
+  assert.match(await filter.getAttribute('aria-label'), /필터: 전체 게임/);
+  await datesPage.close();
+
+  const recordsBoardPage = await context.newPage();
+  await recordsBoardPage.goto(route + '?view=home');
+  await recordsBoardPage.evaluate(async () => {
+    const common = { game_id: '438442', user_id: '501', nickname: '테스트회원', group_name: '코티지보드 동호회' };
+    const base = 'https://record-demo.invalid/rest/v1/';
+    const photos = '/assets/images/shelf-locations/';
+    const reset = await fetch(base + 'game_play_records?id=in.(801,802)', { method: 'DELETE' });
+    if (!reset.ok) throw new Error('Could not reset the records board');
+    const records = [
+      { ...common, id: 850, played_at: '2026-12-07', created_at: '2026-12-07T02:00:00Z', review_text: '최신 플레이 후기', photo_url: photos + 'heavy_strategy.webp' },
+      { ...common, id: 851, played_at: '2026-12-01', created_at: '2026-12-08T03:00:00Z', review_text: '늦게 등록한 플레이 후기', photo_url: photos + 'light_family.webp' },
+      { ...common, id: 852, played_at: '2026-12-02', created_at: '2026-12-02T03:00:00Z', user_id: '601', nickname: '첫 번째 기록자' },
+    ];
+    const comments = [
+      { record_id: '852', created_at: '2026-12-08T04:00:00Z', comment_text: '다른 회원 기록에 연결된 게임평' },
+      { record_id: null, created_at: '2026-12-05T04:00:00Z', comment_text: '게임에만 남긴 게임평' },
+    ].map((comment, index) => ({ ...comment, id: 'board-review-' + index, user_id: '501', game_key: '페야의늪' }));
+    for (const [table, rows] of [['game_play_records', records], ['game_comments', comments]]) {
+      const response = await fetch(base + table, { method: 'POST', body: JSON.stringify(rows) });
+      if (!response.ok) throw new Error('Could not seed the records board');
+    }
+  });
+  await recordsBoardPage.evaluate(() => window.openProfilePanel('records'));
+  const recordsBoard = recordsBoardPage.locator('#profileSubSheet');
+  await recordsBoard.locator('.record-photo-thumb').first().waitFor();
+  assert.deepEqual(await recordsBoard.locator('.profile-play-date').allTextContents(),
+    ['26.12.07(월)', '26.12.01(화)']);
+  assert.deepEqual(await recordsBoard.locator('.profile-review-date').allTextContents(),
+    ['26.12.07(월)', '26.12.05(토)', '26.12.02(수)', '26.12.01(화)']);
+  assert.deepEqual(await recordsBoard.locator('.record-photo-thumb').evaluateAll(imgs => imgs.map(img => img.getAttribute('src').split('/').at(-1))),
+    ['heavy_strategy.webp', 'light_family.webp']);
+  await recordsBoard.locator('.record-photo-thumb').first().click();
+  await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07\(월\)/).waitFor();
+  await recordsBoardPage.reload();
+  await recordsBoardPage.evaluate(() => window.openGameRecordSheet('페야의늪'));
+  const detailSheet = recordsBoardPage.locator('#gameSheet.is-active');
+  await detailSheet.locator('.sheet-my-record-item').first().getByText(/26\.12\.07\(월\)/).waitFor();
+  await detailSheet.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
+  const latestPhoto = detailSheet.locator('.sheet-photo-grid img[src$="heavy_strategy.webp"]').first();
+  await latestPhoto.click();
+  await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07\(월\)/).waitFor();
+  await recordsBoardPage.reload();
+  await recordsBoardPage.evaluate(() => window.openGameSheet('페야의늪'));
+  const dateWithWeekday = /^26\.\d{2}\.\d{2}\([일월화수목금토]\)$/;
+  for (const section of ['sheetCommentsPreview', 'sheetPhotoPreview', 'sheetPlayPreview']) {
+    const dates = recordsBoardPage.locator(`[id^="${section}-"] .sheet-comment-date`);
+    await dates.first().waitFor();
+    assert.ok((await dates.allTextContents()).every(text => dateWithWeekday.test(text)));
+  }
+  await recordsBoardPage.close();
+}
+
+async function verifyMemberProfiles(context) {
+  const membersPage = await context.newPage();
+  await membersPage.goto(route);
+  await membersPage.evaluate(() => {
+    const storageKey = 'cottage_record_demo_data_v2';
+    const data = JSON.parse(sessionStorage.getItem(storageKey) || '{}');
+    data.member_intros = ['너울', '수야', '베르디', '린내'].map((nickname, index) => ({
+      id: String(701 + index), user_id: String(701 + index), nickname,
+      created_at: `2026-12-0${8 - index}T00:00:00Z`,
+      expectation: `${nickname}의 소개`,
+    }));
+    data.profiles = data.member_intros.map(({ user_id, nickname }) => ({ user_id, nickname }));
+    sessionStorage.setItem(storageKey, JSON.stringify(data));
+  });
+  await membersPage.goto(route + '?view=members');
+  await membersPage.getByRole('button', { name: '너울 프로필 보드 열기' }).click();
+  const profile = membersPage.locator('#profileSubSheet');
+  const nextMember = profile.getByRole('button', { name: '다음 모임원' });
+  const previousMember = profile.getByRole('button', { name: '이전 모임원' });
+  await profile.getByText('너울의 소개', { exact: true }).waitFor();
+  assert.ok(await previousMember.isDisabled());
+  const memberTouch = await context.newCDPSession(membersPage);
+  const profileBody = profile.locator('.profile-subsheet-box > .profile-subsheet-body');
+  const memberGesture = await profileBody.boundingBox();
+  const point = { x: memberGesture.x + memberGesture.width * 0.6, y: memberGesture.y + 140 };
+  await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  const dragPreview = profile.locator('.profile-member-slide-panel').last();
+  await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - 36 }] });
+  await dragPreview.getByText('수야의 소개', { exact: true }).waitFor();
+  const firstPreviewLeft = (await dragPreview.boundingBox()).x;
+  await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - 125 }] });
+  await membersPage.waitForFunction(left => {
+    const incoming = document.querySelector('.profile-member-slide-panel:last-child');
+    return incoming && incoming.getBoundingClientRect().x < left - 80;
+  }, firstPreviewLeft);
+  await membersPage.evaluate(() => {
+    const db = window.CottageDB;
+    const getStats = db.getMyStats;
+    db.getMyStats = async (...args) => {
+      if (String(args[0]) === '702') {
+        await new Promise(resolve => { window.releaseMemberStats = resolve; });
+      }
+      return getStats.apply(db, args);
+    };
+    const getProfile = db.getProfileBoardData;
+    db.getProfileBoardData = async (...args) => {
+      if (String(args[0]) === '703' && !window.memberProfileReleased) {
+        await new Promise(resolve => { window.releaseMemberProfile = resolve; });
+      }
+      return getProfile.apply(db, args);
+    };
+  });
+  await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await membersPage.waitForFunction(() => typeof window.releaseMemberStats === 'function');
+  await profileBody.getByText('수야의 소개', { exact: true }).waitFor();
+  assert.ok(await nextMember.isEnabled());
+  assert.equal(await dragPreview.count(), 0);
+  await membersPage.mouse.move(point.x, point.y);
+  await membersPage.mouse.down();
+  await membersPage.mouse.move(point.x + 30, point.y, { steps: 3 });
+  await dragPreview.getByText('너울의 소개', { exact: true }).waitFor();
+  await membersPage.mouse.up();
+  await dragPreview.waitFor({ state: 'detached' });
+  assert.ok(await profileBody.getByText('수야의 소개', { exact: true }).isVisible());
+  await membersPage.mouse.move(point.x, point.y);
+  await membersPage.mouse.down();
+  await membersPage.mouse.move(point.x - 125, point.y, { steps: 5 });
+  await membersPage.mouse.up();
+  await profile.locator('.profile-subsheet-box > .profile-subsheet-header')
+    .getByText('베르디', { exact: true }).waitFor();
+  assert.ok(await nextMember.isEnabled());
+  await membersPage.evaluate(() => {
+    window.releaseMemberStats();
+    window.memberProfileReleased = true;
+    window.releaseMemberProfile();
+  });
+  await profileBody.getByText('베르디의 소개', { exact: true }).waitFor();
+  await nextMember.click();
+  await profile.getByText('린내의 소개', { exact: true }).waitFor();
+  assert.ok(await nextMember.isDisabled());
+  await previousMember.click();
+  await profile.getByText('베르디의 소개', { exact: true }).waitFor();
+  await profile.getByRole('button', { name: '닫기', exact: true }).click();
+  await profile.waitFor({ state: 'detached' });
+  await membersPage.getByRole('button', { name: '너울 내 보드 열기' }).click();
+  await membersPage.locator('#profilePanel').waitFor();
+  assert.equal(await membersPage.getByRole('button', { name: '다음 모임원' }).count(), 0);
+  await membersPage.close();
+}
+
 async function main() {
+  const args = process.argv.slice(2);
+  const scope = args[0] ?? '--scope=all';
+  if (args.length > 1 || !['--scope=all', '--scope=navigation', '--scope=profile'].includes(scope)) {
+    throw new Error('Usage: node scripts/verify-record-demo.js [--scope=all|navigation|profile]');
+  }
   const demo = await render('/_record-test');
   assert.equal(demo.status, 200);
   assert.match(demo.headers['Content-Security-Policy'], /connect-src 'none'/);
@@ -73,6 +533,13 @@ async function main() {
       if (url.hostname.endsWith('.supabase.co') || url.hostname === 'record-demo.invalid' || url.hostname.endsWith('.kakao.com')) blocked.push(url.hostname);
       return request.abort();
     });
+    if (scope !== '--scope=all') {
+      const verify = scope === '--scope=profile' ? verifyMemberProfiles : verifyNavigation;
+      await verify(context);
+      assert.deepEqual(blocked, []);
+      console.log(`PASS isolated browser checks ${scope}`);
+      return;
+    }
     const page = await context.newPage();
     page.setDefaultTimeout(7000);
     page.on('dialog', dialog => dialog.accept());
@@ -874,456 +1341,8 @@ async function main() {
     assert.equal(await page.locator('#prPanelRecords .pr-session--bydate.is-open').count(), 1);
     assert.equal(await oldMonth.locator('.pr-session-toggle').getAttribute('aria-expanded'), 'true');
 
-    const datesPage = await context.newPage();
-    await datesPage.goto(route + '?view=home');
-    await datesPage.evaluate(async () => {
-      const game = { game_id: '438442', user_id: '601', nickname: '첫 번째 기록자' };
-      const response = await window.fetch('https://record-demo.invalid/rest/v1/game_play_records', {
-        method: 'POST',
-        body: JSON.stringify([
-          { ...game, id: 901, played_at: '2026-10-31', created_at: '2026-12-07T10:00:00Z', group_name: '코티지보드 동호회', review_text: '10월에 남긴 게임평' },
-          { ...game, id: 902, played_at: '2026-12-01', group_name: '다른 모임', review_text: '12월에 남긴 게임평' },
-          { ...game, id: 903, game_id: '199792', played_at: '2026-08-13', group_name: '다른 모임', review_text: '에버델의 게임평' },
-        ]),
-      });
-      if (!response.ok) throw new Error('Could not add navigation dates');
-    });
-    await datesPage.goto(route + '?embed=1');
-    const datePanel = datesPage.locator('#prPanelRecords');
-    const december = datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]');
-    await december.getByRole('button', { name: '이전 기록 날짜' }).waitFor();
-    assert.ok(await december.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
-    assert.equal(await december.locator('.play-date-arrow').last().getAttribute('aria-label'), '이전 기록 날짜');
-
-    const touch = await context.newCDPSession(datesPage);
-    const touchEvent = (type, point) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
-    const swipe = async (target, dx) => {
-      await target.scrollIntoViewIfNeeded();
-      const box = await target.boundingBox();
-      assert.ok(box);
-      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      await touchEvent('touchStart', point);
-      await touchEvent('touchMove', { ...point, x: point.x + dx / 3 });
-      await touchEvent('touchMove', { ...point, x: point.x + dx });
-      await touchEvent('touchEnd');
-    };
-    const makePhotoStripOverflow = strip => strip.evaluate(el => {
-      el.style.width = '250px';
-      const item = el.querySelector('.pr-rec-photo-item');
-      item.style.width = '110px';
-      item.querySelector('img').style.width = '100%';
-      el.append(item.cloneNode(true), item.cloneNode(true));
-    });
-    const assertPhotoStripAtEnd = async strip => {
-      const { left, max } = await strip.evaluate(el => ({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth }));
-      assert.ok(max > 0 && left === max);
-    };
-    const header = await december.locator('.pr-sub-hd').boundingBox();
-    const contact = { x: header.x + header.width / 2, y: header.y + header.height / 2 };
-    await touchEvent('touchStart', contact);
-    await touchEvent('touchMove', { ...contact, x: contact.x - 24 });
-    const incoming = datesPage.locator('.play-date-slide-layer .play-date-preview[data-date="2026-11-28"]');
-    await incoming.waitFor({ state: 'attached' });
-    await touchEvent('touchMove', { ...contact, x: contact.x - 116 });
-    assert.match(await datesPage.locator('.play-date-slide-track').evaluate(el => el.style.transform), /^translateX\(-\d+px\)$/);
-    await touchEvent('touchEnd');
-    const november = datePanel.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
-    await november.waitFor();
-    await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
-    const tabsBottom = await datesPage.locator('.pr-tabs').evaluate(el => el.getBoundingClientRect().bottom);
-    assert.ok(Math.abs((await november.boundingBox()).y - tabsBottom) < 3);
-
-    const novemberHeader = await november.locator('.pr-sub-date').boundingBox();
-    const shortDrag = { x: novemberHeader.x + 35, y: novemberHeader.y + 10 };
-    await touchEvent('touchStart', shortDrag);
-    await touchEvent('touchMove', { ...shortDrag, x: shortDrag.x + 20 });
-    await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'attached' });
-    await touchEvent('touchEnd');
-    await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
-    assert.ok(await november.isVisible());
-
-    const photos = november.locator('.pr-rec-photo-wrap').first();
-    await makePhotoStripOverflow(photos);
-    await swipe(photos.locator('img').first(), -116);
-    await assertPhotoStripAtEnd(photos);
-    assert.equal(await datesPage.locator('.play-date-slide-layer').count(), 0);
-    assert.ok(await november.isVisible());
-    await swipe(photos.locator('img').last(), -116);
-    await datePanel.locator('.pr-sub-session.is-open[data-date="2026-10-31"]').waitFor();
-    await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
-
-    await datePanel.getByRole('button', { name: '모임별', exact: true }).click();
-    const club = datePanel.locator('.pr-session').filter({ has: datesPage.getByText('코티지보드 동호회', { exact: true }) });
-    await club.locator('.pr-session-toggle').click();
-    const clubNovember = club.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
-    assert.ok(await clubNovember.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
-    const singlePhoto = clubNovember.locator('.pr-rec-photo-wrap').first();
-    await singlePhoto.locator('img').first().evaluate(img => { img.style.width = '180px'; });
-    assert.ok(await singlePhoto.evaluate(strip => strip.scrollWidth === strip.clientWidth));
-    await swipe(singlePhoto.locator('img').first(), -116);
-    await club.locator('.pr-sub-session.is-open[data-date="2026-10-31"]').waitFor();
-
-    await datePanel.getByRole('button', { name: '게임별', exact: true }).click();
-    await datePanel.getByRole('button', { name: /페야의늪/ }).click();
-    const gameSheet = datesPage.locator('#gameSheet.is-active');
-    const gameTitle = gameSheet.locator('.sheet-sticky-title');
-    assert.match(await gameTitle.innerText(), /페야의늪 기록/);
-    const sheetPanel = gameSheet.locator('.game-sheet-panel');
-    const gameNavigation = sheetPanel.locator(':scope > .play-date-controls');
-    const previousGame = gameNavigation.getByRole('button', { name: '이전 게임' });
-    const nextGame = gameNavigation.getByRole('button', { name: '다음 게임' });
-    assert.ok(await previousGame.isDisabled());
-    assert.ok(await nextGame.isEnabled());
-    const social = gameSheet.locator('.sheet-social-group');
-    await social.locator('.sheet-comments-list').getByText('12월에 남긴 게임평').waitFor();
-    await social.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
-    const gameRecords = social.locator('.sheet-my-records-list');
-    await gameRecords.locator('.sheet-my-record-item').first().getByText('26.12.01(화)', { exact: false }).waitFor();
-    for (const [index, label] of ['게임평', '사진', '플레이기록'].entries()) {
-      assert.ok((await social.locator(':scope > div').nth(index).innerText()).startsWith(label));
-    }
-    await gameRecords.locator('.sheet-list-more-btn').click();
-    await gameRecords.locator('.sheet-my-record-item').nth(1).getByText('26.11.28(토)', { exact: false }).waitFor();
-    assert.equal(await gameRecords.locator('.sheet-play-record-photos .pr-rec-photo').count(), 2);
-    assert.equal(await gameRecords.locator('.sheet-comment-text').count(), 0);
-    await gameRecords.scrollIntoViewIfNeeded();
-    await gameSheet.locator('.game-sheet-scroll').evaluate(el => {
-      if (el.scrollTop === 0) el.scrollTop = el.scrollHeight;
-    });
-    const shellBox = await sheetPanel.boundingBox();
-    const arrowBox = await nextGame.boundingBox();
-    assert.ok(Math.abs(arrowBox.y + arrowBox.height / 2 - shellBox.y - shellBox.height / 2) < 3);
-    if (process.env.RECORD_DEMO_SCREENSHOT) {
-      await sheetPanel.locator('.game-sheet-scroll').evaluate(el => { el.scrollTop = 0; });
-      await datesPage.screenshot({ path: process.env.RECORD_DEMO_SCREENSHOT });
-    }
-
-    const nextRecordedTitle = await datePanel.locator('.pr-game-card-name').nth(1).innerText();
-    await nextGame.click();
-    await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
-    assert.equal(await sheetPanel.locator('.game-sheet-scroll').evaluate(el => el.scrollTop), 0);
-    assert.ok(await previousGame.isEnabled());
-    const titleBox = await gameTitle.boundingBox();
-    const gameContact = { x: titleBox.x + titleBox.width / 2, y: titleBox.y + titleBox.height / 2 };
-    await touchEvent('touchStart', gameContact);
-    await touchEvent('touchMove', { ...gameContact, x: gameContact.x + 35 });
-    const incomingGame = datesPage.locator('.play-date-slide-layer--sheet [data-game-key]');
-    await incomingGame.waitFor({ state: 'attached' });
-    assert.match(await incomingGame.textContent(), /페야의늪 기록/);
-    await touchEvent('touchMove', { ...gameContact, x: gameContact.x + 116 });
-    await touchEvent('touchEnd');
-    await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
-    await social.locator('.sheet-comments-list').getByText('12월에 남긴 게임평').waitFor();
-    await gameRecords.locator('.sheet-list-more-btn').getByText('3건 더보기 ▾').waitFor();
-    for (const target of [
-      social.locator('.sheet-photo-grid .pr-rec-photo').first(),
-      gameRecords.locator('.sheet-list-more-btn'),
-      sheetPanel.locator('#sheetLikeBtnWrap .sheet-reaction-btn'),
-      sheetPanel.locator('#sheetCuriousBtnWrap .sheet-reaction-btn'),
-    ]) {
-      await swipe(target, -116);
-      await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
-      await previousGame.click();
-      await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
-    }
-    await gameRecords.locator('.sheet-list-more-btn').click();
-    const sheetPhotos = gameRecords.locator('.sheet-play-record-photos .pr-rec-photo-wrap').first();
-    await makePhotoStripOverflow(sheetPhotos);
-    await swipe(sheetPhotos.locator('img').first(), -116);
-    await assertPhotoStripAtEnd(sheetPhotos);
-    assert.match(await gameTitle.innerText(), /페야의늪 기록/);
-    await swipe(sheetPhotos.locator('img').last(), -116);
-    await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
-    await gameSheet.locator('.sheet-sticky-close').click();
-    await gameSheet.waitFor({ state: 'hidden' });
-    await datePanel.getByRole('button', { name: /페야의늪/ }).waitFor();
-    await datePanel.getByRole('button', { name: '날짜별', exact: true }).click();
-    await datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"] .pr-rec-thumb').click();
-    const regularRecords = gameSheet.locator('.sheet-my-records-list');
-    await regularRecords.locator('.sheet-my-record-item').first().getByText('26.12.01(화)', { exact: false }).waitFor();
-    await regularRecords.locator('.sheet-list-more-btn').click();
-    await regularRecords.locator('.sheet-my-record-item').nth(1).getByText('26.11.28(토)', { exact: false }).waitFor();
-    await regularRecords.locator('.pr-rec-photo').first().waitFor();
-    assert.deepEqual(await datesPage.evaluate(() => {
-      const el = document.createElement('div');
-      el.innerHTML = window.buildPlayPeopleHtml({ user_id: '1', nickname: '덕 지', player_names: '덕지, 설애, 설 애' });
-      return Array.from(el.querySelectorAll('[data-nick]'), item => item.dataset.nick);
-    }), ['덕 지', '설애']);
-
-    const assertScrollAdvance = async (current, older) => {
-      const toggle = datesPage.getByRole('switch', { name: '스크롤로 날짜 자동 펼치기' });
-      assert.equal(await toggle.getAttribute('aria-checked'), 'true');
-      assert.match(await toggle.innerText(), /켜짐/);
-      await toggle.click();
-      assert.equal(await toggle.getAttribute('aria-checked'), 'false');
-      assert.match(await toggle.innerText(), /꺼짐/);
-      await current.evaluate(card => {
-        card.querySelector('.pr-sub-body').style.minHeight = '650px';
-        document.body.style.paddingTop = '420px';
-        document.body.style.paddingBottom = '800px';
-      });
-      const crossing = await current.evaluate(card => window.scrollY + card.getBoundingClientRect().bottom - window.innerHeight / 2);
-      const scroll = top => datesPage.evaluate(async y => {
-        window.scrollTo({ top: y, behavior: 'instant' });
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      }, top);
-      await scroll(crossing + 12);
-      await current.waitFor();
-      await toggle.click();
-      await scroll(crossing - 30);
-      await current.waitFor();
-      await scroll(crossing + 12);
-      await older.waitFor();
-      await current.waitFor({ state: 'hidden' });
-      assert.equal(await datesPage.locator('.pr-sub-session.is-open:visible').count(), 1);
-      await older.evaluate(card => { card.querySelector('.pr-sub-body').style.minHeight = '650px'; });
-      const upwardCrossing = await older.evaluate(card => window.scrollY + card.getBoundingClientRect().top - window.innerHeight / 2);
-      assert.ok(upwardCrossing > 12);
-      await scroll(upwardCrossing + 30);
-      await older.waitFor();
-      await scroll(upwardCrossing - 12);
-      await current.waitFor();
-      await older.waitFor({ state: 'hidden' });
-      assert.equal(await datesPage.locator('.pr-sub-session.is-open:visible').count(), 1);
-    };
-    await datesPage.goto(route + '?embed=1');
-    await assertScrollAdvance(
-      datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]'),
-      datePanel.locator('.pr-sub-session.is-open[data-date="2026-11-28"]')
-    );
-    await datePanel.getByRole('button', { name: '모임별', exact: true }).click();
-    await club.locator('.pr-session-toggle').click();
-    await assertScrollAdvance(
-      club.locator('.pr-sub-session.is-open[data-date="2026-11-28"]'),
-      club.locator('.pr-sub-session.is-open[data-date="2026-10-31"]')
-    );
-
-    await datesPage.evaluate(async () => {
-      const game = { game_id: '438442', user_id: '601', nickname: '첫 번째 기록자' };
-      const newerImports = Array.from({ length: 501 }, (_, i) => ({
-        ...game, id: 2000 + i, group_name: '다른 모임',
-        played_at: '2025-06-19', created_at: '2026-12-08T00:00:00Z',
-      }));
-      const response = await window.fetch('https://record-demo.invalid/rest/v1/game_play_records', {
-        method: 'POST', body: JSON.stringify([
-          { ...game, id: 1000, group_name: '코티지보드 동호회',
-            played_at: '2026-12-06', created_at: '2026-12-06T12:00:00Z', review_text: '최신 동호회 모임 후기' },
-          ...newerImports,
-        ]),
-      });
-      if (!response.ok) throw new Error('Could not seed the club history fixture');
-    });
-    await datesPage.goto(route + '?view=history');
-    const history = datesPage.locator('#historyRoot');
-    const latestClubDate = history.locator('.pr-sub-session.is-open[data-date="2026-12-06"]');
-    await latestClubDate.getByText('최신 동호회 모임 후기').waitFor();
-    assert.equal(await history.locator('.pr-sub-session[data-date="2026-12-01"]').count(), 0);
-    assert.equal(await history.locator('.pr-sub-session[data-date="2025-06-19"]').count(), 0);
-    assert.match(await latestClubDate.locator('.pr-sub-date').innerText(), /26\.12\.06\(일\)/);
-    await swipe(latestClubDate.locator('.pr-sub-date'), -116);
-    const previousClubDate = history.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
-    await previousClubDate.locator('.pr-group-card').first().waitFor();
-    assert.match(await previousClubDate.locator('.pr-player-header').first().innerText(), /첫 번째 기록자/);
-    await previousClubDate.getByRole('button', { name: '다음 기록 날짜' }).click();
-    await latestClubDate.waitFor();
-    await assertScrollAdvance(latestClubDate, previousClubDate);
-
-    await datesPage.goto(route + '?view=owned');
-    await datesPage.setViewportSize({ width: 380, height: 640 });
-    const ownedList = datesPage.locator('#ownedGameList');
-    const pagination = datesPage.locator('#ownedPagination');
-    const firstOwned = ownedList.locator('.owned-game-item').first();
-    await firstOwned.waitFor();
-    const firstGameKey = await firstOwned.getAttribute('data-game');
-    assert.ok(await ownedList.getByRole('button', { name: '이전 페이지' }).isDisabled());
-    await swipe(firstOwned, -116);
-    await pagination.locator('[data-page="2"].is-active').waitFor();
-    assert.notEqual(await firstOwned.getAttribute('data-game'), firstGameKey);
-    assert.equal(await datesPage.locator('#gameSheet.is-active').count(), 0);
-    await ownedList.getByRole('button', { name: '이전 페이지' }).click();
-    await pagination.locator('[data-page="1"].is-active').waitFor();
-    assert.equal(await firstOwned.getAttribute('data-game'), firstGameKey);
-    const lastPage = Number(await pagination.locator('[data-page]').last().getAttribute('data-page'));
-    await pagination.locator(`[data-page="${lastPage}"]`).click();
-    for (let i = 0; i < 3; i++) await pagination.locator('[data-page-action="prev"]').click();
-    assert.equal(await pagination.locator('.pagination-ellipsis').count(), 2);
-    const pageNumbers = await pagination.locator('button').evaluateAll(buttons => buttons.map(button => button.offsetTop));
-    assert.equal(new Set(pageNumbers).size, 1);
-    assert.ok(await pagination.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-    const visibleCard = ownedList.locator('.owned-game-item').nth(1);
-    await visibleCard.scrollIntoViewIfNeeded();
-    const scrollTopBeforeSwipe = await datesPage.evaluate(() => window.scrollY);
-    assert.ok(scrollTopBeforeSwipe > 0);
-    await swipe(visibleCard, 116);
-    await pagination.locator(`[data-page="${lastPage - 4}"].is-active`).waitFor();
-    assert.ok(Math.abs((await datesPage.evaluate(() => window.scrollY)) - scrollTopBeforeSwipe) < 2);
-    await datesPage.locator('#ownedSearchInput').fill('검색 결과가 없어야 하는 값 ZZZ');
-    await ownedList.locator('.owned-empty').waitFor();
-    assert.equal(await ownedList.locator('.play-date-controls').count(), 0);
-    await datesPage.evaluate(async () => {
-      for (const [table, game_id] of [['game_curious', '에버델'], ['game_likes', '스플렌더']]) {
-        const response = await fetch(`https://record-demo.invalid/rest/v1/${table}`, {
-          method: 'POST', body: JSON.stringify({ game_id, user_id: '501' }),
-        });
-        if (!response.ok) throw new Error('Could not seed personal filters');
-      }
-    });
-    await datesPage.reload();
-    await datesPage.locator('#ownedToolsToggle').click();
-    const filter = datesPage.locator('#ownedPlayFilter');
-    assert.match(await filter.getAttribute('aria-label'), /전체 게임.+안 해본 게임/);
-    await filter.click();
-    assert.match(await filter.getAttribute('aria-label'), /안 해본 게임.+해본 게임/);
-    assert.equal(await ownedList.locator('[data-game="페야의늪"]').count(), 0);
-    for (const [label, gameKey] of [
-      ['해본 게임', '페야의늪'], ['궁금한 게임', '에버델'], ['좋아하는 게임', '스플렌더'],
-    ]) {
-      await filter.click();
-      assert.ok((await filter.getAttribute('aria-label')).includes(`필터: ${label}.`));
-      assert.deepEqual(await ownedList.locator('.owned-game-item').evaluateAll(items => items.map(item => item.dataset.game)), [gameKey]);
-    }
-    await filter.click();
-    assert.match(await filter.getAttribute('aria-label'), /필터: 전체 게임/);
-    await datesPage.close();
-
-    const recordsBoardPage = await context.newPage();
-    await recordsBoardPage.goto(route + '?view=home');
-    await recordsBoardPage.evaluate(async () => {
-      const common = { game_id: '438442', user_id: '501', nickname: '테스트회원', group_name: '코티지보드 동호회' };
-      const base = 'https://record-demo.invalid/rest/v1/';
-      const photos = '/assets/images/shelf-locations/';
-      const reset = await fetch(base + 'game_play_records?id=in.(801,802)', { method: 'DELETE' });
-      if (!reset.ok) throw new Error('Could not reset the records board');
-      const records = [
-        { ...common, id: 850, played_at: '2026-12-07', created_at: '2026-12-07T02:00:00Z', review_text: '최신 플레이 후기', photo_url: photos + 'heavy_strategy.webp' },
-        { ...common, id: 851, played_at: '2026-12-01', created_at: '2026-12-08T03:00:00Z', review_text: '늦게 등록한 플레이 후기', photo_url: photos + 'light_family.webp' },
-        { ...common, id: 852, played_at: '2026-12-02', created_at: '2026-12-02T03:00:00Z', user_id: '601', nickname: '첫 번째 기록자' },
-      ];
-      const comments = [
-        { record_id: '852', created_at: '2026-12-08T04:00:00Z', comment_text: '다른 회원 기록에 연결된 게임평' },
-        { record_id: null, created_at: '2026-12-05T04:00:00Z', comment_text: '게임에만 남긴 게임평' },
-      ].map((comment, index) => ({ ...comment, id: 'board-review-' + index, user_id: '501', game_key: '페야의늪' }));
-      for (const [table, rows] of [['game_play_records', records], ['game_comments', comments]]) {
-        const response = await fetch(base + table, { method: 'POST', body: JSON.stringify(rows) });
-        if (!response.ok) throw new Error('Could not seed the records board');
-      }
-    });
-    await recordsBoardPage.evaluate(() => window.openProfilePanel('records'));
-    const recordsBoard = recordsBoardPage.locator('#profileSubSheet');
-    await recordsBoard.locator('.record-photo-thumb').first().waitFor();
-    assert.deepEqual(await recordsBoard.locator('.profile-play-date').allTextContents(),
-      ['26.12.07(월)', '26.12.01(화)']);
-    assert.deepEqual(await recordsBoard.locator('.profile-review-date').allTextContents(),
-      ['26.12.07(월)', '26.12.05(토)', '26.12.02(수)', '26.12.01(화)']);
-    assert.deepEqual(await recordsBoard.locator('.record-photo-thumb').evaluateAll(imgs => imgs.map(img => img.getAttribute('src').split('/').at(-1))),
-      ['heavy_strategy.webp', 'light_family.webp']);
-    await recordsBoard.locator('.record-photo-thumb').first().click();
-    await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07\(월\)/).waitFor();
-    await recordsBoardPage.reload();
-    await recordsBoardPage.evaluate(() => window.openGameRecordSheet('페야의늪'));
-    const detailSheet = recordsBoardPage.locator('#gameSheet.is-active');
-    await detailSheet.locator('.sheet-my-record-item').first().getByText(/26\.12\.07\(월\)/).waitFor();
-    await detailSheet.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
-    const latestPhoto = detailSheet.locator('.sheet-photo-grid img[src$="heavy_strategy.webp"]').first();
-    await latestPhoto.click();
-    await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07\(월\)/).waitFor();
-    await recordsBoardPage.reload();
-    await recordsBoardPage.evaluate(() => window.openGameSheet('페야의늪'));
-    const dateWithWeekday = /^26\.\d{2}\.\d{2}\([일월화수목금토]\)$/;
-    for (const section of ['sheetCommentsPreview', 'sheetPhotoPreview', 'sheetPlayPreview']) {
-      const dates = recordsBoardPage.locator(`[id^="${section}-"] .sheet-comment-date`);
-      await dates.first().waitFor();
-      assert.ok((await dates.allTextContents()).every(text => dateWithWeekday.test(text)));
-    }
-    await recordsBoardPage.close();
-
-    const membersPage = await context.newPage();
-    await membersPage.goto(route);
-    await membersPage.evaluate(() => {
-      const storageKey = 'cottage_record_demo_data_v2';
-      const data = JSON.parse(sessionStorage.getItem(storageKey) || '{}');
-      data.member_intros = ['너울', '수야', '베르디', '린내'].map((nickname, index) => ({
-        id: String(701 + index), user_id: String(701 + index), nickname,
-        created_at: `2026-12-0${8 - index}T00:00:00Z`,
-        expectation: `${nickname}의 소개`,
-      }));
-      data.profiles = data.member_intros.map(({ user_id, nickname }) => ({ user_id, nickname }));
-      sessionStorage.setItem(storageKey, JSON.stringify(data));
-    });
-    await membersPage.goto(route + '?view=members');
-    await membersPage.getByRole('button', { name: '너울 프로필 보드 열기' }).click();
-    const profile = membersPage.locator('#profileSubSheet');
-    const nextMember = profile.getByRole('button', { name: '다음 모임원' });
-    const previousMember = profile.getByRole('button', { name: '이전 모임원' });
-    await profile.getByText('너울의 소개', { exact: true }).waitFor();
-    assert.ok(await previousMember.isDisabled());
-    const memberTouch = await context.newCDPSession(membersPage);
-    const profileBody = profile.locator('.profile-subsheet-box > .profile-subsheet-body');
-    const memberGesture = await profileBody.boundingBox();
-    const point = { x: memberGesture.x + memberGesture.width * 0.6, y: memberGesture.y + 140 };
-    await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-    const dragPreview = profile.locator('.profile-member-slide-panel').last();
-    await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - 36 }] });
-    await dragPreview.getByText('수야의 소개', { exact: true }).waitFor();
-    const firstPreviewLeft = (await dragPreview.boundingBox()).x;
-    await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - 125 }] });
-    await membersPage.waitForFunction(left => {
-      const incoming = document.querySelector('.profile-member-slide-panel:last-child');
-      return incoming && incoming.getBoundingClientRect().x < left - 80;
-    }, firstPreviewLeft);
-    await membersPage.evaluate(() => {
-      const db = window.CottageDB;
-      const getStats = db.getMyStats;
-      db.getMyStats = async (...args) => {
-        if (String(args[0]) === '702') {
-          await new Promise(resolve => { window.releaseMemberStats = resolve; });
-        }
-        return getStats.apply(db, args);
-      };
-      const getProfile = db.getProfileBoardData;
-      db.getProfileBoardData = async (...args) => {
-        if (String(args[0]) === '703' && !window.memberProfileReleased) {
-          await new Promise(resolve => { window.releaseMemberProfile = resolve; });
-        }
-        return getProfile.apply(db, args);
-      };
-    });
-    await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await membersPage.waitForFunction(() => typeof window.releaseMemberStats === 'function');
-    await profileBody.getByText('수야의 소개', { exact: true }).waitFor();
-    assert.ok(await nextMember.isEnabled());
-    assert.equal(await dragPreview.count(), 0);
-    await membersPage.mouse.move(point.x, point.y);
-    await membersPage.mouse.down();
-    await membersPage.mouse.move(point.x + 30, point.y, { steps: 3 });
-    await dragPreview.getByText('너울의 소개', { exact: true }).waitFor();
-    await membersPage.mouse.up();
-    await dragPreview.waitFor({ state: 'detached' });
-    assert.ok(await profileBody.getByText('수야의 소개', { exact: true }).isVisible());
-    await membersPage.mouse.move(point.x, point.y);
-    await membersPage.mouse.down();
-    await membersPage.mouse.move(point.x - 125, point.y, { steps: 5 });
-    await membersPage.mouse.up();
-    await profile.locator('.profile-subsheet-box > .profile-subsheet-header')
-      .getByText('베르디', { exact: true }).waitFor();
-    assert.ok(await nextMember.isEnabled());
-    await membersPage.evaluate(() => {
-      window.releaseMemberStats();
-      window.memberProfileReleased = true;
-      window.releaseMemberProfile();
-    });
-    await profileBody.getByText('베르디의 소개', { exact: true }).waitFor();
-    await nextMember.click();
-    await profile.getByText('린내의 소개', { exact: true }).waitFor();
-    assert.ok(await nextMember.isDisabled());
-    await previousMember.click();
-    await profile.getByText('베르디의 소개', { exact: true }).waitFor();
-    await profile.getByRole('button', { name: '닫기', exact: true }).click();
-    await profile.waitFor({ state: 'detached' });
-    await membersPage.getByRole('button', { name: '너울 내 보드 열기' }).click();
-    await membersPage.locator('#profilePanel').waitFor();
-    assert.equal(await membersPage.getByRole('button', { name: '다음 모임원' }).count(), 0);
-    await membersPage.close();
+    await verifyNavigation(context);
+    await verifyMemberProfiles(context);
 
     assert.deepEqual(blocked, []);
     console.log('PASS isolated mobile review, photo and meeting flows, including home iframe and personal records');
