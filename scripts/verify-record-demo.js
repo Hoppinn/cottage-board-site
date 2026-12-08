@@ -838,17 +838,38 @@ async function main() {
 
     await page.evaluate(async () => {
       const record = { game_id: '438442', user_id: '501', nickname: '테스트회원', group_name: '코티지보드 동호회' };
-      const old = { ...record, id: 811, played_at: '2026-07-14' };
-      const recent = Array.from({ length: 200 }, (_, index) => ({ ...record, id: 900 + index, played_at: '2026-12-02' }));
+      const old = { ...record, id: 811, played_at: '2025-06-19' };
+      const recent = Array.from({ length: 1005 }, (_, index) => ({ ...record, id: 900 + index, played_at: '2026-12-02' }));
       const result = await window.fetch('https://record-demo.invalid/rest/v1/game_play_records', {
         method: 'POST', body: JSON.stringify([old, ...recent]),
       });
       if (!result.ok) throw new Error('Could not add the older focus fixture');
+      const comment = await window.fetch('https://record-demo.invalid/rest/v1/game_comments', {
+        method: 'POST', body: JSON.stringify({
+          game_key: '페야의늪', record_id: '811', user_id: '603', nickname: '샘플 참여자',
+          comment_text: '이전 달의 게임평입니다.',
+        }),
+      });
+      if (!comment.ok) throw new Error('Could not add the review for the older play');
     });
-    await page.goto(route + '#record=811');
+    await page.goto(route);
+    const recordPanel = page.locator('#prPanelRecords');
+    const olderMonth = recordPanel.locator('.pr-session--bydate').filter({ hasText: '2025년 6월' });
+    await olderMonth.locator('.pr-session-toggle').click();
+    const olderDate = olderMonth.locator('.pr-sub-session[data-date="2025-06-19"]');
+    const dateToggle = olderDate.locator('.pr-sub-toggle');
+    if ((await dateToggle.getAttribute('aria-expanded')) !== 'true') await dateToggle.click();
+    await olderDate.getByText('이전 달의 게임평입니다.', { exact: true }).waitFor();
+    assert.equal(await recordPanel.locator('.pr-rec-row[data-id="811"]').count(), 1);
+    assert.equal(await recordPanel.locator('.pr-rec-row[data-id="1904"]').count(), 1);
+    assert.equal(await page.evaluate(async () => (await window.CottageDB.getAllPlayRecordsForHub(50)).length), 50);
+    await recordPanel.getByRole('button', { name: '모임별', exact: true }).click();
+    assert.equal(await recordPanel.locator('.pr-rec-row[data-id="811"]').count(), 1);
+
+    await page.goto(route + '?tab=records#record=811');
     const oldMonth = page.locator('#prPanelRecords .pr-session--bydate.is-open');
-    await oldMonth.getByText('2026년 7월', { exact: true }).waitFor();
-    await oldMonth.locator('.pr-sub-session.is-open[data-date="2026-07-14"] .is-record-target[data-id="811"]').waitFor();
+    await oldMonth.getByText('2025년 6월', { exact: true }).waitFor();
+    await oldMonth.locator('.pr-sub-session.is-open[data-date="2025-06-19"] .is-record-target[data-id="811"]').waitFor();
     assert.equal(await page.locator('#prPanelRecords .pr-session--bydate.is-open').count(), 1);
     assert.equal(await oldMonth.locator('.pr-session-toggle').getAttribute('aria-expanded'), 'true');
 

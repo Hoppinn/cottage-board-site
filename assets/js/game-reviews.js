@@ -85,7 +85,7 @@
   }
 
   // 같은 날(+같은 모임) 안에서의 "입력한 순서" — id는 uuid라 순번을 못 주므로 created_at 오름차순.
-  // getAllPlayRecordsForHub가 최신순(created_at DESC)으로 내려주는 걸 그대로 그룹에 밀어넣으면
+  // getAllPlayRecordsForHub가 최신 플레이 날짜순으로 내려주는 걸 그대로 그룹에 밀어넣으면
   // 나중에 입력한 게임이 먼저 뜬다(2026-08-10 버그 리포트) — 표시 목록과 캡션 복사 둘 다
   // 이 정렬을 거친 배열을 받아야 첫 입력이 첫 줄로 나온다.
   function _byEntryOrderAsc(recs) {
@@ -592,9 +592,9 @@
 
   async function loadHubRecords() {
     const db = window.CottageDB;
-    const records = await db.getAllPlayRecordsForHub();
+    const records = await db.getAllPlayRecordsForHub(null);
     if (!focusedRecordId || records.some(record => String(record.id) === focusedRecordId)) return records;
-    // Links to older plays must still work after the default board fetch window moves on.
+    // 전체 조회 직후 추가된 기록도 직접 링크로 열 수 있게 한다.
     try {
       const record = await db.getPlayRecordById(focusedRecordId);
       return record ? [...records, record] : records;

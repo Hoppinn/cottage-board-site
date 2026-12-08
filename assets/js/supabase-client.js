@@ -527,19 +527,7 @@ window._cottageSess = (function () {
     };
 
     // 판을 고를 때는 가장 최근 30건 밖에 있는 참여 판도 포함한다.
-    if (limit === null) {
-      const records = [];
-      const batchSize = 100;
-      let afterId = null;
-      for (;;) {
-        const page = query().order('id', { ascending: true }).limit(batchSize);
-        const { data, error } = await (afterId == null ? page : page.gt('id', afterId));
-        if (error) throw error;
-        records.push(...(data || []));
-        if (!data || data.length < batchSize) return records;
-        afterId = data.at(-1).id;
-      }
-    }
+    if (limit === null) return fetchPlayRecordPages(query);
 
     try {
       const { data, error } = await query().order("created_at", { ascending: false }).limit(limit);
@@ -768,9 +756,9 @@ window._cottageSess = (function () {
     }
   }
 
-  // (014) 특정 플레이기록들에 매인 게임평 조회 — buildSessionBody가 화면 기록 id로 한 번에 로드.
+  // (014) 특정 플레이기록들에 매인 게임평 조회 — 기록 목록을 렌더링하기 전에 로드.
   async function getRecordComments(recordIds, { userId } = {}) {
-    const ids = (Array.isArray(recordIds) ? recordIds : [recordIds]).map(String).filter(Boolean);
+    const ids = [...new Set((Array.isArray(recordIds) ? recordIds : [recordIds]).map(String).filter(Boolean))];
     if (!ids.length) return [];
     if (userId) {
       const comments = [];
@@ -785,13 +773,20 @@ window._cottageSess = (function () {
       return comments;
     }
     try {
-      const { data, error } = await db
-        .from("game_comments")
-        .select("id, game_key, comment_text, nickname, user_id, record_id, created_at")
-        .in('record_id', ids)
-        .order("created_at", { ascending: true });
-      if (error) console.error('[getRecordComments]', error);
-      return data || [];
+      // 기록 목록 전체의 ID를 하나의 URL에 넣으면 조회 요청이 길어질 수 있다.
+      const queries = [];
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        queries.push(db.from('game_comments')
+          .select('id, game_key, comment_text, nickname, user_id, record_id, created_at')
+          .in('record_id', ids.slice(offset, offset + 100))
+          .order('created_at', { ascending: true }));
+      }
+      const batches = await Promise.all(queries);
+      const comments = batches.flatMap(({ data, error }) => {
+        if (error) console.error('[getRecordComments]', error);
+        return data || [];
+      });
+      return comments.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
     } catch (err) { console.error('[getRecordComments]', err);
       return [];
     }
@@ -2503,22 +2498,43 @@ window._cottageSess = (function () {
     return data;
   }
 
-  // 플레이기록 허브용 — 모든 기록 조회 (200건, played_at/created_at 정렬)
+  async function fetchPlayRecordPages(query) {
+    const records = [];
+    const batchSize = 100;
+    let afterId = null;
+    for (;;) {
+      const page = query().order('id', { ascending: true }).limit(batchSize);
+      const { data, error } = await (afterId == null ? page : page.gt('id', afterId));
+      if (error) throw error;
+      records.push(...(data || []));
+      if (!data || data.length < batchSize) return records;
+      afterId = data.at(-1).id;
+    }
+  }
+
+  // 기록 보기에서는 전체를 조회하고, 최근 기록을 쓰는 호출은 건수 제한을 유지한다.
   async function getAllPlayRecordsForHub(limit = 200) {
+    const query = () => db.from('game_play_records').select(playRecordHubColumns);
+    if (limit === null) {
+      const records = await fetchPlayRecordPages(query);
+      return records.sort(comparePlayRecordsNewestFirst);
+    }
+
     try {
-      const { data, error } = await db.from('game_play_records')
-        .select(playRecordHubColumns)
+      const { data, error } = await query()
         // nullsFirst:false — NULL이 선두를 먹으면 limit 절단이 엉뚱한 행을 남긴다
         .order('played_at', { ascending: false, nullsFirst: false })
         .order('created_at', { ascending: false })
         .limit(limit);
       if (error) console.error('[getAllPlayRecordsForHub]', error);
       // DB는 두 컬럼을 각각 정렬할 뿐 COALESCE 정렬을 못 한다 → 폴백 기준으로 한 번 더 세운다.
-      return (data || []).sort((a, b) => {
-        const d = playRecordSortDate(b).localeCompare(playRecordSortDate(a));
-        return d !== 0 ? d : String(b.created_at || '').localeCompare(String(a.created_at || ''));
-      });
+      return (data || []).sort(comparePlayRecordsNewestFirst);
     } catch (err) { console.error('[getAllPlayRecordsForHub]', err); return []; }
+  }
+
+  function comparePlayRecordsNewestFirst(a, b) {
+    return playRecordSortDate(b).localeCompare(playRecordSortDate(a)) ||
+      String(b.created_at || '').localeCompare(String(a.created_at || ''));
   }
 
   async function getGameReviews(gameId) {
