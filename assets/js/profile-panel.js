@@ -115,5 +115,182 @@ const CottageProfilePanel = (() => {
     return sub;
   }
 
-  return { loadData, loadCollection, openSubsheet };
+  function bindMemberProfileSwipe(box, nav, renderPreview, navigate) {
+    let drag = null;
+    let slide = null;
+    let settling = false;
+    let suppressClick = false;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const body = box.querySelector('.profile-subsheet-body');
+    const header = box.querySelector('.profile-subsheet-header');
+
+    function clearSlide() {
+      slide?.layer.remove();
+      slide = null;
+    }
+
+    function showSlide(step) {
+      if (slide?.step === step) return slide;
+      clearSlide();
+      const layer = document.createElement('div');
+      layer.className = 'play-date-slide-layer profile-member-slide';
+      layer.setAttribute('aria-hidden', 'true');
+      layer.inert = true;
+      const track = document.createElement('div');
+      track.className = 'play-date-slide-track';
+      const outgoing = document.createElement('div');
+      outgoing.className = 'profile-member-slide-panel';
+      const outgoingBody = body.cloneNode(true);
+      outgoing.append(header.cloneNode(true), outgoingBody);
+      outgoing.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      const incoming = document.createElement('div');
+      incoming.className = 'profile-member-slide-panel';
+      incoming.style.left = `${step * 100}%`;
+      incoming.append(header.cloneNode(true), body.cloneNode(false));
+      renderPreview(incoming, step);
+      track.append(outgoing, incoming);
+      layer.append(track);
+      box.append(layer);
+      outgoingBody.scrollTop = body.scrollTop;
+      slide = { layer, track, step, offset: 0 };
+      return slide;
+    }
+
+    box.addEventListener('pointerdown', event => {
+      suppressClick = false;
+      if (settling || !event.isPrimary || event.button !== 0 || event.target.closest('input, textarea, select, [contenteditable]')) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
+    });
+    box.addEventListener('pointermove', event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      if (!drag.horizontal) {
+        const dx = Math.abs(event.clientX - drag.x);
+        const dy = Math.abs(event.clientY - drag.y);
+        if (Math.max(dx, dy) < 9) return;
+        if (dx < dy * 1.5) { drag = null; return; }
+        drag.horizontal = true;
+        box.setPointerCapture(event.pointerId);
+        if (event.pointerType === 'mouse') window.getSelection()?.removeAllRanges();
+      }
+      if (event.pointerType === 'mouse') event.preventDefault();
+      if (reducedMotion.matches) return;
+      const dx = event.clientX - drag.x;
+      const step = dx < 0 ? 1 : -1;
+      if (!dx || !nav.querySelector(`[data-step="${step}"]:enabled`)) {
+        clearSlide();
+        return;
+      }
+      const active = showSlide(step);
+      active.offset = Math.max(-box.clientWidth, Math.min(box.clientWidth, dx));
+      active.track.style.transform = `translateX(${active.offset}px)`;
+    });
+    const endDrag = async event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const { x, horizontal } = drag;
+      drag = null;
+      if (!horizontal) return;
+      suppressClick = true;
+      const dx = event.clientX - x;
+      const step = dx < 0 ? 1 : -1;
+      const move = event.type === 'pointerup'
+        && Math.abs(dx) >= Math.min(96, Math.max(42, box.clientWidth * 0.2))
+        && nav.querySelector(`[data-step="${step}"]:enabled`);
+      settling = true;
+      try {
+        if (slide && !reducedMotion.matches) {
+          const destination = move && slide.step === step ? -step * box.clientWidth : 0;
+          const animation = slide.track.animate([
+            { transform: `translateX(${slide.offset}px)` },
+            { transform: `translateX(${destination}px)` },
+          ], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+          await animation.finished.catch(() => {});
+        }
+        if (move && box.isConnected) await navigate(step);
+      } finally {
+        clearSlide();
+        settling = false;
+      }
+    };
+    box.addEventListener('pointerup', endDrag);
+    box.addEventListener('pointercancel', endDrag);
+    box.addEventListener('lostpointercapture', event => { if (event.target === box) endDrag(event); });
+    box.addEventListener('dragstart', event => { if (drag) event.preventDefault(); });
+    box.addEventListener('click', event => {
+      if (!suppressClick || !event.detail) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+  }
+
+  function bindMemberNavigation({ sub, userId, members, focusStep, loadingHtml, openMember }) {
+    if (!members || members.length < 2) return;
+    const index = members.findIndex(member => member.userId === userId);
+    if (index < 0) return;
+    const box = sub.querySelector('.profile-subsheet-box');
+    box.classList.add('profile-subsheet-box--member-navigation');
+    const nav = document.createElement('div');
+    nav.className = 'play-date-controls';
+    const previews = new Map();
+    const navigate = async (step, focusProfileStep = null) => {
+      const member = members[index + step];
+      if (!nav.querySelector(`[data-step="${step}"]:enabled`)) return;
+      const enabled = [...nav.querySelectorAll('button:enabled')];
+      enabled.forEach(item => { item.disabled = true; });
+      try {
+        await openMember(member, focusProfileStep, previews.get(step));
+      } catch (error) {
+        console.error('[모임원 프로필 이동]', error);
+      } finally {
+        enabled.forEach(item => { item.disabled = false; });
+      }
+    };
+    for (const [step, label, symbol] of [[-1, '이전 모임원', '‹'], [1, '다음 모임원', '›']]) {
+      const member = members[index + step];
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'play-date-arrow';
+      button.dataset.step = step;
+      button.setAttribute('aria-label', label);
+      button.textContent = symbol;
+      button.disabled = !member;
+      if (member) {
+        button.title = member.nickname;
+        const preview = { data: null };
+        preview.request = (window.CottageDB?.getProfileBoardData?.(member.userId)
+          || window.CottageDB?.getMeetingProfile?.(member.userId)
+          || Promise.resolve(null)).catch(() => null).then(data => {
+          preview.data = data;
+          return data;
+        });
+        previews.set(step, preview);
+      }
+      button.addEventListener('click', () => navigate(step, document.activeElement === button ? step : null));
+      nav.append(button);
+    }
+    box.append(nav);
+    bindMemberProfileSwipe(box, nav, async (incoming, step) => {
+      const member = members[index + step];
+      const name = incoming.querySelector('.profile-subsheet-back-name');
+      const previewBody = incoming.querySelector('.profile-subsheet-body');
+      name.textContent = member.nickname;
+      incoming.querySelector('.profile-panel-avatar-wrap').innerHTML = member.avatarPath
+        ? `<img class="profile-panel-avatar" src="${escH(member.avatarPath)}" alt="">`
+        : '<span class="profile-panel-avatar profile-panel-avatar--empty">🐾</span>';
+      previewBody.innerHTML = loadingHtml;
+      const data = await previews.get(step).request;
+      if (!incoming.isConnected) return;
+      name.textContent = data?.nickname || member.nickname;
+      previewBody.innerHTML = data
+        ? CottageProfileBoard.renderBoard(data, true)
+        : '<p class="taste-game-empty">프로필을 불러오지 못했어요.</p>';
+      previewBody.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    }, navigate);
+    if (focusStep) {
+      (nav.querySelector(`[data-step="${focusStep}"]:enabled`) || nav.querySelector('button:enabled'))
+        ?.focus({ preventScroll: true });
+    }
+  }
+
+  return { loadData, loadCollection, openSubsheet, bindMemberNavigation };
 })();
