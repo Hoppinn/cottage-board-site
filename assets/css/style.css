@@ -3722,7 +3722,6 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   flex-wrap:wrap;   /* ⋯ 열었을 때 추가 행(.sheet-rec-more-actions)을 전체폭으로 */
 }
 .sheet-play-box .sheet-my-record-item--mine{ padding-right:12px; }
-.sheet-play-box--dated { overflow: visible; margin: 0 0 14px; }
 .sheet-list-more-btn{display:block;width:100%;padding:8px;background:none;border:none;border-top:1px solid #f0e8d8;font-size:12px;color:var(--muted);cursor:pointer;text-align:center;}
 /* 기록별 ⋯ 햄버거(우상단, .sheet-play-record-actions 클러스터 내) — 클릭 시 추가 행이 아래로 인라인 확장 */
 .sheet-rec-more-btn{background:none;border:none;cursor:pointer;padding:0 4px;font-size:13px;line-height:1;letter-spacing:1px;color:var(--muted);border-radius:6px;font-family:inherit;}
@@ -6419,8 +6418,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   color:#4a6b52;
   margin-left:4px;
 }
-.sheet-comment-text,
-.sheet-dated-review{
+.sheet-comment-text{
   margin:0;
   font-size:13px;
   color:var(--text-dark);
@@ -8365,13 +8363,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 }
 .play-date-slide-layer--sheet .play-date-preview { background: var(--paper-2); }
 .play-date-preview > .play-date-controls { display: none; }
-.sheet-play-date { padding: 10px 12px 0; background: var(--bg); }
-.sheet-play-date-title { margin: 0 0 4px; font-size: 15px; color: var(--green); }
-.sheet-dated-play-details { flex: 0 0 100%; min-width: 0; }
-.sheet-play-date .pr-rec-photo-wrap { margin-top: 8px; }
-.sheet-dated-review { overflow-wrap: anywhere; }
-.sheet-dated-review + .sheet-dated-review { margin-top: 6px; }
-.sheet-dated-review strong { font-weight: 700; color: var(--green); }
+.sheet-play-record-photos { flex: 0 0 100%; min-width: 0; }
 
 /* input form */
 .pr-field-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; display: block; }

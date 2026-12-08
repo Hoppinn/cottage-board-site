@@ -949,29 +949,29 @@ async function main() {
     const nextGame = gameNavigation.getByRole('button', { name: '다음 게임' });
     assert.ok(await previousGame.isDisabled());
     assert.ok(await nextGame.isEnabled());
-    const latestGameDate = gameSheet.locator('.sheet-play-date[data-date="2026-12-01"]');
-    await latestGameDate.getByText('12월에 남긴 게임평').waitFor();
-    const priorGameDate = gameSheet.locator('.sheet-play-date[data-date="2026-11-28"]');
-    await priorGameDate.getByText('다음에는 다른 시작 카드를 골라보고 싶어요.').waitFor();
-    assert.equal(await priorGameDate.locator('.sheet-my-record-item').count(), 2);
-    assert.equal(await priorGameDate.locator('.pr-rec-photo').count(), 2);
-    assert.equal(await priorGameDate.locator('.play-date-controls').count(), 0);
-    const reviewTypography = el => {
-      const style = getComputedStyle(el);
-      return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight];
-    };
-    assert.deepEqual(
-      await priorGameDate.locator('.sheet-dated-review').first().evaluate(reviewTypography),
-      await gameSheet.locator('.sheet-comment-text').first().evaluate(reviewTypography),
-    );
-    await priorGameDate.scrollIntoViewIfNeeded();
+    const social = gameSheet.locator('.sheet-social-group');
+    await social.locator('.sheet-comments-list').getByText('12월에 남긴 게임평').waitFor();
+    await social.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
+    const gameRecords = social.locator('.sheet-my-records-list');
+    await gameRecords.locator('.sheet-my-record-item').first().getByText('26.12.1(화)', { exact: false }).waitFor();
+    for (const [index, label] of ['게임평', '사진', '플레이기록'].entries()) {
+      assert.ok((await social.locator(':scope > div').nth(index).innerText()).startsWith(label));
+    }
+    await gameRecords.locator('.sheet-list-more-btn').click();
+    await gameRecords.locator('.sheet-my-record-item').nth(1).getByText('26.11.28(토)', { exact: false }).waitFor();
+    assert.equal(await gameRecords.locator('.sheet-play-record-photos .pr-rec-photo').count(), 2);
+    assert.equal(await gameRecords.locator('.sheet-comment-text').count(), 0);
+    await gameRecords.scrollIntoViewIfNeeded();
     await gameSheet.locator('.game-sheet-scroll').evaluate(el => {
       if (el.scrollTop === 0) el.scrollTop = el.scrollHeight;
     });
     const shellBox = await sheetPanel.boundingBox();
     const arrowBox = await nextGame.boundingBox();
     assert.ok(Math.abs(arrowBox.y + arrowBox.height / 2 - shellBox.y - shellBox.height / 2) < 3);
-    if (process.env.RECORD_DEMO_SCREENSHOT) await datesPage.screenshot({ path: process.env.RECORD_DEMO_SCREENSHOT });
+    if (process.env.RECORD_DEMO_SCREENSHOT) {
+      await sheetPanel.locator('.game-sheet-scroll').evaluate(el => { el.scrollTop = 0; });
+      await datesPage.screenshot({ path: process.env.RECORD_DEMO_SCREENSHOT });
+    }
 
     const nextRecordedTitle = await datePanel.locator('.pr-game-card-name').nth(1).innerText();
     await nextGame.click();
@@ -988,7 +988,8 @@ async function main() {
     await touchEvent('touchMove', { ...gameContact, x: gameContact.x + 116 });
     await touchEvent('touchEnd');
     await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
-    await latestGameDate.getByText('12월에 남긴 게임평').waitFor();
+    await social.locator('.sheet-comments-list').getByText('12월에 남긴 게임평').waitFor();
+    await gameRecords.locator('.sheet-list-more-btn').getByText('3건 더보기 ▾').waitFor();
     await gameSheet.locator('.sheet-sticky-close').click();
     await gameSheet.waitFor({ state: 'hidden' });
     await datePanel.getByRole('button', { name: /페야의늪/ }).waitFor();

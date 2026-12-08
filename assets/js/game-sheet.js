@@ -1229,7 +1229,7 @@ function openGameRecordSheet(gameKey, { gameKeys = [] } = {}) {
   const owned = !!window.gameData?.[gameKey];
   const browsing = gameKeys.includes(gameKey);
   const playWidget = `<div class="sheet-play-section">
-    <div class="sheet-play-widget" id="sheetPlayWidget-${gameKey}"${browsing ? ' data-dated-plays' : ''}></div>
+    <div class="sheet-play-widget" id="sheetPlayWidget-${gameKey}"></div>
   </div>`;
 
   gameSheetContent.innerHTML = `
@@ -1241,7 +1241,6 @@ function openGameRecordSheet(gameKey, { gameKeys = [] } = {}) {
       : `<div class="sheet-unowned-badge">🚫 미보유 · 게임 정보 없음</div>`}
     <div class="sheet-top-spacer"></div>
     ${_buildSheetReactionsHtml(gameKey)}
-    ${browsing ? playWidget : ''}
     <div class="sheet-social-group">
       <div class="sheet-comments-area">
         <div class="sheet-comments-header">
@@ -1265,7 +1264,7 @@ function openGameRecordSheet(gameKey, { gameKeys = [] } = {}) {
           <div id="sheetPhotosArea-${gameKey}"><span class="sheet-comments-empty">불러오는 중...</span></div>
         </div>
       </div>
-      ${browsing ? '' : playWidget}
+      ${playWidget}
     </div>
   `;
 
@@ -1628,8 +1627,7 @@ async function initSheetPhotos(gameKey) {
   const entries = await _fetchGamePhotos(gameKey);
   const allPhotos = entries.map(e => e.url);
   const total = allPhotos.length;
-  const label = hasDatedPlayWidget(gameKey) ? '전체 사진' : '사진';
-  if (countEl) countEl.textContent = total > 0 ? `${label} ${total}장` : label;
+  if (countEl) countEl.textContent = total > 0 ? `사진 ${total}장` : '사진';
 
   if (!total) {
     el.innerHTML = '<span class="sheet-comments-empty">사진이 없습니다</span>';
@@ -1674,14 +1672,13 @@ async function initSheetPhotos(gameKey) {
     onDelete: async (idx) => {
       const e = entries[idx];
       if (!e) return;
-      const allRecs = await window.CottageDB.getGamePlayRecords(_gameIds(gameKey));
-      const rec = allRecs.find(r => String(r.id) === String(e.record_id));
+      const rec = await window.CottageDB.getPlayRecordById(e.record_id);
       if (!rec) return;
       const remaining = (window.parsePhotoUrls?.(rec.photo_url) || []).filter(u => u !== e.url);
       const newPhotoUrl = remaining.length === 0 ? null : remaining.length === 1 ? remaining[0] : JSON.stringify(remaining);
       await window.CottageDB.updateGamePlay(e.record_id, { photo_url: newPhotoUrl });
       await initSheetPhotos(gameKey);
-      if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
+      await initPlayWidget(gameKey);
     }
   } : null;
   _attachPhotoLightbox(el, allPhotos, entries, deleteOpts);
@@ -2013,15 +2010,14 @@ async function initSheetComments(gameKey) {
   const playItems = playReviews.map(r => ({ type: 'play', id: r.id, user_id: r.user_id, text: r.review_text, nick: r.nickname || '익명', date: r.played_at ? r.played_at + 'T00:00:00' : (r.created_at || '') }));
   const allItems = [...commentItems, ...playItems].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const total = allItems.length;
-  const label = hasDatedPlayWidget(gameKey) ? '전체 게임평' : '게임평';
 
   if (!total) {
-    if (countEl) countEl.textContent = label;
+    if (countEl) countEl.textContent = '게임평';
     listEl.classList.remove('has-comments');
     listEl.innerHTML = '<span class="sheet-comments-empty">게임평이 없습니다</span>';
     return;
   }
-  if (countEl) countEl.textContent = `${label} ${total}개`;
+  if (countEl) countEl.textContent = `게임평 ${total}개`;
   listEl.classList.remove('is-collapsed');
   const myIds = getMyCommentIds();
   const currentUserId = window.getKakaoUser?.()?.id || null;
@@ -2093,7 +2089,6 @@ async function onDeleteComment(id, gameKey) {
   if (!result.error) {
     removeMyCommentId(id);
     await initSheetComments(gameKey);
-    if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
   }
 }
 
@@ -2124,7 +2119,7 @@ function onEditPlayReview(btn) {
     await window.CottageDB?.updateGamePlay?.(recId, { review_text: newText });
     await initSheetComments(gameKey);
     await initSheetCommentsPreview(gameKey);
-    if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
+    await initPlayWidget(gameKey);
   };
   editDiv.querySelector('.sheet-review-cancel-btn').onclick = () => {
     editDiv.remove();
@@ -2140,7 +2135,7 @@ async function onDeletePlayReview(btn) {
   await window.CottageDB?.updateGamePlay?.(recId, { review_text: '' });
   await initSheetComments(gameKey);
   await initSheetCommentsPreview(gameKey);
-  if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
+  await initPlayWidget(gameKey);
 }
 
 function _openTrackedSheetModal(modal, key) {
@@ -2778,7 +2773,7 @@ async function onSubmitPhotoModal() {
   showActionToast('이 기록에 사진을 저장했어요');
   window.refreshPlayRecordsBoard?.();
   await initSheetPhotos(gameKey);
-  if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
+  await initPlayWidget(gameKey);
 }
 
 function _closeAllMoreMenus() {
@@ -2898,7 +2893,6 @@ async function onSubmitCommentModal() {
       // (014) 기록에 매단 게임평 — 게시판을 통째로 다시 그리지 않고 그 기록 줄에만 한 줄 꽂는다(위치 이동 없음)
       const _cu2 = window.getKakaoUser?.();
       window.addRecordCommentToBoard?.(attachedRecId, { id: result.id, nickname: _cu2?.nickname || null, user_id: _cu2?.id || null, comment_text: text, record_id: String(attachedRecId) });
-      if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
       showActionToast('기록에 게임평을 남겼어요');
     } else if (gameOnly) {
       showActionToast('게임평을 남겼어요');
@@ -3078,57 +3072,10 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canA
     </div>`;
 }
 
-function hasDatedPlayWidget(gameKey) {
-  return document.getElementById(`sheetPlayWidget-${gameKey}`)?.hasAttribute('data-dated-plays') ?? false;
-}
-
-async function renderDatedPlayRecords(widget, allRecords, renderRecord) {
-  const comments = await window.CottageDB.getRecordComments(allRecords.map(record => record.id));
-  if (!widget.isConnected) return '';
-  const commentsByRecord = new Map();
-  for (const comment of comments) {
-    const key = String(comment.record_id);
-    if (!commentsByRecord.has(key)) commentsByRecord.set(key, []);
-    commentsByRecord.get(key).push(comment);
-  }
-  const dates = new Map();
-  for (const record of allRecords) {
-    const date = window.CottageDB.playRecordSortDate(record);
-    if (!dates.has(date)) dates.set(date, []);
-    dates.get(date).push(record);
-  }
-  const orderedDates = [...dates.keys()].sort((a, b) => b.localeCompare(a));
-  const displayDate = new Intl.DateTimeFormat('ko-KR', {
-    year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul',
-  });
-  return orderedDates.map(date => {
-    const records = dates.get(date);
-    const label = date ? displayDate.format(new Date(`${date}T00:00:00+09:00`)) : '날짜 미지정';
-    return `<section class="sheet-play-date" data-date="${window.escAttr(date)}">
-      <h3 class="sheet-play-date-title">${window.escH(label)} · ${records.length}판</h3>
-      <div class="sheet-my-records-list">
-        ${records.map(record => {
-          const id = String(record.id);
-          const reviews = [
-            { comment_text: record.review_text, nickname: record.nickname },
-            ...(commentsByRecord.get(id) || []),
-          ].filter(review => review.comment_text);
-          const photos = window.buildPhotoHtml(window.parsePhotoUrls(record.photo_url), id, false);
-          const details = reviews.length || photos ? `<div class="sheet-dated-play-details" data-dated-record="${window.escAttr(id)}">
-            ${reviews.map(review => `<p class="sheet-dated-review"><strong>${window.escH(review.nickname || '익명')}</strong> ${window.escH(review.comment_text)}</p>`).join('')}
-            ${photos}
-          </div>` : '';
-          return renderRecord(record, details);
-        }).join('')}
-      </div>
-    </section>`;
-  }).join('');
-}
-
 function bindPlayRecordPhotos(widget, records) {
   const recordsById = new Map(records.map(record => [String(record.id), record]));
-  for (const details of widget.querySelectorAll('.sheet-dated-play-details[data-dated-record]')) {
-    const record = recordsById.get(details.dataset.datedRecord);
+  for (const details of widget.querySelectorAll('.sheet-play-record-photos[data-photo-record-id]')) {
+    const record = recordsById.get(details.dataset.photoRecordId);
     const photos = window.parsePhotoUrls(record.photo_url);
     _attachPhotoLightbox(details, photos, photos.map(() => record));
     details.querySelector('.pr-rec-photo-more')?.addEventListener('click', event => {
@@ -3148,7 +3095,6 @@ async function initPlayWidget(gameKey) {
     return;
   }
 
-  const dated = widget.hasAttribute('data-dated-plays');
   const load = (widget._playLoad || 0) + 1;
   widget._playLoad = load;
   const [playCount, highlights, allRecords, profiles] = await Promise.all([
@@ -3180,32 +3126,31 @@ async function initPlayWidget(gameKey) {
   const listId = `sheetAllRecords-${gameKey}`;
 
   // 플레이 박스 (헤더 + 기록 목록)
-  html += `<div class="sheet-play-box${dated ? ' sheet-play-box--dated' : ''}">`;
+  html += `<div class="sheet-play-box">`;
   html += `<div class="sheet-play-record">
     <span class="sheet-play-count">플레이기록 ${playCount}건</span>
     <button class="sheet-played-btn" data-game-id="${gameKey}" type="button">+ 남기기</button>
   </div>`;
 
-  if (dated && allRecords.length) {
-    html += await renderDatedPlayRecords(widget, allRecords, renderRecord);
-  } else if (allRecords.length) {
+  if (allRecords.length) {
     const items = allRecords.map(record => {
       const photos = window.buildPhotoHtml(window.parsePhotoUrls(record.photo_url), String(record.id), false);
-      return renderRecord(record, photos ? `<div class="sheet-dated-play-details" data-dated-record="${window.escAttr(record.id)}">${photos}</div>` : '');
+      return renderRecord(record, photos ? `<div class="sheet-play-record-photos" data-photo-record-id="${window.escAttr(record.id)}">${photos}</div>` : '');
     });
     const [firstItem, ...rest] = items;
     const restItems = rest.join('');
     const moreCount = allRecords.length - 1;
+    const expanded = widget.querySelector('.sheet-list-rest')?.style.display === '';
     html += `<div class="sheet-my-records-list" id="${listId}">
       ${firstItem}
-      ${moreCount > 0 ? `<div class="sheet-list-rest" id="${listId}-rest" style="display:none">${restItems}</div>
-      <button class="sheet-list-more-btn" id="${listId}-more" type="button">${moreCount}건 더보기 ▾</button>` : ''}
+      ${moreCount > 0 ? `<div class="sheet-list-rest" id="${listId}-rest"${expanded ? '' : ' style="display:none"'}>${restItems}</div>
+      <button class="sheet-list-more-btn" id="${listId}-more" type="button">${expanded ? '접기 ▴' : `${moreCount}건 더보기 ▾`}</button>` : ''}
     </div>`;
   }
 
   html += `</div>`;
 
-  if (!widget.isConnected || load !== widget._playLoad || (dated && !gameSheet.classList.contains('is-active'))) return;
+  if (!widget.isConnected || load !== widget._playLoad) return;
   widget.dataset.reviewUserId = String(currentUserIdForPlay || '');
   widget.innerHTML = html;
 
