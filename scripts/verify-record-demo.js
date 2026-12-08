@@ -1258,20 +1258,30 @@ async function main() {
     await profile.getByText('너울의 소개', { exact: true }).waitFor();
     assert.ok(await previousMember.isDisabled());
     const memberTouch = await context.newCDPSession(membersPage);
-    const profileBody = profile.locator('.profile-subsheet-body');
+    const profileBody = profile.locator('.profile-subsheet-box > .profile-subsheet-body');
     const memberGesture = await profileBody.boundingBox();
     const point = { x: memberGesture.x + memberGesture.width * 0.6, y: memberGesture.y + 140 };
     await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-    for (const distance of [36, 125]) {
-      await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - distance }] });
-    }
+    const dragPreview = profile.locator('.profile-member-slide-panel').last();
+    await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - 36 }] });
+    await dragPreview.getByText('수야의 소개', { exact: true }).waitFor();
+    const firstPreviewLeft = (await dragPreview.boundingBox()).x;
+    await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - 125 }] });
+    assert.ok((await dragPreview.boundingBox()).x < firstPreviewLeft - 80);
     await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await profile.getByText('수야의 소개', { exact: true }).waitFor();
+    await profileBody.getByText('수야의 소개', { exact: true }).waitFor();
+    await membersPage.mouse.move(point.x, point.y);
+    await membersPage.mouse.down();
+    await membersPage.mouse.move(point.x + 30, point.y, { steps: 3 });
+    await dragPreview.getByText('너울의 소개', { exact: true }).waitFor();
+    await membersPage.mouse.up();
+    await dragPreview.waitFor({ state: 'detached' });
+    assert.ok(await profileBody.getByText('수야의 소개', { exact: true }).isVisible());
     await membersPage.mouse.move(point.x, point.y);
     await membersPage.mouse.down();
     await membersPage.mouse.move(point.x - 125, point.y, { steps: 5 });
     await membersPage.mouse.up();
-    await profile.getByText('베르디의 소개', { exact: true }).waitFor();
+    await profileBody.getByText('베르디의 소개', { exact: true }).waitFor();
     await nextMember.click();
     await profile.getByText('린내의 소개', { exact: true }).waitFor();
     assert.ok(await nextMember.isDisabled());

@@ -8364,6 +8364,20 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .profile-subsheet-box--member-navigation > .play-date-controls .play-date-arrow { translate: none; }
 .profile-subsheet-box--member-navigation,
 .profile-subsheet-box--member-navigation .profile-subsheet-body { touch-action: pan-y pinch-zoom; }
+.play-date-slide-layer.profile-member-slide {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  z-index: 6;
+}
+.profile-member-slide-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
 .play-date-in-motion { visibility: hidden; }
 .play-date-slide-layer {
   position: fixed;

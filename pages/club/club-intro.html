@@ -812,7 +812,10 @@
         });
       });
       const profileMembers = [...new Map(data.filter(row => row.user_id).map(row => [
-        String(row.user_id), { userId: String(row.user_id), nickname: row.nickname },
+        String(row.user_id), {
+          userId: String(row.user_id), nickname: row.nickname,
+          avatarPath: row._rep_achievement_id ? window.CottageAchievements?.getCharacterPath?.(row._rep_achievement_id) : null,
+        },
       ])).values()];
       el.querySelectorAll('.intro-card-news-body[data-user-id]').forEach(cardBody => {
         const openProfileBoard = e => {
