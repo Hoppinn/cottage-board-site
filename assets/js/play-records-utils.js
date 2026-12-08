@@ -905,8 +905,9 @@
         card.classList.add('play-date-card');
         const nav = document.createElement('div');
         nav.className = 'play-date-controls';
-        const item = sheetControls ? '게임' : '기록 날짜';
-        for (const [step, icon, label] of [[-1, '‹', `이전 ${item}`], [1, '›', `다음 ${item}`]]) {
+        const leftLabel = sheetControls ? '이전 게임' : '다음 기록 날짜';
+        const rightLabel = sheetControls ? '다음 게임' : '이전 기록 날짜';
+        for (const [step, icon, label] of [[-1, '‹', leftLabel], [1, '›', rightLabel]]) {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'play-date-arrow';

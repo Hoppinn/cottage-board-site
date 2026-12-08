@@ -1417,7 +1417,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     const scopes = view === 'group' ? [...panel.querySelectorAll('.pr-session')] : [panel];
     const groups = scopes.map(scope => [...scope.querySelectorAll('.pr-sub-session')]
       .filter(card => /^\d{4}-\d{2}-\d{2}$/.test(card.dataset.date))
-      .sort((a, b) => a.dataset.date.localeCompare(b.dataset.date)));
+      .sort((a, b) => b.dataset.date.localeCompare(a.dataset.date)));
     const tabs = root.querySelector('.pr-tabs');
     const siteHeader = document.querySelector('.site-header');
 

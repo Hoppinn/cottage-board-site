@@ -892,17 +892,18 @@ async function main() {
     const december = datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]');
     await december.getByRole('button', { name: '이전 기록 날짜' }).waitFor();
     assert.ok(await december.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
+    assert.equal(await december.locator('.play-date-arrow').last().getAttribute('aria-label'), '이전 기록 날짜');
 
     const touch = await context.newCDPSession(datesPage);
     const touchEvent = (type, point) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
-    const header = await december.locator('.pr-sub-date').boundingBox();
+    const header = await december.locator('.pr-sub-hd').boundingBox();
     const contact = { x: header.x + header.width / 2, y: header.y + header.height / 2 };
     await touchEvent('touchStart', contact);
-    await touchEvent('touchMove', { ...contact, x: contact.x + 24 });
+    await touchEvent('touchMove', { ...contact, x: contact.x - 24 });
     const incoming = datesPage.locator('.play-date-slide-layer .play-date-preview[data-date="2026-11-28"]');
     await incoming.waitFor({ state: 'attached' });
-    await touchEvent('touchMove', { ...contact, x: contact.x + 116 });
-    assert.match(await datesPage.locator('.play-date-slide-track').evaluate(el => el.style.transform), /^translateX\(\d+px\)$/);
+    await touchEvent('touchMove', { ...contact, x: contact.x - 116 });
+    assert.match(await datesPage.locator('.play-date-slide-track').evaluate(el => el.style.transform), /^translateX\(-\d+px\)$/);
     await touchEvent('touchEnd');
     const november = datePanel.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
     await november.waitFor();
@@ -913,7 +914,7 @@ async function main() {
     const novemberHeader = await november.locator('.pr-sub-date').boundingBox();
     const shortDrag = { x: novemberHeader.x + 35, y: novemberHeader.y + 10 };
     await touchEvent('touchStart', shortDrag);
-    await touchEvent('touchMove', { ...shortDrag, x: shortDrag.x - 20 });
+    await touchEvent('touchMove', { ...shortDrag, x: shortDrag.x + 20 });
     await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'attached' });
     await touchEvent('touchEnd');
     await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
@@ -922,9 +923,9 @@ async function main() {
     const photos = november.locator('.pr-rec-photo-wrap').first();
     await photos.scrollIntoViewIfNeeded();
     const photoBox = await photos.boundingBox();
-    const photoStart = { x: photoBox.x + 50, y: photoBox.y + 30 };
+    const photoStart = { x: photoBox.x + 140, y: photoBox.y + 30 };
     await touchEvent('touchStart', photoStart);
-    await touchEvent('touchMove', { ...photoStart, x: photoStart.x + 116 });
+    await touchEvent('touchMove', { ...photoStart, x: photoStart.x - 116 });
     await touchEvent('touchEnd');
     assert.equal(await datesPage.locator('.play-date-slide-layer').count(), 0);
     assert.ok(await november.isVisible());
@@ -955,6 +956,14 @@ async function main() {
     assert.equal(await priorGameDate.locator('.sheet-my-record-item').count(), 2);
     assert.equal(await priorGameDate.locator('.pr-rec-photo').count(), 2);
     assert.equal(await priorGameDate.locator('.play-date-controls').count(), 0);
+    const reviewTypography = el => {
+      const style = getComputedStyle(el);
+      return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight];
+    };
+    assert.deepEqual(
+      await priorGameDate.locator('.sheet-dated-review').first().evaluate(reviewTypography),
+      await gameSheet.locator('.sheet-comment-text').first().evaluate(reviewTypography),
+    );
     await priorGameDate.scrollIntoViewIfNeeded();
     await gameSheet.locator('.game-sheet-scroll').evaluate(el => {
       if (el.scrollTop === 0) el.scrollTop = el.scrollHeight;

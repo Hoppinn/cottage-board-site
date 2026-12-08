@@ -6419,7 +6419,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   color:#4a6b52;
   margin-left:4px;
 }
-.sheet-comment-text{
+.sheet-comment-text,
+.sheet-dated-review{
   margin:0;
   font-size:13px;
   color:var(--text-dark);
@@ -8368,7 +8369,9 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .sheet-play-date-title { margin: 0 0 4px; font-size: 15px; color: var(--green); }
 .sheet-dated-play-details { flex: 0 0 100%; min-width: 0; }
 .sheet-play-date .pr-rec-photo-wrap { margin-top: 8px; }
-.sheet-dated-review { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sheet-dated-review { overflow-wrap: anywhere; }
+.sheet-dated-review + .sheet-dated-review { margin-top: 6px; }
+.sheet-dated-review strong { font-weight: 700; color: var(--green); }
 
 /* input form */
 .pr-field-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; display: block; }
