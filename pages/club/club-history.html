@@ -30,6 +30,7 @@
         <h1>모임 기록 &amp; 사진</h1>
       </div>
       <div class="inner-page-body">
+        <button class="pr-auto-advance" id="historyAutoAdvance" type="button" aria-pressed="false" hidden>스크롤 내리면 날짜 자동 펼치기</button>
         <div id="historyRoot">
           <p class="history-loading">불러오는 중...</p>
         </div>
@@ -193,6 +194,7 @@
       const tipHtml = `<div class="history-tip">💡 <span><a href="../game/game-reviews.html?from=club-history&amp;tab=input" style="color:inherit;text-decoration:underline">모임 기록 남기기</a>에서 작성한 플레이는 동호회 게시판에도 표시돼요</span></div>`;
 
       if (!records.length) {
+        document.getElementById('historyAutoAdvance').hidden = true;
         root.innerHTML = tipHtml + '<p class="history-empty">아직 동호회 모임 기록이 없습니다.</p>';
         return;
       }
@@ -258,6 +260,7 @@
       attachHandlers(root);
       stopDateNavigation = window.bindPlayDateNavigation(root, {
         groups: [[...root.querySelectorAll('.pr-sub-session')]],
+        autoAdvanceToggle: document.getElementById('historyAutoAdvance'),
         scrollOwner: document.scrollingElement,
         viewport: () => ({
           top: Math.max(0, document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0),

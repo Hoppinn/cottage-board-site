@@ -2021,7 +2021,8 @@ function _requestAncestorProfilePanel(autoSubsheet, opts) {
   }) === true;
 }
 
-async function openProfilePanel(autoSubsheet = null, opts = {}) {
+async function openProfilePanel(autoSubsheet = null, options = {}) {
+  const { profileNavigationFrom, ...opts } = options;
   // Phase C: userId 파라미터화 + 읽기전용 모드. readOnly면 대상 유저(userId)의 공개 보드를
   // 편집 컨트롤 없이 표시(비공개 섹션=알림·교환권·함께한 시간 제외). 편집 컨트롤 HTML은 _ro()로 생략.
   // backTo: 진입 직전 화면으로 돌아갈 경로. 있으면 패널 헤더에 뒤로가기가 생긴다.
@@ -2036,7 +2037,7 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
     : _selfUser;
   if (!user || !user.id) return;
   if (!_presentationLocal && _requestAncestorProfilePanel(autoSubsheet, opts)) return;
-  if (_requestModalStackProfileOverlay(autoSubsheet, opts, _selfUser)) return;
+  if (!opts.profileMembers && _requestModalStackProfileOverlay(autoSubsheet, opts, _selfUser)) return;
   // 🚨 타인 보드 진입부(openOtherProfileSheet 등)가 nickname을 안 넘겨 늘 ''였다 —
   // 패널 제목이 "회원"으로 뜨고, getUserPlayedGames/getUserParticipationCount 등
   // nickname 기반 집계(게임도감·참여횟수)가 본인이 작성 안 한 태그 참여 기록을 못 잡아
@@ -2051,6 +2052,7 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
     || window.CottageDB?.getMeetingProfile?.(String(user.id))
     || Promise.resolve(null)).catch(() => null);
   const canonicalProfile = await meetingProfilePromise;
+  if (profileNavigationFrom && !profileNavigationFrom.isConnected) return;
   if (readOnly && canonicalProfile?.nickname) user.nickname = canonicalProfile.nickname;
   // 편집 컨트롤 HTML 생략 헬퍼 (읽기전용이면 '' 반환)
   const _ro = html => (readOnly ? '' : html);
@@ -2084,7 +2086,19 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
   const _existingWasReadOnly = existing?.classList.contains('profile-panel--readonly');
   // 기존 패널을 자기 close 핸들러를 안 거치고 강제로 치우는 경로 — 그 패널이 push해둔
   // activeView도 여기서 같이 pop해야 한다(토큰은 DOM 노드에 저장돼 있어 이 클로저 밖에서도 접근 가능).
-  if (existing) { window.removeEventListener('cottage-meeting-changed', existing._meetingPreviewRefresh); window.removeEventListener('cottage-profile-intro-saved', existing._profileIntroRefresh); window.popActiveView?.(existing._viewToken); existing._restorePresentationInteraction?.(); existing.remove(); document.getElementById('profileSubSheet')?.remove(); if (!readOnly && !_existingWasReadOnly) return; }
+  if (existing) {
+    window.removeEventListener('cottage-meeting-changed', existing._meetingPreviewRefresh);
+    window.removeEventListener('cottage-profile-intro-saved', existing._profileIntroRefresh);
+    if (existing._onKeydown) document.removeEventListener('keydown', existing._onKeydown, true);
+    existing._identityObserver?.disconnect();
+    const existingSub = document.getElementById('profileSubSheet');
+    if (existingSub?._closeStackChild) existingSub._closeStackChild();
+    else existingSub?.remove();
+    window.popActiveView?.(existing._viewToken);
+    existing._restorePresentationInteraction?.();
+    existing.remove();
+    if (!readOnly && !_existingWasReadOnly && !opts.profileMembers) return;
+  }
 
   const panel = document.createElement('div');
   panel.id = 'profilePanel';
@@ -2196,6 +2210,7 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
     // 전체공지·교환권공지 확인 여부 — 기기 간 동기화용(로컬 세션만으론 재노출됨)
     readOnly ? Promise.resolve([]) : (window.CottageDB?.getNoticeAckKeys?.(String(user.id)) || Promise.resolve([])).catch(() => []),
   ]);
+  if (!panel.isConnected) return;
   const meetingProfile = canonicalProfile;
   // 읽기전용: 대상 유저 닉네임을 stats.profile에서 확정 후 헤더 갱신
   if (readOnly && !user.nickname) {
@@ -3314,6 +3329,48 @@ const introVoucherCardHtml = _introVoucher
     sub.addEventListener('click', e => { if (e.target === sub) _leaveToPanel(); });
     sub.querySelector('.profile-subsheet-header').addEventListener('click', e => { if (!e.target.closest('button')) sub.querySelector('.profile-subsheet-body')?.scrollTo({top:0,behavior:'smooth'}); });
     document.addEventListener('keydown', _onSubKeydown, true);
+    if (title === '프로필 보드' && opts.profileMembers?.length > 1) {
+      const members = opts.profileMembers;
+      const index = members.findIndex(member => member.userId === String(user.id));
+      if (index >= 0) {
+        const box = sub.querySelector('.profile-subsheet-box');
+        box.classList.add('profile-subsheet-box--member-navigation');
+        const nav = document.createElement('div');
+        nav.className = 'play-date-controls';
+        for (const [step, label, symbol] of [[-1, '이전 모임원', '‹'], [1, '다음 모임원', '›']]) {
+          const member = members[index + step];
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'play-date-arrow';
+          button.dataset.step = step;
+          button.setAttribute('aria-label', label);
+          button.textContent = symbol;
+          button.disabled = !member;
+          if (member) button.title = member.nickname;
+          button.addEventListener('click', async () => {
+            const focusProfileStep = document.activeElement === button ? step : null;
+            const enabled = [...nav.querySelectorAll('button:enabled')];
+            enabled.forEach(item => { item.disabled = true; });
+            try {
+              await openProfilePanel('taste', {
+                ...opts, ...member, readOnly: String(getKakaoUser()?.id) !== member.userId,
+                focusProfileStep, profileNavigationFrom: panel,
+              });
+            } catch (error) {
+              console.error('[모임원 프로필 이동]', error);
+            } finally {
+              enabled.forEach(item => { item.disabled = false; });
+            }
+          });
+          nav.append(button);
+        }
+        box.append(nav);
+        if (opts.focusProfileStep) {
+          (nav.querySelector(`[data-step="${opts.focusProfileStep}"]:enabled`) || nav.querySelector('button:enabled'))
+            ?.focus({ preventScroll: true });
+        }
+      }
+    }
     if (afterRender) afterRender(sub.querySelector('.profile-subsheet-body'));
   }
 
@@ -3589,7 +3646,7 @@ const introVoucherCardHtml = _introVoucher
 async function openOtherProfileSheet(userId, opts = {}) {
   if (!userId) return;
   const { autoSubsheet = null, ...panelOpts } = opts;
-  if (window.parent !== window && document.body.classList.contains('embed-mode') && location.pathname.endsWith('club-intro.html')) {
+  if (!panelOpts.profileMembers && window.parent !== window && document.body.classList.contains('embed-mode') && location.pathname.endsWith('club-intro.html')) {
     if (window.CottageModalStack?.request('profile', {
       user: String(userId), subsheet: autoSubsheet || '', readonly: '1',
     }, { presentation: 'overlay' })) return;

@@ -895,7 +895,9 @@
     return closeMenu;
   }
 
-  function bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal, sheetControls = null, labels, keepScrollPosition = false }) {
+  function bindPlayDateNavigation(root, {
+    groups, scrollOwner, viewport, reveal, sheetControls = null, labels, keepScrollPosition = false, autoAdvanceToggle = null,
+  }) {
     const controls = new Map();
     const events = new AbortController();
     const options = { signal: events.signal };
@@ -908,6 +910,7 @@
     let slide = null;
     let settling = false;
     let suppressClick = false;
+    let lastScrollTop = scrollOwner.scrollTop;
     const spacer = document.createElement('div');
     spacer.className = 'play-date-scroll-space';
     spacer.setAttribute('aria-hidden', 'true');
@@ -941,12 +944,26 @@
       });
     }
 
-    if (!controls.size) return () => {};
+    if (autoAdvanceToggle) {
+      autoAdvanceToggle.hidden = !controls.size;
+      autoAdvanceToggle.addEventListener('click', () => {
+        const enabled = autoAdvanceToggle.getAttribute('aria-pressed') === 'true';
+        autoAdvanceToggle.setAttribute('aria-pressed', String(!enabled));
+        lastScrollTop = scrollOwner.scrollTop;
+      }, options);
+    }
+    if (!controls.size) return () => events.abort();
 
     function placeControls() {
       frame = 0;
       if (sheetControls) return;
       const { top, bottom } = viewport();
+      const scrollTop = scrollOwner.scrollTop;
+      const goingDown = scrollTop > lastScrollTop;
+      lastScrollTop = scrollTop;
+      if (goingDown && autoAdvanceToggle?.getAttribute('aria-pressed') === 'true' && !drag && !settling) {
+        advanceOnScroll(top, bottom);
+      }
       for (const card of root.querySelectorAll('.play-date-card.is-open')) {
         const rect = card.getBoundingClientRect();
         const visibleTop = Math.max(rect.top, top);
@@ -1015,8 +1032,8 @@
       return slide;
     }
 
-    function align(card) {
-      const destination = scrollOwner.scrollTop + card.getBoundingClientRect().top - viewport().top;
+    function align(card, anchor = viewport().top) {
+      const destination = scrollOwner.scrollTop + card.getBoundingClientRect().top - anchor;
       const naturalMax = scrollOwner.scrollHeight - scrollOwner.clientHeight - spacer.offsetHeight;
       const needed = Math.max(0, Math.ceil(destination - naturalMax));
       if (needed) {
@@ -1024,7 +1041,21 @@
         if (!spacer.isConnected) root.append(spacer);
       } else spacer.remove();
       scrollOwner.scrollTo({ top: destination, behavior: 'instant' });
+      lastScrollTop = scrollOwner.scrollTop;
       queueControls();
+    }
+
+    function advanceOnScroll(top, bottom) {
+      const mid = Math.max(top, bottom / 2);
+      const card = [...root.querySelectorAll('.play-date-card.is-open')]
+        .find(item => item.getClientRects().length);
+      if (!card || card.getBoundingClientRect().bottom > mid) return;
+      const { cards, index } = controls.get(card);
+      const next = cards[index + 1];
+      if (!next) return;
+      const headerTop = next.getClientRects().length ? next.getBoundingClientRect().top : mid;
+      reveal(next);
+      align(next, Math.max(top, Math.min(headerTop, bottom - 44)));
     }
 
     async function settle(card, next, step, restoreFocus = false) {

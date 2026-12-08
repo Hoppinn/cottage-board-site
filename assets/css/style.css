@@ -8357,6 +8357,11 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .play-date-arrow:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .game-sheet-panel > .play-date-controls { inset-inline: 5px; z-index: 5; }
 .game-sheet-panel > .play-date-controls .play-date-arrow { translate: none; }
+@media (min-width:720px){
+  .profile-subsheet-box--member-navigation { position: relative; }
+}
+.profile-subsheet-box--member-navigation > .play-date-controls { inset-inline: 4px; z-index: 5; }
+.profile-subsheet-box--member-navigation > .play-date-controls .play-date-arrow { translate: none; }
 .play-date-in-motion { visibility: hidden; }
 .play-date-slide-layer {
   position: fixed;
@@ -8773,6 +8778,19 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
 /* view toggle */
 .pr-view-toggle { display: flex; gap: 8px; margin-bottom: 26px; }
+.pr-view-toggle:has(+ .pr-auto-advance:not([hidden])) { margin-bottom: 10px; }
+.pr-auto-advance {
+  padding: 6px 10px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--green);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pr-auto-advance[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
 .pr-vt-btn { flex: 1; padding: 8px; font-size: 13px; font-weight: 700; border: 1px solid var(--border); border-radius: 8px; background: var(--card-bg,#fff); color: var(--muted); cursor: pointer; font-family: inherit; }
 .pr-vt-btn.is-active { background: var(--green); color: #fff; border-color: var(--green); }
 

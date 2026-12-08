@@ -1049,6 +1049,40 @@ async function main() {
       return Array.from(el.querySelectorAll('[data-nick]'), item => item.dataset.nick);
     }), ['덕 지', '설애']);
 
+    const assertScrollAdvance = async (current, older) => {
+      const toggle = datesPage.locator('.pr-auto-advance');
+      assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+      await current.evaluate(card => {
+        card.querySelector('.pr-sub-body').style.minHeight = '650px';
+        document.body.style.paddingBottom = '800px';
+      });
+      const crossing = await current.evaluate(card => window.scrollY + card.getBoundingClientRect().bottom - window.innerHeight / 2);
+      const scroll = top => datesPage.evaluate(async y => {
+        window.scrollTo({ top: y, behavior: 'instant' });
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }, top);
+      await scroll(crossing + 12);
+      await current.waitFor();
+      await toggle.click();
+      await scroll(crossing - 30);
+      await current.waitFor();
+      await scroll(crossing + 12);
+      await older.waitFor();
+      await current.waitFor({ state: 'hidden' });
+      assert.equal(await datesPage.locator('.pr-sub-session.is-open:visible').count(), 1);
+    };
+    await datesPage.goto(route + '?embed=1');
+    await assertScrollAdvance(
+      datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]'),
+      datePanel.locator('.pr-sub-session.is-open[data-date="2026-11-28"]')
+    );
+    await datePanel.getByRole('button', { name: '모임별', exact: true }).click();
+    await club.locator('.pr-session-toggle').click();
+    await assertScrollAdvance(
+      club.locator('.pr-sub-session.is-open[data-date="2026-11-28"]'),
+      club.locator('.pr-sub-session.is-open[data-date="2026-10-31"]')
+    );
+
     await datesPage.evaluate(async () => {
       const game = { game_id: '438442', user_id: '601', nickname: '첫 번째 기록자' };
       const newerImports = Array.from({ length: 501 }, (_, i) => ({
@@ -1077,6 +1111,7 @@ async function main() {
     assert.match(await previousClubDate.locator('.pr-player-header').first().innerText(), /첫 번째 기록자/);
     await previousClubDate.getByRole('button', { name: '다음 기록 날짜' }).click();
     await latestClubDate.waitFor();
+    await assertScrollAdvance(latestClubDate, previousClubDate);
 
     await datesPage.goto(route + '?view=owned');
     await datesPage.setViewportSize({ width: 380, height: 640 });
@@ -1186,6 +1221,40 @@ async function main() {
       assert.ok((await dates.allTextContents()).every(text => dateWithWeekday.test(text)));
     }
     await recordsBoardPage.close();
+
+    const membersPage = await context.newPage();
+    await membersPage.goto(route);
+    await membersPage.evaluate(() => {
+      const storageKey = 'cottage_record_demo_data_v2';
+      const data = JSON.parse(sessionStorage.getItem(storageKey) || '{}');
+      data.member_intros = ['너울', '수야', '베르디', '린내'].map((nickname, index) => ({
+        id: String(701 + index), user_id: String(701 + index), nickname,
+        created_at: `2026-12-0${8 - index}T00:00:00Z`,
+        expectation: `${nickname}의 소개`,
+      }));
+      data.profiles = data.member_intros.map(({ user_id, nickname }) => ({ user_id, nickname }));
+      sessionStorage.setItem(storageKey, JSON.stringify(data));
+    });
+    await membersPage.goto(route + '?view=members');
+    await membersPage.getByRole('button', { name: '너울 프로필 보드 열기' }).click();
+    const profile = membersPage.locator('#profileSubSheet');
+    const nextMember = profile.getByRole('button', { name: '다음 모임원' });
+    const previousMember = profile.getByRole('button', { name: '이전 모임원' });
+    await profile.getByText('너울의 소개', { exact: true }).waitFor();
+    assert.ok(await previousMember.isDisabled());
+    for (const nickname of ['수야', '베르디', '린내']) {
+      await nextMember.click();
+      await profile.getByText(`${nickname}의 소개`, { exact: true }).waitFor();
+    }
+    assert.ok(await nextMember.isDisabled());
+    await previousMember.click();
+    await profile.getByText('베르디의 소개', { exact: true }).waitFor();
+    await profile.getByRole('button', { name: '닫기', exact: true }).click();
+    await profile.waitFor({ state: 'detached' });
+    await membersPage.getByRole('button', { name: '너울 내 보드 열기' }).click();
+    await membersPage.locator('#profilePanel').waitFor();
+    assert.equal(await membersPage.getByRole('button', { name: '다음 모임원' }).count(), 0);
+    await membersPage.close();
 
     assert.deepEqual(blocked, []);
     console.log('PASS isolated mobile review, photo and meeting flows, including home iframe and personal records');

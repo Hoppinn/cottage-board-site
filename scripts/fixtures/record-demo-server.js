@@ -46,6 +46,7 @@ module.exports = async (req, res) => {
     ['home', 'index.html'],
     ['history', 'pages/club/club-history.html'],
     ['owned', 'pages/game/owned-games.html'],
+    ['members', 'pages/club/club-intro.html'],
   ]);
   const page = pages.get(view) || 'pages/game/game-reviews.html';
   const template = await fs.readFile(page, 'utf8');

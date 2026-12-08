@@ -811,13 +811,19 @@
           window.openOtherProfileSheet?.(head.dataset.userId, { nickname: head.dataset.nickname });
         });
       });
+      const profileMembers = [...new Map(data.filter(row => row.user_id).map(row => [
+        String(row.user_id), { userId: String(row.user_id), nickname: row.nickname },
+      ])).values()];
       el.querySelectorAll('.intro-card-news-body[data-user-id]').forEach(cardBody => {
         const openProfileBoard = e => {
           if (e.type === 'keydown' && !['Enter', ' '].includes(e.key)) return;
           if (e.type === 'keydown' && e.target !== cardBody) return;
           e.preventDefault();
           e.stopPropagation();
-          window.openOtherProfileSheet?.(cardBody.dataset.userId, { autoSubsheet: 'taste', nickname: cardBody.dataset.nickname });
+          window.openOtherProfileSheet?.(cardBody.dataset.userId, {
+            autoSubsheet: 'taste', nickname: cardBody.dataset.nickname,
+            profileMembers: profileMembers.length > 1 ? profileMembers : undefined,
+          });
         };
         cardBody.addEventListener('click', openProfileBoard);
         cardBody.addEventListener('keydown', openProfileBoard);
