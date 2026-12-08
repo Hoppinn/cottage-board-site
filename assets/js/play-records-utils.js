@@ -45,16 +45,20 @@
 
   // 플레이기록의 사람 표시는 기록 작성자와 participant 입력 텍스트를 다른 의미로 다룬다.
   // 작성자는 stable user_id가 있으면 직접 연결하고 항상 먼저 보인다. player_names는 전체 입력
-  // 목록 그대로 두되, 작성자의 당시 nickname과 *정확히* 같은 토큰만 화면에서 뺀다. 별칭·부분
-  // 일치·대소문자/공백 정규화로 중복을 추정하지 않는다.
+  // 목록 그대로 두고, 공백을 뺀 이름이 같으면 화면에는 첫 이름만 표시한다.
+  // 이름과 회원 ID의 연결은 기존 resolver가 결정한다.
   function buildPlayPeopleHtml(record, opts = {}) {
     const esc = typeof opts.esc === 'function' ? opts.esc : (window.escH || (value => String(value ?? '')));
     const authorNickname = String(record?.nickname || '').trim();
     const authorUserId = String(record?.user_id || '').trim();
-    const names = String(record?.player_names || '').split(',')
-      .map(token => token.trim())
-      .filter(Boolean)
-      .filter(token => token !== authorNickname);
+    const withoutWhitespace = name => name.replace(/\s+/gu, '');
+    const seen = new Set([withoutWhitespace(authorNickname)]);
+    const names = String(record?.player_names || '').split(',').map(token => token.trim()).filter(token => {
+      const key = withoutWhitespace(token);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     const person = (nickname, userId, isAuthor) => {
       const identity = userId ? ` data-identity-user-id="${_escAttr(userId)}" data-identity-icon-variant="participant"` : '';
       return `<span class="pr-rec-tag pr-tag-who pr-rec-recorder${isAuthor ? ' pr-tag-who-first' : ''}" data-nick="${_escAttr(nickname)}"${identity}>${esc(nickname)}</span>`;

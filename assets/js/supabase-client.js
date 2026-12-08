@@ -527,7 +527,7 @@ window._cottageSess = (function () {
     };
 
     // 판을 고를 때는 가장 최근 30건 밖에 있는 참여 판도 포함한다.
-    if (limit === null) return fetchPlayRecordPages(query);
+    if (limit === null) return (await fetchPlayRecordPages(query)).sort(comparePlayRecordsNewestFirst);
 
     try {
       const { data, error } = await query().order("created_at", { ascending: false }).limit(limit);

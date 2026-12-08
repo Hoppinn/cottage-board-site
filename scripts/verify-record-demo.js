@@ -880,7 +880,7 @@ async function main() {
       const response = await window.fetch('https://record-demo.invalid/rest/v1/game_play_records', {
         method: 'POST',
         body: JSON.stringify([
-          { ...game, id: 901, played_at: '2026-10-31', group_name: '코티지보드 동호회', review_text: '10월에 남긴 게임평' },
+          { ...game, id: 901, played_at: '2026-10-31', created_at: '2026-12-07T10:00:00Z', group_name: '코티지보드 동호회', review_text: '10월에 남긴 게임평' },
           { ...game, id: 902, played_at: '2026-12-01', group_name: '다른 모임', review_text: '12월에 남긴 게임평' },
           { ...game, id: 903, game_id: '199792', played_at: '2026-08-13', group_name: '다른 모임', review_text: '에버델의 게임평' },
         ]),
@@ -992,6 +992,18 @@ async function main() {
     await gameSheet.locator('.sheet-sticky-close').click();
     await gameSheet.waitFor({ state: 'hidden' });
     await datePanel.getByRole('button', { name: /페야의늪/ }).waitFor();
+    await datePanel.getByRole('button', { name: '날짜별', exact: true }).click();
+    await datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"] .pr-rec-thumb').click();
+    const regularRecords = gameSheet.locator('.sheet-my-records-list');
+    await regularRecords.locator('.sheet-my-record-item').first().getByText('26.12.1(화)', { exact: false }).waitFor();
+    await regularRecords.locator('.sheet-list-more-btn').click();
+    await regularRecords.locator('.sheet-my-record-item').nth(1).getByText('26.11.28(토)', { exact: false }).waitFor();
+    await regularRecords.locator('.pr-rec-photo').first().waitFor();
+    assert.deepEqual(await datesPage.evaluate(() => {
+      const el = document.createElement('div');
+      el.innerHTML = window.buildPlayPeopleHtml({ user_id: '1', nickname: '덕 지', player_names: '덕지, 설애, 설 애' });
+      return Array.from(el.querySelectorAll('[data-nick]'), item => item.dataset.nick);
+    }), ['덕 지', '설애']);
     await datesPage.close();
 
     assert.deepEqual(blocked, []);

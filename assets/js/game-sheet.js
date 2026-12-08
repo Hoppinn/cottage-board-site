@@ -1521,7 +1521,7 @@ function _attachPhotoLightbox(container, allPhotos, entries, deleteOpts) {
     const esc = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
     const lines = [];
     if (e.nickname) lines.push(esc(e.nickname));
-    const line1 = [e.group_name, e.played_at ? e.played_at.slice(2,10).replace(/-/g,'.') : ''].filter(Boolean).join(' · ');
+    const line1 = [e.group_name, formatPlayRecordDate(e)].filter(Boolean).join(' · ');
     if (line1) lines.push(esc(line1));
     const line2 = [e.player_count ? e.player_count + '명' : '', e.player_names, e.play_time_min ? e.play_time_min + '분' : ''].filter(Boolean).join(' · ');
     if (line2) lines.push(esc(line2));
@@ -3027,6 +3027,16 @@ function togglePlayRecords(listId) {
 
 // ── 플레이 위젯 ─────────────────────────────────────────
 
+const playRecordWeekday = new Intl.DateTimeFormat('ko-KR', { weekday: 'short', timeZone: 'Asia/Seoul' });
+
+function formatPlayRecordDate(record) {
+  const date = window.CottageDB.playRecordSortDate(record);
+  if (!date) return '';
+  const [year, month, day] = date.split('-');
+  const weekday = playRecordWeekday.format(new Date(`${date}T00:00:00+09:00`));
+  return `${year.slice(-2)}.${Number(month)}.${Number(day)}(${weekday})`;
+}
+
 // 플레이기록 아이템 렌더러 — R11c에서 initPlayWidget 내부 함수를 모듈 스코프로 추출.
 // 캡처하던 gameKey·currentUserIdForPlay·myRecordIds는 인자로 전달, escH는 자기 로컬로 이동.
 // (body의 template literal이 곧 HTML 출력이라, 출력 바이트 보존 위해 본문 들여쓰기는 원본 그대로 둔다.)
@@ -3034,9 +3044,7 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canA
   const escH = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
     const isMine = (currentUserIdForPlay && r.user_id && String(r.user_id) === String(currentUserIdForPlay))
       || (r.id && myRecordIds.has(String(r.id)));
-    const dateStr = r.played_at
-      ? new Date(r.played_at + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })
-      : formatDate(r.created_at);
+    const dateStr = formatPlayRecordDate(r);
     const groupLabel = r.group_name
       ? `<a class="sheet-history-link" href="${rootPath}pages/game/game-reviews.html?group=${encodeURIComponent(r.group_name)}${r.played_at ? '&date=' + encodeURIComponent(r.played_at) : ''}">${escH(r.group_name)}</a>`
       : null;
@@ -3117,9 +3125,9 @@ async function renderDatedPlayRecords(widget, allRecords, renderRecord) {
   }).join('');
 }
 
-function bindDatedPlayRecords(widget, records) {
+function bindPlayRecordPhotos(widget, records) {
   const recordsById = new Map(records.map(record => [String(record.id), record]));
-  for (const details of widget.querySelectorAll('.sheet-dated-play-details')) {
+  for (const details of widget.querySelectorAll('.sheet-dated-play-details[data-dated-record]')) {
     const record = recordsById.get(details.dataset.datedRecord);
     const photos = window.parsePhotoUrls(record.photo_url);
     _attachPhotoLightbox(details, photos, photos.map(() => record));
@@ -3146,7 +3154,7 @@ async function initPlayWidget(gameKey) {
   const [playCount, highlights, allRecords, profiles] = await Promise.all([
     window.CottageDB.getGamePlayCount(_gameIds(gameKey)),
     window.CottageDB.getPlayHighlights(_gameIds(gameKey)),
-    window.CottageDB.getGamePlayRecords(_gameIds(gameKey), dated ? null : undefined),
+    window.CottageDB.getGamePlayRecords(_gameIds(gameKey), null),
     window.CottageDB.getAllProfiles?.() || [],
   ]);
 
@@ -3181,8 +3189,12 @@ async function initPlayWidget(gameKey) {
   if (dated && allRecords.length) {
     html += await renderDatedPlayRecords(widget, allRecords, renderRecord);
   } else if (allRecords.length) {
-    const firstItem = renderRecord(allRecords[0]);
-    const restItems = allRecords.slice(1).map(renderRecord).join('');
+    const items = allRecords.map(record => {
+      const photos = window.buildPhotoHtml(window.parsePhotoUrls(record.photo_url), String(record.id), false);
+      return renderRecord(record, photos ? `<div class="sheet-dated-play-details" data-dated-record="${window.escAttr(record.id)}">${photos}</div>` : '');
+    });
+    const [firstItem, ...rest] = items;
+    const restItems = rest.join('');
     const moreCount = allRecords.length - 1;
     html += `<div class="sheet-my-records-list" id="${listId}">
       ${firstItem}
@@ -3198,7 +3210,7 @@ async function initPlayWidget(gameKey) {
   widget.innerHTML = html;
 
   _bindPlayWidgetEvents(widget, listId, allRecords);
-  if (dated) bindDatedPlayRecords(widget, allRecords);
+  bindPlayRecordPhotos(widget, allRecords);
   _hydrateSheetParticipantIcons(widget, participantNickMap);
 }
 
