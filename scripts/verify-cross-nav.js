@@ -105,14 +105,15 @@ check('JS가 메뉴 좌표를 계산하지 않는다 (fixed·top·bottom 지정 
 
 // ── ③ club-history 참여자 태그 ──────────────────────────────────────────
 console.log('\n=== ③ 동호회 기록 참여자 닉네임 ===');
-check('참여자 태그에 data-nick이 붙는다', /pr-tag-who[^`]*data-nick="\$\{escAttr\(t\)\}"/.test(history), NEG ? false : true);
+check('공용 작성자·참여자 태그에 data-nick이 붙는다',
+  /window\.buildPlayPeopleHtml\(f,/.test(history) && /data-nick="\$\{_escAttr\(nickname\)\}"/.test(utils), NEG ? false : true);
 check('클릭 핸들러가 openOtherProfileSheet를 부른다',
   /pr-tag-who\[data-nick\][\s\S]{0,400}openOtherProfileSheet/.test(history), true);
 check('맵을 profiles로 채운다', /getAllProfiles/.test(history), true);
 check('맵을 기록 작성자로도 보강한다',
-  /for \(const r of records\)[\s\S]{0,160}nickUserMap\.set/.test(history), true);
+  /for \(const r of records\)[\s\S]{0,160}addUniqueNick\(r\.nickname, r\.user_id\)/.test(history), true);
 check('연결 안 되는 이름은 핸들러를 안 단다(조용한 무반응 대신 커서도 안 바뀜)',
-  /const uid = nickUserMap\.get[\s\S]{0,80}if \(!uid\) return;/.test(history), true);
+  /const uid = span\.dataset\.identityUserId \|\| nickUserMap\.get[^\n]*\n\s*if \(!uid\) return;/.test(history), true);
 
 // ── ④ 인라인 스크립트 문법 ───────────────────────────────────────────────
 console.log('\n=== ④ club-history 인라인 스크립트 문법 ===');

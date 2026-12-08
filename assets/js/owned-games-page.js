@@ -526,29 +526,45 @@ function renderOwnedGameList(){
       Math.max(totalPages, 1);
   }
 
-  const start =
-    (ownedPageState.page - 1) *
-    ownedPageState.perPage;
+  const viewportRoot = ownedGameList.parentElement;
+  viewportRoot.stopPageNavigation?.();
+  const gamesOnPage = page => sortedGames.slice(
+    (page - 1) * ownedPageState.perPage, page * ownedPageState.perPage
+  );
+  ownedGameList.innerHTML = renderOwnedPageCards(gamesOnPage(ownedPageState.page));
+  renderOwnedPagination(totalPages);
+  if (totalPages < 2) return;
 
-  const pageGames =
-    sortedGames.slice(
-      start,
-      start + ownedPageState.perPage
-    );
+  const cards = [ownedPageState.page - 1, ownedPageState.page, ownedPageState.page + 1]
+    .filter(page => page >= 1 && page <= totalPages)
+    .map(page => {
+      if (page === ownedPageState.page) return ownedGameList;
+      const card = document.createElement('div');
+      card.className = 'owned-game-list';
+      card.dataset.page = page;
+      card.innerHTML = renderOwnedPageCards(gamesOnPage(page));
+      return card;
+    });
+  viewportRoot.stopPageNavigation = window.bindPlayDateNavigation(viewportRoot, {
+    groups: [cards],
+    labels: ['이전 페이지', '다음 페이지'],
+    scrollOwner: document.scrollingElement,
+    viewport: () => ({
+      top: Math.max(0, document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0),
+      bottom: window.innerHeight,
+    }),
+    reveal: card => {
+      ownedPageState.page = Number(card.dataset.page);
+      updateOwnedGames();
+      ownedGameList.scrollIntoView({ block: 'start', behavior: 'instant' });
+      return ownedGameList;
+    },
+  });
+}
 
-  if(pageGames.length === 0){
-    ownedGameList.innerHTML = `
-      <p class="owned-empty">
-  표시할 게임이 없어요.
-</p>
-    `;
-
-    renderOwnedPagination(totalPages);
-    return;
-  }
-
-  ownedGameList.innerHTML =
-    pageGames
+function renderOwnedPageCards(pageGames) {
+  if (!pageGames.length) return '<p class="owned-empty">표시할 게임이 없어요.</p>';
+  return pageGames
       .map(game=>{
         const detail =
           GameView.getGameDetailData(game);
@@ -600,23 +616,12 @@ function renderOwnedGameList(){
         `;
       })
       .join("");
-
-  ownedGameList
-    .querySelectorAll(".owned-game-item")
-    .forEach(item=>{
-      item.addEventListener(
-        "click",
-        ()=>{
-          openGameSheet(
-            item.dataset.game
-          );
-        }
-      );
-    });
-
-  renderOwnedPagination(totalPages);
 }
 
+document.getElementById('ownedGameList')?.addEventListener('click', event => {
+  const item = event.target.closest('.owned-game-item');
+  if (item) openGameSheet(item.dataset.game);
+});
 
 /* =========================
    # OWNED EVENTS

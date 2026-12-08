@@ -2725,7 +2725,9 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   letter-spacing:-1.2px;
 }
 
-#ownedGameList{
+.owned-game-list > .play-date-controls { grid-column: 1 / -1; }
+
+.owned-game-list{
   max-width:720px;
   margin:0 auto;
   display:flex;
@@ -9250,7 +9252,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   }
 
   /* ── 전체 게임 보기 PC: 2열 그리드 ── */
-  #ownedGameList{
+  .owned-game-list{
     max-width:720px;
     display:grid;
     grid-template-columns:1fr 1fr;
@@ -9358,7 +9360,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     padding-right:var(--page-x);
   }
   /* 내부 요소들 패딩 안에서 꽉 채우기 */
-  #ownedGameList{
+  .owned-game-list{
     max-width:100%;
   }
   .owned-toolbar{
@@ -9464,7 +9466,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   }
 
   /* ── 전체게임보기 카드 ── */
-  #ownedGameList{
+  .owned-game-list{
     gap:12px;
   }
   .owned-game-item{
@@ -10054,12 +10056,12 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   }
 
   /* ── owned-games 2컬럼 게임 목록 ── */
-  #ownedGameList {
+  .owned-game-list {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
-  #ownedGameList .owned-empty {
+  .owned-game-list .owned-empty {
     grid-column: 1 / -1;
   }
 

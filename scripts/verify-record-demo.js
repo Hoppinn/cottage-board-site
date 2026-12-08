@@ -1048,6 +1048,53 @@ async function main() {
       el.innerHTML = window.buildPlayPeopleHtml({ user_id: '1', nickname: '덕 지', player_names: '덕지, 설애, 설 애' });
       return Array.from(el.querySelectorAll('[data-nick]'), item => item.dataset.nick);
     }), ['덕 지', '설애']);
+
+    await datesPage.evaluate(async () => {
+      const game = { game_id: '438442', user_id: '601', nickname: '첫 번째 기록자' };
+      const newerImports = Array.from({ length: 501 }, (_, i) => ({
+        ...game, id: 2000 + i, group_name: '다른 모임',
+        played_at: '2025-06-19', created_at: '2026-12-08T00:00:00Z',
+      }));
+      const response = await window.fetch('https://record-demo.invalid/rest/v1/game_play_records', {
+        method: 'POST', body: JSON.stringify([
+          { ...game, id: 1000, group_name: '코티지보드 동호회',
+            played_at: '2026-12-06', created_at: '2026-12-06T12:00:00Z', review_text: '최신 동호회 모임 후기' },
+          ...newerImports,
+        ]),
+      });
+      if (!response.ok) throw new Error('Could not seed the club history fixture');
+    });
+    await datesPage.goto(route + '?view=history');
+    const history = datesPage.locator('#historyRoot');
+    const latestClubDate = history.locator('.pr-sub-session.is-open[data-date="2026-12-06"]');
+    await latestClubDate.getByText('최신 동호회 모임 후기').waitFor();
+    assert.equal(await history.locator('.pr-sub-session[data-date="2026-12-01"]').count(), 0);
+    assert.equal(await history.locator('.pr-sub-session[data-date="2025-06-19"]').count(), 0);
+    assert.match(await latestClubDate.locator('.pr-sub-date').innerText(), /2026년 12월 6일 \(일\)/);
+    await swipe(latestClubDate.locator('.pr-sub-date'), -116);
+    const previousClubDate = history.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
+    await previousClubDate.locator('.pr-group-card').first().waitFor();
+    assert.match(await previousClubDate.locator('.pr-player-header').first().innerText(), /첫 번째 기록자/);
+    await previousClubDate.getByRole('button', { name: '다음 기록 날짜' }).click();
+    await latestClubDate.waitFor();
+
+    await datesPage.goto(route + '?view=owned');
+    const ownedList = datesPage.locator('#ownedGameList');
+    const pagination = datesPage.locator('#ownedPagination');
+    const firstOwned = ownedList.locator('.owned-game-item').first();
+    await firstOwned.waitFor();
+    const firstGameKey = await firstOwned.getAttribute('data-game');
+    assert.ok(await ownedList.getByRole('button', { name: '이전 페이지' }).isDisabled());
+    await swipe(firstOwned, -116);
+    await pagination.locator('[data-page="2"].is-active').waitFor();
+    assert.notEqual(await firstOwned.getAttribute('data-game'), firstGameKey);
+    assert.equal(await datesPage.locator('#gameSheet.is-active').count(), 0);
+    await ownedList.getByRole('button', { name: '이전 페이지' }).click();
+    await pagination.locator('[data-page="1"].is-active').waitFor();
+    assert.equal(await firstOwned.getAttribute('data-game'), firstGameKey);
+    await datesPage.locator('#ownedSearchInput').fill('검색 결과가 없어야 하는 값 ZZZ');
+    await ownedList.locator('.owned-empty').waitFor();
+    assert.equal(await ownedList.locator('.play-date-controls').count(), 0);
     await datesPage.close();
 
     assert.deepEqual(blocked, []);

@@ -41,9 +41,15 @@ module.exports = async (req, res) => {
     return res.status(200).send(script);
   }
 
-  const home = searchParams.get('view') === 'home';
-  const template = await fs.readFile(home ? 'index.html' : 'pages/game/game-reviews.html', 'utf8');
-  const base = home ? '/' : '/pages/game/';
+  const view = searchParams.get('view');
+  const pages = new Map([
+    ['home', 'index.html'],
+    ['history', 'pages/club/club-history.html'],
+    ['owned', 'pages/game/owned-games.html'],
+  ]);
+  const page = pages.get(view) || 'pages/game/game-reviews.html';
+  const template = await fs.readFile(page, 'utf8');
+  const base = view === 'home' ? '/' : `/${path.dirname(page)}/`;
   const banner = `<aside id="recordDemoBar" style="margin-top:var(--header-total-h, 56px);padding:8px 12px;text-align:center;background:#f0e4d3;color:#493421">
     <strong>테스트 데이터 · 이 탭에서만 저장</strong>
     <nav aria-label="체험 화면" style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center">

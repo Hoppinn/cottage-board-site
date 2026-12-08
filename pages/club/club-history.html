@@ -80,19 +80,21 @@
     }
     function formatKstDate(dateStr) {
       const [y, m, d] = dateStr.split('-');
-      return `${y}년 ${Number(m)}월 ${Number(d)}일`;
+      const weekday = '일월화수목금토'[new Date(`${dateStr}T00:00:00Z`).getUTCDay()];
+      return `${y}년 ${Number(m)}월 ${Number(d)}일 (${weekday})`;
     }
     // 캡션 조립은 play-records-utils.js의 buildRecordCaption 하나뿐이다 —
     // 플레이기록 게시판과 양식이 갈리면 한쪽만 고쳐진다(2026-07-22 통합).
     function escH(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     function escAttr(s) { return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;'); }
-    // 같은 날 안에서의 "입력한 순서" — getAllPlayRecordsForHistory가 최신순(created_at DESC)으로
-    // 내려주는 걸 그대로 밀어넣으면 나중에 입력한 게임이 먼저 뜬다. game-reviews.js와 같은 수정(2026-08-10).
+    // 같은 날 안에서는 플레이 기록 탭과 같이 입력 순서로 보여준다.
     function byEntryOrderAsc(recs) {
       return (recs || []).slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
     }
 
+    const clubName = '코티지보드 동호회';
     let allRecordsData = [], currentUser = null, playerNames = [];
+    let stopDateNavigation, renderVersion = 0;
     // 참여자 이름 → userId. game-reviews.js와 같은 규칙으로 만든다(회원 명부 ∪ 기록 작성자).
     // 명부만 쓰면 닉네임을 바꾼 회원의 옛 이름(player_names에 텍스트로 박혀 있음)이 안 잡히고,
     // 작성자만 쓰면 기록을 등록한 적 없는 회원이 조용히 클릭 불가가 된다.
@@ -100,11 +102,9 @@
 
     // ── buildBody: game-reviews.js buildSessionBody와 동일 구조, pr-* 클래스 사용 ──
     function buildBody(recs) {
-      // 이 날 전체 캡션 — 행마다 다시 만들지 않고 한 번만 만들어 각 ⋯ 메뉴에 심는다
-      const dayCaption = escAttr(window.buildRecordCaption?.(recs, getGameName) || '');
       const playerGroups = new Map();
       for (const r of recs) {
-        const key = `${r.player_count||''}|${(r.player_names||'').split(',').map(n=>n.trim()).sort().join(',')}`;
+        const key = `${r.player_count||''}|${(r.player_names || '').split(',').map(window.normalizeNick).filter(Boolean).sort().join(',')}`;
         if (!playerGroups.has(key)) playerGroups.set(key, []);
         playerGroups.get(key).push(r);
       }
@@ -112,9 +112,8 @@
       for (const [, grp] of playerGroups) {
         const f = grp[0];
         const countTag = f.player_count ? `<span class="pr-rec-tag pr-tag-count"><span class="pr-tag-icon">👥</span> ${f.player_count}명</span>` : '';
-        const nameTags = f.player_names
-          ? f.player_names.split(',').map((n, i) => { const t = n.trim(); return t ? `<span class="pr-rec-tag pr-tag-who${i===0?' pr-tag-who-first':''}" data-nick="${escAttr(t)}">${escH(t)}</span>` : ''; }).join('')
-          : '';
+        const nameTags = window.buildPlayPeopleHtml(f, { esc: escH });
+        html += '<div class="pr-group-card">';
         if (countTag || nameTags) html += `<div class="pr-player-header">${countTag}${nameTags}</div>`;
         html += grp.map(r => {
           const isMine = currentUser && String(r.user_id) === String(currentUser.id);
@@ -125,15 +124,13 @@
           const thumbHtml = thumbUrl ? `<img class="pr-rec-thumb${gKey ? ' pr-rec-thumb--link' : ''}" src="${escH(thumbUrl)}" alt="" loading="lazy" onerror="this.style.display='none'" ${gKey ? `onclick="event.stopPropagation();openGameSheet('${gKey.replace(/'/g,"\\'")}')"` : ''}>` : '';
           const photos = parsePhotoUrls(r.photo_url);
           const photoHtml = buildPhotoHtml(photos, r.id, false);
-          const dlParts = [r.play_time_min ? `${r.play_time_min}분` : '', r.score_note ? (s => /\d$/.test(s) ? s.replace(/점$/, '') + '점' : s)(escH(r.score_note).trimEnd()) : ''].filter(Boolean);
-          const dateline = dlParts.length ? `<span class="pr-rec-dateline">${dlParts.join(' · ')}</span>` : '';
-          const reviewHtml = r.review_text ? `<p class="pr-rec-review">${escH(r.review_text)}</p>` : '';
-          const editBtn = canEdit ? `<button class="pr-rec-edit" data-id="${r.id}" type="button">✏️ 수정</button>` : '';
-          // 캡션 복사는 로그인·소유 여부를 안 본다 — 회원이 아니어도 필요하면 쓰라는 결정(2026-07-22).
-          // 그래서 수정 권한이 없어도 ⋯ 메뉴 자체는 뜬다.
-          const captionBtn = dayCaption ? `<button class="pr-rec-caption-action" data-caption="${dayCaption}" type="button">📋 캡션 복사</button>` : '';
-          const moreMenu = (editBtn || captionBtn) ? `<div class="pr-rec-more"><button class="pr-rec-more-btn" type="button" title="더보기">···</button><div class="pr-rec-more-menu">${editBtn}${captionBtn}</div></div>` : '';
-          const recJson = escAttr(JSON.stringify({gameId:r.game_id||'',names:r.player_names||'',count:r.player_count||'',time:r.play_time_min||'',score:r.score_note||'',review:r.review_text||'',group:r.group_name||'',date:r.played_at||'',photo:r.photo_url||'',mine:!!canEdit}));
+          const score = window.formatPlayScore(r.score_note);
+          const dlParts = [r.play_time_min ? `<span class="play-record-meta-time">${r.play_time_min}분</span>` : '', escH(score)].filter(Boolean);
+          const dateline = dlParts.length ? `<span class="pr-rec-dateline play-record-meta-muted">${dlParts.join(' · ')}</span>` : '';
+          const reviewer = r.nickname ? `<span class="pr-rec-reviewer" data-identity-user-id="${escAttr(r.user_id)}">${escH(r.nickname)}</span> ` : '';
+          const reviewHtml = r.review_text ? `<p class="pr-rec-review">${reviewer}${escH(r.review_text)}</p>` : '';
+          const moreMenu = canEdit ? `<div class="pr-rec-more"><button class="pr-rec-more-btn" type="button" title="더보기">···</button><div class="pr-rec-more-menu"><button class="pr-rec-edit" data-id="${r.id}" type="button">✏️ 수정</button></div></div>` : '';
+          const recJson = escAttr(JSON.stringify({gameId:r.game_id||'',nick:r.nickname||'',names:r.player_names||'',count:r.player_count||'',time:r.play_time_min||'',score:r.score_note||'',review:r.review_text||'',group:r.group_name||'',date:r.played_at||'',photo:r.photo_url||'',mine:!!canEdit}));
           return `<div class="pr-rec-row pr-rec-row--game" data-id="${r.id}" data-record='${recJson}'>
             <div class="pr-rec-row-top">
               ${thumbHtml}
@@ -146,22 +143,40 @@
             </div>
             ${photoHtml}
           </div>`;
-        }).join('');
+        }).join('') + '</div>';
       }
       return html;
     }
 
     async function render() {
       const root = document.getElementById('historyRoot');
-      currentUser = window.getKakaoUser?.() || null;
-      if (!window.CottageDB) { root.innerHTML = '<p class="history-empty">데이터를 불러올 수 없습니다.</p>'; return; }
+      const request = ++renderVersion;
+      const user = window.getKakaoUser?.() || null;
+      const selectedDate = root.querySelector('.pr-sub-session.is-open')?.dataset.date;
+      const db = window.CottageDB;
+      if (!db) { root.innerHTML = '<p class="history-empty">데이터를 불러올 수 없습니다.</p>'; return; }
 
-      if (currentUser) playerNames = await window.CottageDB.getPlayerNames?.() || [];
-
-      const records = await window.CottageDB.getAllPlayRecordsForHistory();
+      let records, profiles, names;
+      try {
+        [records, profiles, names] = await Promise.all([
+          db.getAllPlayRecordsForHistory(null, clubName),
+          db.getAllProfiles?.(),
+          user ? db.getPlayerNames?.() : [],
+        ]);
+      } catch (error) {
+        if (request !== renderVersion) return;
+        console.error('[모임 기록 조회]', error);
+        stopDateNavigation?.();
+        root.innerHTML = '<p class="history-empty">모임 기록을 불러오지 못했어요. <button type="button">다시 시도</button></p>';
+        root.querySelector('button').addEventListener('click', render);
+        return;
+      }
+      if (request !== renderVersion) return;
+      currentUser = user;
+      playerNames = names || [];
       allRecordsData = records;
+      stopDateNavigation?.();
 
-      const profiles = await window.CottageDB.getAllProfiles?.() || [];
       nickUserMap = new Map();
       const addUniqueNick = (nickname, userId) => {
         const key = window.normalizeNick(nickname);
@@ -170,7 +185,7 @@
         if (!nickUserMap.has(key)) nickUserMap.set(key, id);
         else if (nickUserMap.get(key) !== id) nickUserMap.set(key, null);
       };
-      for (const p of profiles) {
+      for (const p of profiles || []) {
         if (!p.user_id) continue;
         if (p.nickname) addUniqueNick(p.nickname, p.user_id);
         if (p.real_name) addUniqueNick(p.real_name, p.user_id);
@@ -182,53 +197,98 @@
 
       const tipHtml = `<div class="history-tip">💡 <span><a href="../game/game-reviews.html?from=club-history&amp;tab=input" style="color:inherit;text-decoration:underline">모임 기록 남기기</a>에서 작성한 플레이는 동호회 게시판에도 표시돼요</span></div>`;
 
-      const clubRecords = records.filter(r => r.group_name === '코티지보드 동호회');
-      if (!clubRecords.length) {
+      if (!records.length) {
         root.innerHTML = tipHtml + '<p class="history-empty">아직 동호회 모임 기록이 없습니다.</p>';
         return;
       }
 
-      const byDate = {};
-      for (const r of clubRecords) {
-        const d = r.played_at || toKstDate(r.created_at);
-        if (!byDate[d]) byDate[d] = [];
-        byDate[d].push(r);
+      const byDate = new Map();
+      for (const record of records) {
+        const date = record.played_at || toKstDate(record.created_at);
+        if (!byDate.has(date)) byDate.set(date, []);
+        byDate.get(date).push(record);
+      }
+      const dates = [...byDate].sort(([a], [b]) => b.localeCompare(a));
+      const params = new URLSearchParams(location.search);
+      const activeDate = [selectedDate, params.get('date')].find(date => byDate.has(date)) || dates[0][0];
+      const months = new Map();
+      for (const pair of dates) {
+        const month = pair[0].slice(0, 7);
+        if (!months.has(month)) months.set(month, []);
+        months.get(month).push(pair);
       }
 
-      const totalSessions = Object.keys(byDate).length;
-      const totalGames = clubRecords.length;
-
-      let html = tipHtml;
-      const sortedDates = Object.entries(byDate).sort((a, b) => b[0].localeCompare(a[0]));
-      html += `<div class="pr-session is-open" data-history-group="코티지보드 동호회">
-        <button class="pr-session-hd" type="button">
-          <span class="pr-session-date">코티지보드 동호회</span>
-          <span class="pr-session-summary">${totalSessions}회 · ${totalGames}게임</span>
+      let html = tipHtml + `<div class="pr-session is-open" data-history-group="${clubName}">
+        <button class="pr-session-hd" type="button" aria-expanded="true">
+          <span class="pr-session-date">${clubName}</span>
+          <span class="pr-session-summary">${dates.length}회 · ${records.length}게임</span>
           <span class="pr-session-arrow">▾</span>
         </button>
         <div class="pr-session-body">`;
 
-      for (const [dateIndex, [dateStr, recs]] of sortedDates.entries()) {
-        // 캡션복사는 날짜 헤더에서 각 기록의 ⋯ 메뉴로 옮겼다(2026-07-22) —
-        // 모든 날짜에 버튼이 깔려 목록이 시끄러웠고, 플레이기록 게시판과 자리도 달랐다
-        html += `<div class="pr-sub-session${dateIndex === 0 ? ' is-open' : ''}" data-date="${escH(dateStr)}">
-          <button class="pr-sub-hd" type="button">
-            <span class="pr-sub-date">${formatKstDate(dateStr)}</span>
-            <span class="pr-sub-summary">${recs.length}게임</span>
-            <span class="pr-sub-arrow">▾</span>
-          </button>
-          <div class="pr-sub-body">${buildBody(byEntryOrderAsc(recs))}</div>
-        </div>`;
+      for (const [month, monthDates] of months) {
+        const [year, number] = month.split('-');
+        const monthOpen = activeDate.startsWith(month);
+        const games = monthDates.reduce((total, [, recs]) => total + recs.length, 0);
+        html += `<div class="pr-month-session${monthOpen ? ' is-open' : ''}">
+          <button class="pr-month-hd" type="button" aria-expanded="${monthOpen}">
+            <span class="pr-month-label">${year}년 ${Number(number)}월</span>
+            <span class="pr-month-summary">${monthDates.length}회 · ${games}게임</span>
+            <span class="pr-month-arrow">▾</span>
+          </button><div class="pr-month-body">`;
+        for (const [date, recs] of monthDates) {
+          const open = date === activeDate;
+          const ordered = byEntryOrderAsc(recs);
+          const caption = escAttr(window.buildRecordCaption(ordered, getGameName));
+          html += `<div class="pr-sub-session${open ? ' is-open' : ''}" data-date="${escAttr(date)}">
+            <div class="pr-sub-hd-row">
+              <button class="pr-sub-hd" type="button" aria-expanded="${open}">
+                <span class="pr-sub-date">${formatKstDate(date)}</span>
+                <span class="pr-sub-summary">${recs.length}게임</span>
+                <span class="pr-sub-arrow">▾</span>
+              </button>
+              <div class="pr-rec-more pr-hd-caption-menu">
+                <button class="pr-rec-more-btn" type="button" title="더보기">···</button>
+                <div class="pr-rec-more-menu"><button class="pr-rec-caption-action" data-caption="${caption}" type="button">📋 캡션 복사</button></div>
+              </div>
+            </div>
+            <div class="pr-sub-body">${buildBody(ordered)}</div>
+          </div>`;
+        }
+        html += '</div></div>';
       }
 
       html += `</div><a class="history-cross-link" href="../game/game-reviews.html?from=club-history">🎲 전체 플레이 기록 보기 →</a></div>`;
       root.innerHTML = html;
       attachHandlers(root);
+      stopDateNavigation = window.bindPlayDateNavigation(root, {
+        groups: [[...root.querySelectorAll('.pr-sub-session')]],
+        scrollOwner: document.scrollingElement,
+        viewport: () => ({
+          top: Math.max(0, document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0),
+          bottom: window.innerHeight,
+        }),
+        reveal: card => {
+          showAccordion(root, 'month', card.closest('.pr-month-session'));
+          showAccordion(root, 'sub', card);
+        },
+      });
 
-      const groupParam = new URLSearchParams(location.search).get('group');
-      if (groupParam) {
-        const el = root.querySelector(`[data-history-group="${CSS.escape(groupParam)}"]`);
-        if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+      if (params.get('group') === clubName && !selectedDate) {
+        const target = params.has('date') ? root.querySelector('.pr-sub-session.is-open') : root.querySelector('.pr-session');
+        target?.scrollIntoView({ behavior: 'instant', block: 'start' });
+      }
+    }
+
+    function showAccordion(root, level, target) {
+      const selector = level === 'session' ? '.pr-session' : `.pr-${level}-session`;
+      root.querySelectorAll(`${selector}.is-open`).forEach(section => {
+        section.classList.remove('is-open');
+        section.querySelector(`.pr-${level}-hd`).setAttribute('aria-expanded', 'false');
+      });
+      if (target) {
+        target.classList.add('is-open');
+        target.querySelector(`.pr-${level}-hd`).setAttribute('aria-expanded', 'true');
       }
     }
 
@@ -258,40 +318,28 @@
           return top;
         };
       };
-      root.querySelectorAll('.pr-session-hd').forEach(hd => {
-        const getPressedTop = bindViewportPress(hd);
-        hd.addEventListener('click', event => {
-          event.preventDefault();
-          hd.blur();
-          const session = hd.closest('.pr-session');
-          if (!session) return;
-          const wasOpen = session.classList.contains('is-open');
-          const targetTopBefore = getPressedTop();
-          const shouldCompensate = hasOpenAbove('.pr-session.is-open', session, targetTopBefore);
-          root.querySelectorAll('.pr-session.is-open').forEach(openSession => openSession.classList.remove('is-open'));
-          if (!wasOpen) {
-            if (shouldCompensate) compensateHeaderPosition(hd, targetTopBefore);
-            session.classList.add('is-open');
-          }
+      for (const level of ['session', 'month', 'sub']) {
+        root.querySelectorAll(`.pr-${level}-hd`).forEach(header => {
+          const getPressedTop = bindViewportPress(header);
+          header.addEventListener('click', event => {
+            event.preventDefault();
+            header.blur();
+            const section = header.closest(level === 'session' ? '.pr-session' : `.pr-${level}-session`);
+            const wasOpen = section.classList.contains('is-open');
+            const beforeTop = getPressedTop();
+            const selector = level === 'session' ? '.pr-session.is-open' : `.pr-${level}-session.is-open`;
+            const shouldCompensate = hasOpenAbove(selector, section, beforeTop);
+            showAccordion(root, level, null);
+            if (wasOpen) return;
+            if (shouldCompensate) compensateHeaderPosition(header, beforeTop);
+            section.classList.add('is-open');
+            header.setAttribute('aria-expanded', 'true');
+            if (level === 'month' && !section.querySelector('.pr-sub-session.is-open')) {
+              showAccordion(root, 'sub', section.querySelector('.pr-sub-session'));
+            }
+          });
         });
-      });
-      root.querySelectorAll('.pr-sub-hd').forEach(hd => {
-        const getPressedTop = bindViewportPress(hd);
-        hd.addEventListener('click', event => {
-          event.preventDefault();
-          hd.blur();
-          const session = hd.closest('.pr-sub-session');
-          if (!session) return;
-          const wasOpen = session.classList.contains('is-open');
-          const targetTopBefore = getPressedTop();
-          const shouldCompensate = hasOpenAbove('.pr-sub-session.is-open', session, targetTopBefore);
-          root.querySelectorAll('.pr-sub-session.is-open').forEach(openSession => openSession.classList.remove('is-open'));
-          if (!wasOpen) {
-            if (shouldCompensate) compensateHeaderPosition(hd, targetTopBefore);
-            session.classList.add('is-open');
-          }
-        });
-      });
+      }
       root.querySelectorAll('.pr-rec-more-btn').forEach(btn => {
         btn.addEventListener('click', e => {
           e.stopPropagation();
@@ -313,7 +361,7 @@
       // (Phase D 진입점 규칙: 모임 참여자 외 전부 openOtherProfileSheet — PROJECT_STRUCTURE §5)
       // 회원과 연결되지 않는 이름(비회원 손님 등)은 커서도 안 바뀌고 아무 일도 일어나지 않는다.
       root.querySelectorAll('.pr-tag-who[data-nick]').forEach(span => {
-        const uid = nickUserMap.get(window.normalizeNick(span.dataset.nick));
+        const uid = span.dataset.identityUserId || nickUserMap.get(window.normalizeNick(span.dataset.nick));
         if (!uid) return;
         span.dataset.identityUserId = String(uid);
         span.dataset.identityIconVariant = 'participant';

@@ -886,7 +886,7 @@
     return closeMenu;
   }
 
-  function bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal, sheetControls = null }) {
+  function bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal, sheetControls = null, labels }) {
     const controls = new Map();
     const events = new AbortController();
     const options = { signal: events.signal };
@@ -910,8 +910,8 @@
         card.classList.add('play-date-card');
         const nav = document.createElement('div');
         nav.className = 'play-date-controls';
-        const leftLabel = sheetControls ? '이전 게임' : '다음 기록 날짜';
-        const rightLabel = sheetControls ? '다음 게임' : '이전 기록 날짜';
+        const [leftLabel, rightLabel] = labels || (sheetControls
+          ? ['이전 게임', '다음 게임'] : ['다음 기록 날짜', '이전 기록 날짜']);
         for (const [step, icon, label] of [[-1, '‹', leftLabel], [1, '›', rightLabel]]) {
           const button = document.createElement('button');
           button.type = 'button';
@@ -1029,10 +1029,10 @@
         await active.animation.finished.catch(() => {});
       }
       if (!events.signal.aborted && next && root.isConnected) {
-        reveal(next);
-        if (!sheetControls) align(next);
+        const revealed = reveal(next) || next;
+        if (!sheetControls && !events.signal.aborted) align(revealed);
         if (restoreFocus) {
-          const nav = sheetControls?.querySelector(':scope > .play-date-controls') ?? controls.get(next)?.nav;
+          const nav = (sheetControls || revealed).querySelector(':scope > .play-date-controls');
           const button = nav?.querySelector(`[data-step="${step}"]:enabled`) || nav?.querySelector('button:enabled');
           button?.focus({ preventScroll: true });
         }

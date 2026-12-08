@@ -87,7 +87,7 @@ return data || [];
 | `getGamePlayRecords(gameId, limit)` | 게임 플레이 기록 조회. 게임 ID 하나 또는 배열을 받는다. 기본 30건을 입력 시각 내림차순으로 반환한다. `null`을 넘기면 기록 ID 기준으로 페이지를 나눠 전체 판을 조회하고, 조회 실패는 호출부에 전달한다. 각 행에 `game_id`를 포함한다. |
 | `getGroupNames()` | 그룹명 목록 조회 |
 | `getPlayerNames()` | 참여자 이름 목록 조회 (조합+개별) |
-| `getAllPlayRecordsForHistory(limit)` | 등록일이 최신인 모임 기록을 조회한다. 기본 500건이다. |
+| `getAllPlayRecordsForHistory(limit, groupName)` | `groupName`을 주면 DB에서 해당 모임을 먼저 고른다. 기본 호출은 등록일 최신순 500건이다. 모임 기록 & 사진은 `null`과 동호회 이름을 전달해 해당 모임 전체를 조회한다. 전 기간 조회의 오류는 화면에서 처리한다. |
 | `getAllPlayRecordsForHub(limit)` | 기본 200건을 조회한다. 기록 보기는 `null`로 기록 ID 기준 전체를 나눠 조회하며 실패는 호출부에 전달한다. 두 방식 모두 `playRecordSortDate` 내림차순으로 반환한다. |
 | `getPlayRecordById(id)` | 플레이 기록 ID 한 건의 허브용 필드를 조회한다. 조회 결과가 없으면 `null`, 조회 실패는 오류를 전달한다. |
 | `playRecordSortDate(rec)` | 기록의 정렬·표시 기준 날짜 = `played_at ?? created_at의 날짜부분`. 🚨 **플레이기록을 날짜순으로 다룰 땐 반드시 이걸 쓴다** — `played_at`은 NULL일 수 있고(2026-07-21 실측 70행 중 8건), Postgres는 `DESC`에서 NULL을 **맨 앞**에 둔다. 각자 폴백을 재구현하면 화면마다 다른 「최신」이 나온다 |
@@ -308,7 +308,7 @@ window.escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 | `window.refreshPlayRecordsBoard()` | game-reviews.js가 노출하는 게시판 리로드 훅(정의: game-reviews.js). game-sheet.js의 ⋯메뉴 모달 저장(사진/게임평/세션참여/플레이기록 수정·신규) 성공 시 호출 → 게시판 캐시 무효화 후 기록 탭 열려있으면 즉시 리로드. 게시판 없는 페이지(index/owned 등)에선 `undefined`라 `?.()`로 no-op. (2026-07-16: ⋯메뉴로 사진/게임평 추가해도 새로고침 전엔 게시판에 안 뜨던 버그 수정) |
 | `initPlayWidget(gameKey)` 기록별 ⋯메뉴 | 플레이 기록의 ⋯ 메뉴는 `.sheet-rec-more-actions.is-open`으로 기록 항목 아래에 펼친다. 사진 추가에서 해당 기록을 기본값으로 `onOpenPhotoInput`을 연다. 게임평 쓰기는 개별게임 상단 게임평 영역에서 제공한다. |
 | `buildSessionBody(recs, user, orderMap)` (game-reviews.js) | 날짜별·모임별 기록 목록과 판 상세의 기록 행을 렌더링한다. 기록 작성자의 후기(`review_text`)와 `getRecordComments`로 불러온 해당 판의 게임평을 순서대로 잇고 마지막에 쓰기 버튼을 둔다. |
-| `bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal, sheetControls })` (play-records-utils.js) | 범위별로 정렬된 카드 목록에 버튼과 스와이프를 연결한다. 가로 사진 줄에서는 터치를 시작한 방향에 이동할 공간이 있는지 보고, 손을 뗄 때까지 사진 줄 또는 카드에 동작을 맡긴다. 날짜 카드는 최신순으로 넘기며 `reveal` 뒤에 헤더를 맞춘다. `sheetControls`에는 게임 기록 시트 외곽을 넘기며, 시트 중앙에 버튼을 고정하고 인접 게임의 미리보기 카드와 `reveal`로 전환한다. 반환된 정리 함수는 목록 갱신과 시트 닫기에 호출한다. |
+| `bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal, sheetControls, labels })` (play-records-utils.js) | 범위별로 정렬된 카드 목록에 버튼과 스와이프를 연결한다. 가로 사진 줄에서는 터치를 시작한 방향에 이동할 공간이 있는지 보고, 손을 뗄 때까지 사진 줄 또는 카드에 동작을 맡긴다. 날짜 카드는 최신순으로 넘기며 `reveal` 뒤에 헤더를 맞춘다. `sheetControls`에는 게임 기록 시트 외곽을 넘기며, 시트 중앙에 버튼을 고정하고 인접 게임의 미리보기 카드와 `reveal`로 전환한다. 전체 게임 보기는 `labels`로 페이지 버튼 이름을 지정하고 `reveal`에서 필터가 적용된 목록을 다시 그린다. 반환된 정리 함수는 목록 갱신과 시트 닫기에 호출한다. |
 | `_linkedReviewHtml(c, recordId, user)` / `_bindLinkedReview(scope)` / `window.addRecordCommentToBoard(recordId, comment)` | 저장 직후 같은 기록의 게임평 영역에서 쓰기 버튼 앞에 새 글 한 줄을 삽입하고 목록 캐시에도 반영한다. 작성자에게는 해당 글의 ⋯ 메뉴에서 기존 수정·삭제 동작을 제공한다. |
 
 ---
