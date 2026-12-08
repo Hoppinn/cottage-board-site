@@ -13480,14 +13480,14 @@
   {
     "id": "숲속의여우듀엣",
     "ownedName": "숲속의여우듀엣",
-    "titleEn": "",
+    "titleEn": "The Fox in the Forest Duet",
     "bggId": "288169",
     "matchStatus": "forced",
-    "status": "pending-cache",
+    "status": "ready",
     "location": "",
-    "difficulty": null,
+    "difficulty": 1.6875,
     "difficultyWeight": 0,
-    "rating": null,
+    "rating": 6.96058,
     "bestPlayers": [],
     "recommendedPlayers": []
   }

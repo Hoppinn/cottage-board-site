@@ -44054,5 +44054,45 @@
       "recommended": [],
       "not_recommended": []
     }
+  },
+  "288169": {
+    "bggId": "288169",
+    "title": "The Fox in the Forest Duet",
+    "image": "https://cf.geekdo-images.com/1uTAJoAdG3UC6N0G7UMeTA__original/img/Xo0bcffWDmM8g3iLRqFZs3rhWRw=/0x0/filters:format(jpeg)/pic4942502.jpg",
+    "thumbnail": "https://cf.geekdo-images.com/1uTAJoAdG3UC6N0G7UMeTA__original/img/Xo0bcffWDmM8g3iLRqFZs3rhWRw=/0x0/filters:format(jpeg)/pic4942502.jpg",
+    "description": "A cooperative trick-taking game for two. Players work together to guide a shared tracker along a forest path and collect all the gems. The cards they play determine how far and in which direction the tracker moves.",
+    "yearpublished": "2020",
+    "minplayers": "2",
+    "maxplayers": "2",
+    "minage": "10",
+    "playingtime": "30",
+    "minplaytime": "30",
+    "maxplaytime": "30",
+    "averageweight": "1.6875",
+    "average": "6.96058",
+    "bayesaverage": "6.42971",
+    "usersrated": "4370",
+    "rank": "1502",
+    "categories": [
+      "Animals",
+      "Card Game",
+      "Fantasy"
+    ],
+    "mechanics": [
+      "Communication Limits",
+      "Cooperative Game",
+      "Hand Management",
+      "Trick-taking"
+    ],
+    "suggested_numplayers": {
+      "best": [],
+      "recommended": [],
+      "not_recommended": []
+    },
+    "snapshotSources": [
+      "game-system/game-data/source/1-bgg/csv/boardgames_ranks.csv",
+      "https://github.com/olja-coro/board_games_visualization/blob/932ad4f/src/data/games.csv",
+      "https://github.com/haddocksmack/bgg_ml/tree/main/data"
+    ]
   }
 }

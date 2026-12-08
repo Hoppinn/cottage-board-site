@@ -88106,46 +88106,108 @@
     "title": {
       "display": "숲속의여우듀엣",
       "owned": "숲속의여우듀엣",
-      "bgg": ""
+      "bgg": "The Fox in the Forest Duet"
     },
     "bgg": {
       "id": "288169",
       "matchStatus": "forced",
-      "year": "",
-      "rating": 0,
-      "weight": 0,
-      "minPlayers": 0,
-      "maxPlayers": 0,
+      "year": "2020",
+      "rating": 6.96058,
+      "weight": 1.6875,
+      "minPlayers": 2,
+      "maxPlayers": 2,
       "bestPlayers": [],
       "recommendedPlayers": [],
       "notRecommendedPlayers": [],
-      "playingTime": 0,
-      "minPlayTime": 0,
-      "maxPlayTime": 0,
-      "categories": [],
-      "categoriesKo": [],
-      "mechanics": [],
-      "mechanicsKo": [],
+      "playingTime": 30,
+      "minPlayTime": 30,
+      "maxPlayTime": 30,
+      "categories": [
+        "Animals",
+        "Card Game",
+        "Fantasy"
+      ],
+      "categoriesKo": [
+        "동물",
+        "카드게임",
+        "판타지"
+      ],
+      "mechanics": [
+        "Communication Limits",
+        "Cooperative Game",
+        "Hand Management",
+        "Trick-taking"
+      ],
+      "mechanicsKo": [
+        "소통 제한",
+        "협동게임",
+        "패 관리",
+        "트릭 테이킹"
+      ],
       "designers": [],
-      "description": "",
-      "descriptionKo": ""
+      "description": "A cooperative trick-taking game for two. Players work together to guide a shared tracker along a forest path and collect all the gems. The cards they play determine how far and in which direction the tracker moves.",
+      "descriptionKo": "두 사람이 함께 숲길을 이동하며 보석을 모으는 협력 트릭 테이킹 게임입니다. 두 사람이 낸 카드에 따라 공용 말이 움직이는 방향과 거리가 달라집니다."
     },
     "cottage": {
       "status": "active",
       "shelfGroupId": "",
       "shelfLabel": "-",
       "shelfFullLabel": "-",
-      "difficultyId": "",
-      "difficultyWeight": 0,
-      "moodTags": [],
-      "playTags": [],
-      "situationTags": [],
-      "interactionTags": [],
+      "difficultyId": "light_family",
+      "difficultyWeight": 1.6875,
+      "moodTags": [
+        "tense",
+        "funny",
+        "immersive",
+        "cozy"
+      ],
+      "playTags": [
+        "deduction",
+        "party",
+        "card_play",
+        "strategy"
+      ],
+      "situationTags": [
+        "beginner",
+        "group",
+        "couple"
+      ],
+      "interactionTags": [
+        "cooperative",
+        "social",
+        "low_conflict",
+        "competitive",
+        "turn_based",
+        "easy_coop"
+      ],
       "relationshipTags": [],
       "manualTags": [],
-      "autoTags": [],
-      "displayTags": [],
-      "summaryKo": "",
+      "autoTags": [
+        "tense",
+        "funny",
+        "immersive",
+        "cozy",
+        "deduction",
+        "party",
+        "card_play",
+        "strategy",
+        "beginner",
+        "group",
+        "couple",
+        "cooperative",
+        "social",
+        "low_conflict",
+        "competitive",
+        "turn_based",
+        "easy_coop"
+      ],
+      "displayTags": [
+        "머리쓰게",
+        "즐기고",
+        "빠져들게",
+        "편안하게"
+      ],
+      "summaryKo": "두 사람이 카드로 숲길의 공용 말을 움직여 보석을 모으는 협력 게임",
       "comment": {
         "text": "",
         "source": "none"
@@ -88162,9 +88224,9 @@
       "youtubeUrl": ""
     },
     "images": {
-      "main": "",
-      "thumbnail": "",
-      "source": "none",
+      "main": "https://cf.geekdo-images.com/1uTAJoAdG3UC6N0G7UMeTA__original/img/Xo0bcffWDmM8g3iLRqFZs3rhWRw=/0x0/filters:format(jpeg)/pic4942502.jpg",
+      "thumbnail": "https://cf.geekdo-images.com/1uTAJoAdG3UC6N0G7UMeTA__original/img/Xo0bcffWDmM8g3iLRqFZs3rhWRw=/0x0/filters:format(jpeg)/pic4942502.jpg",
+      "source": "bgg",
       "type": "jpg"
     },
     "community": {
@@ -88172,6 +88234,6 @@
       "ratingEnabled": true,
       "boardId": "숲속의여우듀엣"
     },
-    "abbr": "숲속"
+    "abbr": "여우듀엣"
   }
 }
