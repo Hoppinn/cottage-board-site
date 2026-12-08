@@ -896,6 +896,27 @@ async function main() {
 
     const touch = await context.newCDPSession(datesPage);
     const touchEvent = (type, point) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+    const swipe = async (target, dx) => {
+      await target.scrollIntoViewIfNeeded();
+      const box = await target.boundingBox();
+      assert.ok(box);
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await touchEvent('touchStart', point);
+      await touchEvent('touchMove', { ...point, x: point.x + dx / 3 });
+      await touchEvent('touchMove', { ...point, x: point.x + dx });
+      await touchEvent('touchEnd');
+    };
+    const makePhotoStripOverflow = strip => strip.evaluate(el => {
+      el.style.width = '250px';
+      const item = el.querySelector('.pr-rec-photo-item');
+      item.style.width = '110px';
+      item.querySelector('img').style.width = '100%';
+      el.append(item.cloneNode(true), item.cloneNode(true));
+    });
+    const assertPhotoStripAtEnd = async strip => {
+      const { left, max } = await strip.evaluate(el => ({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth }));
+      assert.ok(max > 0 && left === max);
+    };
     const header = await december.locator('.pr-sub-hd').boundingBox();
     const contact = { x: header.x + header.width / 2, y: header.y + header.height / 2 };
     await touchEvent('touchStart', contact);
@@ -921,21 +942,24 @@ async function main() {
     assert.ok(await november.isVisible());
 
     const photos = november.locator('.pr-rec-photo-wrap').first();
-    await photos.scrollIntoViewIfNeeded();
-    const photoBox = await photos.boundingBox();
-    const photoStart = { x: photoBox.x + 140, y: photoBox.y + 30 };
-    await touchEvent('touchStart', photoStart);
-    await touchEvent('touchMove', { ...photoStart, x: photoStart.x - 116 });
-    await touchEvent('touchEnd');
+    await makePhotoStripOverflow(photos);
+    await swipe(photos.locator('img').first(), -116);
+    await assertPhotoStripAtEnd(photos);
     assert.equal(await datesPage.locator('.play-date-slide-layer').count(), 0);
     assert.ok(await november.isVisible());
+    await swipe(photos.locator('img').last(), -116);
+    await datePanel.locator('.pr-sub-session.is-open[data-date="2026-10-31"]').waitFor();
+    await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
 
     await datePanel.getByRole('button', { name: '모임별', exact: true }).click();
     const club = datePanel.locator('.pr-session').filter({ has: datesPage.getByText('코티지보드 동호회', { exact: true }) });
     await club.locator('.pr-session-toggle').click();
     const clubNovember = club.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
     assert.ok(await clubNovember.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
-    await clubNovember.getByRole('button', { name: '이전 기록 날짜' }).click();
+    const singlePhoto = clubNovember.locator('.pr-rec-photo-wrap').first();
+    await singlePhoto.locator('img').first().evaluate(img => { img.style.width = '180px'; });
+    assert.ok(await singlePhoto.evaluate(strip => strip.scrollWidth === strip.clientWidth));
+    await swipe(singlePhoto.locator('img').first(), -116);
     await club.locator('.pr-sub-session.is-open[data-date="2026-10-31"]').waitFor();
 
     await datePanel.getByRole('button', { name: '게임별', exact: true }).click();
@@ -957,7 +981,7 @@ async function main() {
     for (const [index, label] of ['게임평', '사진', '플레이기록'].entries()) {
       assert.ok((await social.locator(':scope > div').nth(index).innerText()).startsWith(label));
     }
-    await gameRecords.locator('.sheet-list-more-btn').click();
+    await gameRecords.locator('.sheet-list-more-btn').tap();
     await gameRecords.locator('.sheet-my-record-item').nth(1).getByText('26.11.28(토)', { exact: false }).waitFor();
     assert.equal(await gameRecords.locator('.sheet-play-record-photos .pr-rec-photo').count(), 2);
     assert.equal(await gameRecords.locator('.sheet-comment-text').count(), 0);
@@ -990,6 +1014,25 @@ async function main() {
     await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
     await social.locator('.sheet-comments-list').getByText('12월에 남긴 게임평').waitFor();
     await gameRecords.locator('.sheet-list-more-btn').getByText('3건 더보기 ▾').waitFor();
+    for (const target of [
+      social.locator('.sheet-photo-grid .pr-rec-photo').first(),
+      gameRecords.locator('.sheet-list-more-btn'),
+      sheetPanel.locator('#sheetLikeBtnWrap .sheet-reaction-btn'),
+      sheetPanel.locator('#sheetCuriousBtnWrap .sheet-reaction-btn'),
+    ]) {
+      await swipe(target, -116);
+      await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
+      await previousGame.click();
+      await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
+    }
+    await gameRecords.locator('.sheet-list-more-btn').tap();
+    const sheetPhotos = gameRecords.locator('.sheet-play-record-photos .pr-rec-photo-wrap').first();
+    await makePhotoStripOverflow(sheetPhotos);
+    await swipe(sheetPhotos.locator('img').first(), -116);
+    await assertPhotoStripAtEnd(sheetPhotos);
+    assert.match(await gameTitle.innerText(), /페야의늪 기록/);
+    await swipe(sheetPhotos.locator('img').last(), -116);
+    await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
     await gameSheet.locator('.sheet-sticky-close').click();
     await gameSheet.waitFor({ state: 'hidden' });
     await datePanel.getByRole('button', { name: /페야의늪/ }).waitFor();

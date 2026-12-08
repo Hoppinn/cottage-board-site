@@ -8313,6 +8313,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-panel.is-active { display: block; }
 
 .play-date-card { position: relative; touch-action: pan-y pinch-zoom; }
+/* 사진 스크롤러 안에서도 가로 제스처는 카드의 포인터 처리로 보낸다. */
+.play-date-card .pr-rec-photo-wrap { touch-action: pan-y pinch-zoom; }
 .play-date-controls {
   position: absolute;
   inset-inline: 0;

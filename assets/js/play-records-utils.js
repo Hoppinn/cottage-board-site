@@ -892,7 +892,8 @@
     const options = { signal: events.signal };
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const scrollTarget = scrollOwner === document.scrollingElement ? window : scrollOwner;
-    const excluded = 'button, a, input, textarea, select, [contenteditable], img, .pr-rec-photo-wrap, .sheet-photo-grid, .pr-rec-more-menu';
+    const photoStripSelector = '.pr-rec-photo-wrap';
+    const editable = 'input, textarea, select, [contenteditable]';
     let frame = 0;
     let drag = null;
     let slide = null;
@@ -996,6 +997,10 @@
       layer.append(track);
       document.body.append(layer);
       outgoing.scrollTop = card.scrollTop;
+      const originalStrips = card.querySelectorAll(photoStripSelector);
+      outgoing.querySelectorAll(photoStripSelector).forEach((strip, index) => {
+        strip.scrollLeft = originalStrips[index].scrollLeft;
+      });
       card.classList.add('play-date-in-motion');
       slide = { layer, track, card, next, width: rect.width, offset: 0 };
       return slide;
@@ -1038,24 +1043,37 @@
 
     root.addEventListener('pointerdown', event => {
       suppressClick = false;
-      if (event.pointerType !== 'touch' || !event.isPrimary || settling || event.target.closest(excluded)) return;
+      if (event.pointerType !== 'touch' || !event.isPrimary || settling || event.target.closest(editable)) return;
       const card = event.target.closest('.play-date-card.is-open');
       if (!controls.has(card)) return;
-      drag = { card, id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, horizontal: false };
+      drag = {
+        card, id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
+        photos: event.target.closest(photoStripSelector), owner: null,
+      };
     }, options);
 
     root.addEventListener('pointermove', event => {
       if (!drag || drag.id !== event.pointerId) return;
       const dx = event.clientX - drag.x;
       const dy = Math.abs(event.clientY - drag.y);
-      if (!drag.horizontal) {
+      if (!drag.owner) {
         if (Math.max(Math.abs(dx), dy) < 9) return;
         if (Math.abs(dx) < dy * 1.5) {
           drag = null;
           return;
         }
-        drag.horizontal = true;
+        const strip = drag.photos;
+        const scrollLeft = strip?.scrollLeft ?? 0;
+        const scrollMax = strip ? strip.scrollWidth - strip.clientWidth : 0;
+        // 끝에 닿은 스와이프는 사진에서 끝내고, 다음 스와이프부터 카드를 넘긴다.
+        const canScroll = scrollMax > 1 && (dx < 0 ? scrollLeft < scrollMax - 1 : scrollLeft > 1);
+        drag.owner = canScroll ? 'photos' : 'card';
+        drag.scrollLeft = scrollLeft;
         root.setPointerCapture(event.pointerId);
+      }
+      if (drag.owner === 'photos') {
+        drag.photos.scrollLeft = drag.scrollLeft - dx;
+        return;
       }
       const step = dx < 0 ? 1 : -1;
       const { cards, index } = controls.get(drag.card);
@@ -1072,10 +1090,11 @@
 
     const endDrag = event => {
       if (!drag || drag.id !== event.pointerId) return;
-      const { card, horizontal, x, time } = drag;
+      const { card, owner, x, time } = drag;
       drag = null;
-      if (!horizontal) return;
+      if (!owner) return;
       suppressClick = true;
+      if (owner === 'photos') return;
       const dx = event.clientX - x;
       const distance = Math.abs(dx);
       const threshold = Math.min(108, Math.max(48, card.clientWidth * 0.25));
