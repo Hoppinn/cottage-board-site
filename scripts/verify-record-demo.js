@@ -1267,8 +1267,25 @@ async function main() {
     await dragPreview.getByText('수야의 소개', { exact: true }).waitFor();
     const firstPreviewLeft = (await dragPreview.boundingBox()).x;
     await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - 125 }] });
-    assert.ok((await dragPreview.boundingBox()).x < firstPreviewLeft - 80);
+    await membersPage.waitForFunction(left => {
+      const incoming = document.querySelector('.profile-member-slide-panel:last-child');
+      return incoming && incoming.getBoundingClientRect().x < left - 80;
+    }, firstPreviewLeft);
+    await membersPage.evaluate(() => {
+      const db = window.CottageDB;
+      const getStats = db.getMyStats;
+      db.getMyStats = async (...args) => {
+        if (String(args[0]) === '702') {
+          await new Promise(resolve => { window.releaseMemberStats = resolve; });
+        }
+        return getStats.apply(db, args);
+      };
+    });
     await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await membersPage.waitForFunction(() => typeof window.releaseMemberStats === 'function');
+    assert.ok(await dragPreview.getByText('수야의 소개', { exact: true }).isVisible());
+    assert.equal(await membersPage.locator('#profilePanel .profile-panel-loading').count(), 0);
+    await membersPage.evaluate(() => window.releaseMemberStats());
     await profileBody.getByText('수야의 소개', { exact: true }).waitFor();
     await membersPage.mouse.move(point.x, point.y);
     await membersPage.mouse.down();

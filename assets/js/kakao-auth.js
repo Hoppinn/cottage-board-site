@@ -2194,7 +2194,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   const _existingWasReadOnly = existing?.classList.contains('profile-panel--readonly');
   // 기존 패널을 자기 close 핸들러를 안 거치고 강제로 치우는 경로 — 그 패널이 push해둔
   // activeView도 여기서 같이 pop해야 한다(토큰은 DOM 노드에 저장돼 있어 이 클로저 밖에서도 접근 가능).
-  if (existing) {
+  const removeExistingPanel = () => {
     window.removeEventListener('cottage-meeting-changed', existing._meetingPreviewRefresh);
     window.removeEventListener('cottage-profile-intro-saved', existing._profileIntroRefresh);
     if (existing._onKeydown) document.removeEventListener('keydown', existing._onKeydown, true);
@@ -2205,6 +2205,9 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     window.popActiveView?.(existing._viewToken);
     existing._restorePresentationInteraction?.();
     existing.remove();
+  };
+  if (existing && !profileNavigationFrom) {
+    removeExistingPanel();
     if (!readOnly && !_existingWasReadOnly && !opts.profileMembers) return;
   }
 
@@ -2247,13 +2250,16 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
       <p class="profile-panel-loading">불러오는 중...</p>
     </div>
   </div>`;
-  window.CottageModalStack?.prepareFunctionalSurface?.('profile-panel');
-  document.body.appendChild(panel);
-  _trackPvOnce(readOnly ? 'other-board' : 'my-board');
-  // 활성 뷰 체류시간 추적(2026-08-18, PLAN_active_view_tracking.md 1차) — 토큰을 패널
-  // DOM 노드에 저장한다(클로저 변수가 아님). 위 "기존 패널 강제 치우기" 경로처럼 **다른**
-  // openProfilePanel 호출이 이 패널을 닫는 경우에도 토큰을 꺼내 pop할 수 있어야 하기 때문.
-  panel._viewToken = window.pushActiveView?.(readOnly ? 'other-board' : 'my-board') ?? null;
+  const mountPanel = () => {
+    window.CottageModalStack?.prepareFunctionalSurface?.('profile-panel');
+    document.body.appendChild(panel);
+    _trackPvOnce(readOnly ? 'other-board' : 'my-board');
+    // 활성 뷰 체류시간 추적(2026-08-18, PLAN_active_view_tracking.md 1차) — 토큰을 패널
+    // DOM 노드에 저장한다(클로저 변수가 아님). 위 "기존 패널 강제 치우기" 경로처럼 **다른**
+    // openProfilePanel 호출이 이 패널을 닫는 경우에도 토큰을 꺼내 pop할 수 있어야 하기 때문.
+    panel._viewToken = window.pushActiveView?.(readOnly ? 'other-board' : 'my-board') ?? null;
+  };
+  if (!profileNavigationFrom) mountPanel();
   const _popView = () => window.popActiveView?.(panel._viewToken);
   const _closePanel = () => {
     if (panel._onKeydown) document.removeEventListener('keydown', panel._onKeydown, true);
@@ -2318,7 +2324,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     // 전체공지·교환권공지 확인 여부 — 기기 간 동기화용(로컬 세션만으론 재노출됨)
     readOnly ? Promise.resolve([]) : (window.CottageDB?.getNoticeAckKeys?.(String(user.id)) || Promise.resolve([])).catch(() => []),
   ]);
-  if (!panel.isConnected) return;
+  if (!(profileNavigationFrom || panel).isConnected) return;
   const meetingProfile = canonicalProfile;
   // 읽기전용: 대상 유저 닉네임을 stats.profile에서 확정 후 헤더 갱신
   if (readOnly && !user.nickname) {
@@ -2345,6 +2351,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     (window.CottageAchievements?.buildAchievementsSection(String(user.id), user.nickname || null, userStats, _achSeenAt) || Promise.resolve(_emptyAch)).catch(() => _emptyAch),
     (window.CottageAchievements?.buildTitleSection?.(String(user.id), _repTitleId, _visitCount, user.nickname || null, userStats, _achSeenAt) || Promise.resolve(_emptyTitle)).catch(() => _emptyTitle),
   ]);
+  if (!(profileNavigationFrom || panel).isConnected) return;
   if (!readOnly && window._cottageSess) {
     const _s = window._cottageSess.get(String(user.id));
     _s.achSeenAt = new Date().toISOString();
@@ -3773,6 +3780,11 @@ const introVoucherCardHtml = _introVoucher
     window.addEventListener('cottage-likes-changed', _onPanelLikesChanged);
   }
 
+  if (profileNavigationFrom) {
+    // 다음 패널과 프로필 보드를 같은 프레임에 표시할 때까지 슬라이드와 배경을 유지한다.
+    removeExistingPanel();
+    mountPanel();
+  }
   if (autoSubsheet) {
     body.querySelector(`[data-subsheet="${autoSubsheet}"]`)?.click();
   }
