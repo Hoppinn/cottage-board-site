@@ -630,71 +630,6 @@ function _openGameAddSearchModal({ overlayId, title, inList, onAdd, onRemove, ac
   setTimeout(() => input.focus(), 50);
 }
 
-function _bindActivityTogglesAndMore(subBody) {
-  // 목록 아래에 있던 전체보기는 공통 섹션 헤더의 보조 액션으로 올린다. 숨김 목록 참조를
-  // 버튼에 보관하므로, 위치만 바뀌고 기존 표시 수·열림 상태는 그대로 유지된다.
-  subBody.querySelectorAll('.profile-activity-group').forEach(group => {
-    const btn = group.querySelector('.profile-more-btn');
-    const header = group.querySelector('.profile-activity-header, .meeting-recent-header');
-    const wrap = group.querySelector('.profile-more-wrap');
-    if (!btn || !header || !wrap) return;
-    btn._profileMoreWrap = wrap;
-    btn.closest('.profile-more-btn-wrap')?.remove();
-    header.appendChild(btn);
-  });
-  subBody.querySelectorAll('.profile-more-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const wrap = btn._profileMoreWrap || btn.closest('.profile-activity-list')?.querySelector('.profile-more-wrap');
-      if (!wrap) return;
-      const group = btn.closest('.profile-activity-group');
-      const header = group?.querySelector('.profile-activity-header');
-      const stickyTop = header ? Number.parseFloat(getComputedStyle(header).top) || 0 : 0;
-      const wasSticky = !!header && Math.abs(header.getBoundingClientRect().top - (subBody.getBoundingClientRect().top + stickyTop)) < 1;
-      const headerEntryTop = wasSticky
-        ? subBody.scrollTop + group.getBoundingClientRect().top - subBody.getBoundingClientRect().top - stickyTop
-        : null;
-      const isHidden = wrap.classList.toggle('is-hidden');
-      btn.textContent = isHidden ? '전체보기 ▼' : '접기 ▲';
-      // sticky 헤더 아래로 충분히 내려간 상태에서 접으면, 축소로 생긴 빈 높이만큼
-      // 최하단에 남지 않도록 그 섹션의 원래 진입점으로 복원한다.
-      if (isHidden && headerEntryTop != null) {
-        requestAnimationFrame(() => {
-          const previousBehavior = subBody.style.scrollBehavior;
-          subBody.style.scrollBehavior = 'auto';
-          subBody.scrollTop = Math.max(0, headerEntryTop);
-          subBody.style.scrollBehavior = previousBehavior;
-        });
-      }
-    });
-  });
-  subBody.querySelectorAll('.profile-section-more-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const group = btn.closest('.profile-activity-group');
-      const header = group?.querySelector('.profile-activity-header');
-      const stickyTop = header ? Number.parseFloat(getComputedStyle(header).top) || 0 : 0;
-      const wasSticky = !!header && Math.abs(header.getBoundingClientRect().top - (subBody.getBoundingClientRect().top + stickyTop)) < 1;
-      const headerEntryTop = wasSticky
-        ? subBody.scrollTop + group.getBoundingClientRect().top - subBody.getBoundingClientRect().top - stickyTop
-        : null;
-      const hidden = group?.querySelectorAll('[data-profile-section-more]') || [];
-      const isExpanded = btn.getAttribute('aria-expanded') === 'true';
-      hidden.forEach(el => el.classList.toggle('record-photo-hidden', isExpanded));
-      btn.setAttribute('aria-expanded', String(!isExpanded));
-      btn.textContent = isExpanded ? '전체보기 ▼' : '접기 ▲';
-      if (isExpanded && headerEntryTop != null) {
-        requestAnimationFrame(() => {
-          const previousBehavior = subBody.style.scrollBehavior;
-          subBody.style.scrollBehavior = 'auto';
-          subBody.scrollTop = Math.max(0, headerEntryTop);
-          subBody.style.scrollBehavior = previousBehavior;
-        });
-      }
-    });
-  });
-}
-
-// ── '기록 보드' 서브시트 afterRender (R10a: openProfilePanel에서 추출) ──
-// ctx: _allPhotoData는 splice로 변형되지만 재할당은 없음 → 참조 전달 안전
 const _BOARD_FRAME_BACKDROP_MODES = new Set(['owner', 'inherit', 'none']);
 
 // Board-frame modals are body siblings, so their DOM parent cannot reveal the
@@ -793,93 +728,6 @@ function _openBoardFrameModal({ src, title, tab = null, wizardOnly = false, wiza
 }
 // 모임원 프로필 위저드도 같은 검색 UX를 재사용한다. 호출부가 목록 상태와 저장 시점만 정한다.
 window.openCottageGameAddSearchModal = _openGameAddSearchModal;
-
-function _bindRecordSubsheet(subBody, ctx) {
-  const { _getGameKeyById, _allPhotoData, _PHOTO_SHOW, readOnly } = ctx;
-          if (!subBody.querySelector('.profile-record-action-row')) {
-            const actionRow = document.createElement('div');
-            actionRow.className = 'profile-record-action-row';
-            actionRow.innerHTML = `${readOnly ? '' : '<button class="profile-record-link" data-board-frame-src="/pages/game/game-reviews.html?embed=1&tab=input" data-board-frame-title="기록 작성" data-board-frame-tab="input" type="button">기록 작성</button>'}
-              <a class="profile-record-link" href="/pages/game/game-reviews.html">플레이 기록 페이지 &gt;</a>`;
-            subBody.appendChild(actionRow);
-          }
-          subBody.querySelectorAll('[data-board-frame-src]').forEach(button => {
-            button.addEventListener('click', e => {
-              e.preventDefault();
-              e.stopPropagation();
-              _openBoardFrameModal({
-              src: button.dataset.boardFrameSrc,
-              title: button.dataset.boardFrameTitle,
-              tab: button.dataset.boardFrameTab || null,
-              source: button,
-              });
-            });
-          });
-          _bindActivityTogglesAndMore(subBody);
-          // 게임평 텍스트: 2줄로 자르고 항목별 "더보기"를 붙이던 방식은 2026-07-30 제거 —
-          // 대부분 짧은 글인데 거의 매 항목마다 잘려서 "더보기"가 반복되니 오히려 산만하고,
-          // 텍스트와 떨어진 줄에 떠서 어느 리뷰 것인지도 헷갈렸다(사용자 지적). 그냥 전문 표시.
-          // 게임명 + 썸네일 클릭 → 플레이 기록 페이지와 같은 공통 game identity resolver를 거친 기록 시트
-          subBody.querySelectorAll('.profile-activity-item[data-game-id]').forEach(li => {
-            const gameId = li.dataset.gameId;
-            if (!gameId) return;
-            const openSheet = () => {
-              // gameData에 없는 비보유 게임도 기록 페이지는 raw game_id로 연다.
-              // 플레이 기록 게시판과 같은 "해결된 key 또는 원본 ID" 계약이다.
-              const key = window.getGameKeyById?.(gameId) || gameId;
-              if (!key) return;
-              window.ensureGameSheet?.();
-              window.openGameRecordSheet?.(key);
-            };
-            li.querySelector('.profile-game-link')?.addEventListener('click', openSheet);
-            li.querySelector('.profile-record-thumb, .profile-record-thumb-empty')?.addEventListener('click', openSheet);
-          });
-          // 사진 클릭 → 라이트박스 (캡션+삭제 포함)
-          if (window.openLightbox && _allPhotoData.length) {
-            const _myId = String(window.getKakaoUser?.()?.id || '');
-            const _escC = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-            const _buildPhotoCaption = d => {
-              const lines = [];
-              if (d.nickname) lines.push(_escC(d.nickname));
-              const l1 = [d.group_name, window.formatPlayDateLabel(d.played_at)].filter(Boolean).join(' · ');
-              if (l1) lines.push(l1);
-              const l2 = [d.player_count ? d.player_count+'명' : '', d.player_names, d.play_time_min ? d.play_time_min+'분' : ''].filter(Boolean).join(' · ');
-              if (l2) lines.push(l2);
-              if (d.score_note) lines.push(_escC(d.score_note));
-              return lines.join('<br>');
-            };
-            const _photoUrls = _allPhotoData.map(d => d.url);
-            const _photoCaptions = _allPhotoData.map(_buildPhotoCaption);
-            const _deletable = _allPhotoData.map(d => !!(_myId && d.user_id && String(d.user_id) === _myId));
-            // 라이트박스 좌하단 게임 썸네일 — 사진별 해당 게임 표지 + 클릭 시 게임 기록 시트
-            const _photoGameKeys = _allPhotoData.map(d => d.game_id ? _getGameKeyById(d.game_id) : null);
-            const _photoGameThumbs = _photoGameKeys.map(k => k ? (window.gameData?.[k]?.images?.thumbnail || null) : null);
-            const _lbOpts = {
-              captions: _photoCaptions,
-              gameThumbs: _photoGameThumbs,
-              gameKeys: _photoGameKeys,
-              onGameClick: key => { if (!key) return; window.ensureGameSheet?.(); window.openGameRecordSheet?.(key); },
-            };
-            if (_deletable.some(Boolean)) {
-              _lbOpts.deletable = _deletable;
-              _lbOpts.onDelete = async delIdx => {
-                const d = _allPhotoData[delIdx];
-                if (!d || !window.CottageDB) return;
-                const forRec = _allPhotoData.filter(x => x.record_id === d.record_id);
-                const rem = forRec.filter(x => x !== d).map(x => x.url);
-                const newUrl = rem.length === 0 ? null : rem.length === 1 ? rem[0] : JSON.stringify(rem);
-                await window.CottageDB.updateGamePlay(d.record_id, { photo_url: newUrl });
-                _allPhotoData.splice(delIdx, 1);
-              };
-            }
-            subBody.querySelectorAll('.record-photo-thumb').forEach(img => {
-              img.addEventListener('click', () => {
-                const idx = parseInt(img.dataset.photoIdx || '0', 10);
-                window.openLightbox(_photoUrls, idx, _lbOpts);
-              });
-            });
-          }
-        }
 
 // ── 프로필 보드 서브시트 afterRender (레거시 내부 이름 taste 유지) ──
 function _bindProfileBoardSubsheet(subBody, ctx) {
@@ -1101,7 +949,7 @@ function _bindMeetingSubsheet(subBody, ctx) {
           getPendingScroll, setPendingScroll, setTasteScrollTo, backTo, focusDate } = ctx;
           const userId = String(user.id);
 
-          _bindActivityTogglesAndMore(subBody); // 최근 모임 참여 "더 보기" (2026-07-30)
+          CottageProfilePanel.bindActivityTogglesAndMore(subBody); // 최근 모임 참여 "더 보기" (2026-07-30)
           if (!subBody.querySelector('.meeting-board-page-link')) {
             const previewLink = document.createElement('a');
             previewLink.className = 'meeting-board-page-link';
@@ -1824,7 +1672,7 @@ function _bindUsageSubsheet(subBody) {
             const collapsed = list.classList.toggle('is-collapsed');
             arrow.textContent = collapsed ? '▾' : '▴';
           });
-          _bindActivityTogglesAndMore(subBody);
+          CottageProfilePanel.bindActivityTogglesAndMore(subBody);
 }
 
 // ── P4: 오너 전용 「회원 분석」 서브시트 렌더 ────────────────────────────
@@ -2335,13 +2183,6 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     return `${base} ${hh}:${mm}`;
   };
 
-  function _getGameThumbKey(gameId) {
-    if (!gameId || !window.gameData) return null;
-    if (window.gameData[gameId]) return gameId;
-    const entry = Object.entries(window.gameData).find(([, g]) => String(g.bgg?.id) === String(gameId));
-    return entry ? entry[0] : null;
-  }
-
   function getGameName(gameId) {
     if (window.gameData?.[gameId]) {
       const g = window.gameData[gameId];
@@ -2354,84 +2195,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     return gameId;
   }
 
-  const PREVIEW = 5;
   const _boardPlayDate = window.CottageDB.playRecordSortDate;
-
-  function buildActivityList(items, renderFn, previewCount = PREVIEW) {
-    const preview = items.slice(0, previewCount).map(renderFn).join('');
-    const rest = items.slice(previewCount).map(renderFn).join('');
-    const hasMore = items.length > previewCount;
-    return `<ul class="profile-activity-list is-collapsed">
-      ${preview}
-      ${hasMore ? `<div class="profile-more-wrap is-hidden">${rest}</div>
-        <li class="profile-more-btn-wrap">
-          <button class="profile-more-btn" type="button">전체보기 ▼</button>
-        </li>` : ''}
-    </ul>`;
-  }
-
-  // game_id별 날짜순 누적 플레이 순서 계산 (표시용)
-  const _playOrderMap = new Map();
-  {
-    const _cnt = {};
-    [...stats.plays].reverse()
-      .forEach(r => {
-        if (!r.game_id) return;
-        _cnt[r.game_id] = (_cnt[r.game_id] || 0) + 1;
-        _playOrderMap.set(r.id, _cnt[r.game_id]);
-      });
-  }
-  // 플레이기록 날짜 그룹화
-  const _playGroups = new Map();
-  for (const r of stats.plays) {
-    const key = _boardPlayDate(r);
-    if (!_playGroups.has(key)) _playGroups.set(key, []);
-    _playGroups.get(key).push(r);
-  }
-  let _playVisHtml = '', _playHidHtml = '', _playVisCnt = 0, _lastDate = null;
-  for (const [dateKey, groupItems] of _playGroups) {
-    const newGroup = _lastDate !== null;
-    _lastDate = dateKey;
-    for (let gi = 0; gi < groupItems.length; gi++) {
-      const r = groupItems[gi];
-      const pn = _playOrderMap.get(r.id);
-      const pLabel = pn >= 2 ? ` <span class="pr-play-order">(${pn}번째 플레이)</span>` : '';
-      const isFirst = gi === 0;
-      const dateHtml = isFirst && dateKey ? `<span class="profile-play-date">${window.formatPlayDateLabel(dateKey)}</span>` : '';
-      const sepHtml = (isFirst && newGroup) ? '<li class="profile-date-group-sep" aria-hidden="true"></li>' : '';
-      const _thumbKey = _getGameThumbKey(r.game_id);
-      const _thumbUrl = _thumbKey ? window.gameData[_thumbKey]?.images?.thumbnail : null;
-      const _thumbHtml = `<img class="profile-record-thumb${_thumbUrl ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_thumbUrl || '/assets/images/main/hero.png')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
-      const itemHtml = `${sepHtml}<li class="profile-activity-item" data-game-id="${escH(String(r.game_id || ''))}">${_thumbHtml}<button class="profile-game-link profile-game-link--light" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}${dateHtml}</li>`;
-      if (_playVisCnt < PREVIEW) { _playVisHtml += itemHtml; _playVisCnt++; }
-      else _playHidHtml += itemHtml;
-    }
-  }
-  const _playHasMore = stats.plays.length > PREVIEW;
-  const playListHtml = `<ul class="profile-activity-list is-collapsed">
-    ${_playVisHtml}
-    ${_playHasMore ? `<div class="profile-more-wrap is-hidden">${_playHidHtml}</div>
-      <li class="profile-more-btn-wrap"><button class="profile-more-btn" type="button">전체보기 ▼</button></li>` : ''}
-  </ul>`;
-
-  const _playsWithReview = stats.plays.filter(r => r.review_text);
-  // game_comments도 게임평 섹션에 통합 (game_key = 한글명 또는 BGG ID 모두 getGameName으로 처리)
-  const _commentsAsReviews = stats.comments.map(c => ({
-    _isComment: true, game_id: c.game_key, review_text: c.comment_text,
-    played_at: c.played_at, created_at: c.created_at,
-  }));
-  const _allReviews = [..._playsWithReview, ..._commentsAsReviews].sort((a, b) =>
-    _boardPlayDate(b).localeCompare(_boardPlayDate(a)) || (b.created_at || '').localeCompare(a.created_at || '')
-  );
-  const commentListHtml = ''; // game_comments는 게임평 섹션에 통합됨
-  const reviewListHtml = buildActivityList(_allReviews, r => {
-    const pn = r._isComment ? 0 : _playOrderMap.get(r.id);
-    const pLabel = pn >= 2 ? ` <span class="pr-play-order">(${pn}번째 플레이)</span>` : '';
-    const _thumbKey = _getGameThumbKey(r.game_id);
-    const _thumbUrl = _thumbKey ? window.gameData[_thumbKey]?.images?.thumbnail : null;
-    const _thumbHtml = `<img class="profile-record-thumb profile-record-thumb--review${_thumbUrl ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_thumbUrl || '/assets/images/main/hero.png')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
-    return `<li class="profile-activity-item profile-activity-item--review" data-game-id="${escH(String(r.game_id || ''))}"><div class="profile-review-header"><span class="profile-review-left">${_thumbHtml}<button class="profile-game-link" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}</span><span class="profile-review-date">${window.formatPlayDateLabel(r.played_at || r.created_at)}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
-  }, 1);
 
   const _hasFirstPlayVoucher = voucherHistory.some((item) => item.reason === 'first_play' && Number(item.delta) > 0);
   const _introVoucher = voucherHistory.find(
@@ -2831,36 +2595,6 @@ const introVoucherCardHtml = _introVoucher
   // 음료교환권: voucherHtml 단독
   const _voucherInnerHtml = voucherHtml;
 
-  // 기록 보드: 플레이기록/게임평/사진 3섹션 토글 (항상 표시, 기본 열림)
-  const _openActivityList = html => html.replace('class="profile-activity-list is-collapsed"', 'class="profile-activity-list"');
-  const _emptyList = msg => `<ul class="profile-activity-list"><li class="profile-gamelist-empty">${msg}</li></ul>`;
-  // 사진 전체 목록 (photo_url: JSON 배열 or 단일 URL) — record 컨텍스트 포함
-  const _allPhotoData = [];
-  for (const p of stats.plays) {
-    if (!p.photo_url) continue;
-    const parsed = window.parsePhotoUrls ? window.parsePhotoUrls(p.photo_url) : [p.photo_url];
-    for (const url of parsed) {
-      _allPhotoData.push({ url, record_id: p.id, user_id: p.user_id, game_id: p.game_id || null, nickname: p.nickname || '', played_at: _boardPlayDate(p), group_name: p.group_name || '', player_count: p.player_count || null, player_names: p.player_names || '', play_time_min: p.play_time_min || null, score_note: p.score_note || '' });
-    }
-  }
-  const _photoCount = userStats?.photoCount || 0;
-  const _PHOTO_SHOW = 3;
-  const _recentPhotoHtml = _allPhotoData.length
-    ? `<ul class="profile-activity-list"><li style="display:block;padding:4px 0"><div class="record-photo-grid">${_allPhotoData.map((d, i) => `<img class="record-photo-thumb${i >= _PHOTO_SHOW ? ' record-photo-hidden' : ''}"${i >= _PHOTO_SHOW ? ' data-profile-section-more' : ''} src="${escH(d.url)}" alt="" data-photo-idx="${i}">`).join('')}</div></li></ul>`
-    : _emptyList('아직 사진이 없어요');
-  let _recordInnerHtml = `
-    <div class="profile-activity-group profile-activity-group--review">
-      <div class="profile-activity-header">💬 게임평 <span class="profile-activity-count">${_allReviews.length}개</span></div>
-      ${_allReviews.length ? _openActivityList(reviewListHtml) : _emptyList('아직 게임평이 없어요')}
-    </div>
-    <div class="profile-activity-group">
-      <div class="profile-activity-header">📸 사진 <span class="profile-activity-count">${_photoCount}장</span>${_allPhotoData.length > _PHOTO_SHOW ? '<button class="profile-section-more-btn" type="button" aria-expanded="false">전체보기 ▼</button>' : ''}</div>
-      ${_recentPhotoHtml}
-    </div>
-    <div class="profile-activity-group">
-      <div class="profile-activity-header">🎲 플레이 기록 <span class="profile-activity-count">${stats.plays.length}건</span></div>
-      ${stats.plays.length ? _openActivityList(playListHtml) : _emptyList('아직 플레이 기록이 없어요')}
-    </div>`;
   // 함께한 시간: 통계만 (플레이 기록·코멘트는 기록 보드에서 확인)
   const _usageInnerHtml = `
     <div class="profile-stats-wrap">
@@ -2871,7 +2605,10 @@ const introVoucherCardHtml = _introVoucher
   // 알려진 열린 항목(PROJECT_STATE §3): 서브시트는 pull(진입 시 재조회), 카드는 push(나갈 때 갱신)라
   // 해법 방향이 반대여서 R10b 범위에서 제외.
   const _voucherCardSummary = `${voucherBalance}장 보유`;
-  const _recordCardSummary = `게임평 ${_allReviews.length}개\n사진 ${userStats?.photoCount || 0}장\n플레이 기록 ${stats.plays.length}건`;
+  const recordBoard = CottageProfilePanel.createRecordBoard({
+    stats, photoCount: userStats?.photoCount || 0, readOnly, getGameName,
+    getGameKeyById: _getGameKeyById, openFrame: _openBoardFrameModal,
+  });
   const _usageCardSummary = _statsSummary;
 
   // ── 메인 패널: 프로필 영역 + 4축 레이아웃 ──────────────────
@@ -3017,12 +2754,12 @@ const introVoucherCardHtml = _introVoucher
     <section class="meeting-board-section meeting-recent-section">
       <div class="profile-activity-group meeting-recent-cards">
         <div class="taste-section-label meeting-recent-header">최근 참여${_recentMeetingRows.length ? ` · ${_recentMeetingRows.length}회` : ''}</div>
-        ${_recentMeetingRows.length ? _openActivityList(buildActivityList(_recentMeetingRows, _recentMeetingHtml)) : ''}
-        ${!_recentMeetingRows.length ? _emptyList('아직 모임 참여 기록이 없어요') : ''}
+        ${_recentMeetingRows.length ? CottageProfilePanel.openActivityList(CottageProfilePanel.buildActivityList(_recentMeetingRows, _recentMeetingHtml)) : ''}
+        ${!_recentMeetingRows.length ? CottageProfilePanel.emptyActivityList('아직 모임 참여 기록이 없어요') : ''}
       </div>
       ${_playsWithoutMeetingInfo.length ? `<div class="profile-activity-group">
         <div class="taste-section-label meeting-recent-header">모임 카드로 묶이지 않은 기록</div>
-        ${_openActivityList(buildActivityList(_playsWithoutMeetingInfo, _recentPlayItemHtml))}
+        ${CottageProfilePanel.openActivityList(CottageProfilePanel.buildActivityList(_playsWithoutMeetingInfo, _recentPlayItemHtml))}
       </div>` : ''}
     </section>
     `;
@@ -3074,7 +2811,7 @@ const introVoucherCardHtml = _introVoucher
       </button>
       <button class="profile-card" data-subsheet="records" type="button">
         <span class="profile-card-heading"><span class="profile-card-icon">📝</span><span class="profile-card-label">기록 보드 <span class="profile-card-label-chevron" aria-hidden="true">›</span></span></span>
-        <span class="profile-card-summary">${escH(_recordCardSummary)}</span>
+        <span class="profile-card-summary">${escH(recordBoard.summary)}</span>
       </button>
       ${_ro(`<button class="profile-card" data-subsheet="usage" type="button">
         <span class="profile-card-heading"><span class="profile-card-icon">📊</span><span class="profile-card-label">함께한 시간 <span class="profile-card-label-chevron" aria-hidden="true">›</span></span></span>
@@ -3303,7 +3040,7 @@ const introVoucherCardHtml = _introVoucher
 
       } else if (type === 'records') {
         _trackPvOnce('my-board-records');
-        _openSubSheet('기록 보드', _recordInnerHtml, subBody => _bindRecordSubsheet(subBody, { _getGameKeyById, _allPhotoData, _PHOTO_SHOW, readOnly }), 'profile-subsheet-body--records', bodyEl => { _recordInnerHtml = bodyEl.innerHTML; }); // 뒤로가기 시 현재 상태 스냅샷(재진입 유지)
+        recordBoard.open(_openSubSheet);
 
 
       } else if (type === 'usage') {

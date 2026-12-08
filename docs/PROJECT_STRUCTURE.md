@@ -277,7 +277,7 @@ assets/js/
 ├── kakao-auth.js               # 카카오 로그인/로그아웃, 프로필 패널, 알림, 교환권
 │                               # (window.getKakaoUser / openProfilePanel 노출)
 ├── profile-board.js            # 프로필 본문·카드 요약 렌더링. kakao-auth.js 앞에서 로드
-├── profile-panel.js            # 내 보드 데이터 조회, 하위 보드 외곽과 닫기, 모임원 탐색. kakao-auth.js 앞에서 로드
+├── profile-panel.js            # 내 보드 데이터 조회, 하위 보드 외곽과 닫기, 모임원 탐색, 기록 보드. kakao-auth.js 앞에서 로드
 │                               # day-detail.js + member-analytics.js를 자기경로 동적 로드(모든 페이지)
 │                               # 오너가 남의 보드 열면 「회원 분석」 오너 섹션(_renderAdminMemberBoard, P4)
 ├── member-analytics.js         # 관리자 「한 사람」 집계 단일 소스(window.MemberAnalytics, P4)

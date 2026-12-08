@@ -57,7 +57,7 @@ const ALLOW = [
   { file: 'supabase-client.js', why: '정본 자신' },
   { file: 'play-records-utils.js', needle: "replace(/\"/g, '&quot;')", why: '속성 전용 이스케이퍼(&와 "만) — <>를 건드리지 않는 것이 의도' },
   { file: 'game-sheet.js', needle: 'JSON.stringify(allPhotos)', why: 'data-urls 속성에 넣는 JSON — & " 만 처리하는 별도 규칙' },
-  { file: 'kakao-auth.js', needle: '_escC', why: '&와 <만 처리하는 축약 이스케이퍼(별건)' },
+  { file: 'profile-panel.js', needle: '_escC', why: '기록 보드 사진 캡션에서 &와 <만 처리하는 부분 이스케이퍼' },
   { file: 'game-sheet.js', needle: "String(u.nickname || '(알 수 없음)')", why: '&와 <만 처리하는 부분 이스케이프(별건)' },
 ];
 

@@ -366,6 +366,17 @@ async function verifyNavigation(context) {
     ['26.12.07(월)', '26.12.05(토)', '26.12.02(수)', '26.12.01(화)']);
   assert.deepEqual(await recordsBoard.locator('.record-photo-thumb').evaluateAll(imgs => imgs.map(img => img.getAttribute('src').split('/').at(-1))),
     ['heavy_strategy.webp', 'light_family.webp']);
+  const reviewGroup = recordsBoard.locator('.profile-activity-group--review');
+  const expandedReview = reviewGroup.getByText('늦게 등록한 플레이 후기', { exact: true });
+  assert.ok(!(await expandedReview.isVisible()));
+  await reviewGroup.getByRole('button', { name: '전체보기 ▼' }).click();
+  await expandedReview.waitFor();
+  await recordsBoard.locator('.profile-subsheet-back').click();
+  await recordsBoard.waitFor({ state: 'detached' });
+  await recordsBoardPage.locator('#profilePanel [data-subsheet="records"]').click();
+  await expandedReview.waitFor();
+  await reviewGroup.getByRole('button', { name: '접기 ▲' }).click();
+  await expandedReview.waitFor({ state: 'hidden' });
   await recordsBoard.locator('.record-photo-thumb').first().click();
   await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07\(월\)/).waitFor();
   await recordsBoardPage.reload();

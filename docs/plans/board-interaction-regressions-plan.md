@@ -19,7 +19,7 @@
 
 - `docs/DESIGN_RULES.md` §9
 - `docs/PROJECT_STRUCTURE.md` §2-A
-- `assets/js/kakao-auth.js` — 기록 보드 토글·board iframe
+- `assets/js/profile-panel.js` — 기록 보드 토글과 상태 보관. board iframe 진입은 `assets/js/kakao-auth.js`
 - `assets/js/index-page.js` — 미리보기 focus·모달
 - `assets/js/game-reviews.js` — 아코디언 보정
 - `assets/css/style.css` — sticky·modal·sheet 규칙
