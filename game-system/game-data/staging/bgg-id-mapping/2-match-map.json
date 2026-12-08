@@ -4459,5 +4459,14 @@
   "숨겨진 이야기 H": {
     "status": "no-bgg",
     "ownedName": "숨겨진 이야기 H"
+  },
+  "축구게임": {
+    "status": "no-bgg",
+    "ownedName": "축구게임"
+  },
+  "숲속의여우듀엣": {
+    "status": "forced",
+    "bggId": "288169",
+    "ownedName": "숲속의여우듀엣"
   }
 }

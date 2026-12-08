@@ -13462,5 +13462,33 @@
     "recommendedPlayers": [
       4
     ]
+  },
+  {
+    "id": "축구게임",
+    "ownedName": "축구게임",
+    "titleEn": "",
+    "bggId": null,
+    "matchStatus": "no-bgg",
+    "status": "pending-cache",
+    "location": "",
+    "difficulty": null,
+    "difficultyWeight": 0,
+    "rating": null,
+    "bestPlayers": [],
+    "recommendedPlayers": []
+  },
+  {
+    "id": "숲속의여우듀엣",
+    "ownedName": "숲속의여우듀엣",
+    "titleEn": "",
+    "bggId": "288169",
+    "matchStatus": "forced",
+    "status": "pending-cache",
+    "location": "",
+    "difficulty": null,
+    "difficultyWeight": 0,
+    "rating": null,
+    "bestPlayers": [],
+    "recommendedPlayers": []
   }
 ]

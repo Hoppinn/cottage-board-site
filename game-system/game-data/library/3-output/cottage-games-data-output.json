@@ -88027,5 +88027,151 @@
       "boardId": "숨겨진-이야기-H"
     },
     "abbr": "숨겨"
+  },
+  "축구게임": {
+    "id": "축구게임",
+    "title": {
+      "display": "축구게임",
+      "owned": "축구게임",
+      "bgg": ""
+    },
+    "bgg": {
+      "id": "",
+      "matchStatus": "no-bgg",
+      "year": "",
+      "rating": 0,
+      "weight": 0,
+      "minPlayers": 0,
+      "maxPlayers": 0,
+      "bestPlayers": [],
+      "recommendedPlayers": [],
+      "notRecommendedPlayers": [],
+      "playingTime": 0,
+      "minPlayTime": 0,
+      "maxPlayTime": 0,
+      "categories": [],
+      "categoriesKo": [],
+      "mechanics": [],
+      "mechanicsKo": [],
+      "designers": [],
+      "description": "",
+      "descriptionKo": ""
+    },
+    "cottage": {
+      "status": "active",
+      "shelfGroupId": "",
+      "shelfLabel": "-",
+      "shelfFullLabel": "-",
+      "difficultyId": "",
+      "difficultyWeight": 0,
+      "moodTags": [],
+      "playTags": [],
+      "situationTags": [],
+      "interactionTags": [],
+      "relationshipTags": [],
+      "manualTags": [],
+      "autoTags": [],
+      "displayTags": [],
+      "summaryKo": "",
+      "comment": {
+        "text": "",
+        "source": "none"
+      },
+      "ruleSummary": {
+        "text": "",
+        "source": "none"
+      },
+      "recommendPoint": {
+        "text": "",
+        "source": "none"
+      },
+      "caution": "",
+      "youtubeUrl": ""
+    },
+    "images": {
+      "main": "",
+      "thumbnail": "",
+      "source": "none",
+      "type": "jpg"
+    },
+    "community": {
+      "reviewEnabled": true,
+      "ratingEnabled": true,
+      "boardId": "축구게임"
+    },
+    "abbr": "축구"
+  },
+  "숲속의여우듀엣": {
+    "id": "숲속의여우듀엣",
+    "title": {
+      "display": "숲속의여우듀엣",
+      "owned": "숲속의여우듀엣",
+      "bgg": ""
+    },
+    "bgg": {
+      "id": "288169",
+      "matchStatus": "forced",
+      "year": "",
+      "rating": 0,
+      "weight": 0,
+      "minPlayers": 0,
+      "maxPlayers": 0,
+      "bestPlayers": [],
+      "recommendedPlayers": [],
+      "notRecommendedPlayers": [],
+      "playingTime": 0,
+      "minPlayTime": 0,
+      "maxPlayTime": 0,
+      "categories": [],
+      "categoriesKo": [],
+      "mechanics": [],
+      "mechanicsKo": [],
+      "designers": [],
+      "description": "",
+      "descriptionKo": ""
+    },
+    "cottage": {
+      "status": "active",
+      "shelfGroupId": "",
+      "shelfLabel": "-",
+      "shelfFullLabel": "-",
+      "difficultyId": "",
+      "difficultyWeight": 0,
+      "moodTags": [],
+      "playTags": [],
+      "situationTags": [],
+      "interactionTags": [],
+      "relationshipTags": [],
+      "manualTags": [],
+      "autoTags": [],
+      "displayTags": [],
+      "summaryKo": "",
+      "comment": {
+        "text": "",
+        "source": "none"
+      },
+      "ruleSummary": {
+        "text": "",
+        "source": "none"
+      },
+      "recommendPoint": {
+        "text": "",
+        "source": "none"
+      },
+      "caution": "",
+      "youtubeUrl": ""
+    },
+    "images": {
+      "main": "",
+      "thumbnail": "",
+      "source": "none",
+      "type": "jpg"
+    },
+    "community": {
+      "reviewEnabled": true,
+      "ratingEnabled": true,
+      "boardId": "숲속의여우듀엣"
+    },
+    "abbr": "숲속"
   }
 }
