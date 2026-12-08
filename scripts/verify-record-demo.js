@@ -1280,13 +1280,19 @@ async function main() {
         }
         return getStats.apply(db, args);
       };
+      const getProfile = db.getProfileBoardData;
+      db.getProfileBoardData = async (...args) => {
+        if (String(args[0]) === '703' && !window.memberProfileReleased) {
+          await new Promise(resolve => { window.releaseMemberProfile = resolve; });
+        }
+        return getProfile.apply(db, args);
+      };
     });
     await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await membersPage.waitForFunction(() => typeof window.releaseMemberStats === 'function');
-    assert.ok(await dragPreview.getByText('수야의 소개', { exact: true }).isVisible());
-    assert.equal(await membersPage.locator('#profilePanel .profile-panel-loading').count(), 0);
-    await membersPage.evaluate(() => window.releaseMemberStats());
     await profileBody.getByText('수야의 소개', { exact: true }).waitFor();
+    assert.ok(await nextMember.isEnabled());
+    assert.equal(await dragPreview.count(), 0);
     await membersPage.mouse.move(point.x, point.y);
     await membersPage.mouse.down();
     await membersPage.mouse.move(point.x + 30, point.y, { steps: 3 });
@@ -1298,6 +1304,14 @@ async function main() {
     await membersPage.mouse.down();
     await membersPage.mouse.move(point.x - 125, point.y, { steps: 5 });
     await membersPage.mouse.up();
+    await profile.locator('.profile-subsheet-box > .profile-subsheet-header')
+      .getByText('베르디', { exact: true }).waitFor();
+    assert.ok(await nextMember.isEnabled());
+    await membersPage.evaluate(() => {
+      window.releaseMemberStats();
+      window.memberProfileReleased = true;
+      window.releaseMemberProfile();
+    });
     await profileBody.getByText('베르디의 소개', { exact: true }).waitFor();
     await nextMember.click();
     await profile.getByText('린내의 소개', { exact: true }).waitFor();

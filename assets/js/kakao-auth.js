@@ -2130,7 +2130,7 @@ function _requestAncestorProfilePanel(autoSubsheet, opts) {
 }
 
 async function openProfilePanel(autoSubsheet = null, options = {}) {
-  const { profileNavigationFrom, ...opts } = options;
+  const { profileNavigationFrom, prefetchedProfile, ...opts } = options;
   // Phase C: userId 파라미터화 + 읽기전용 모드. readOnly면 대상 유저(userId)의 공개 보드를
   // 편집 컨트롤 없이 표시(비공개 섹션=알림·교환권·함께한 시간 제외). 편집 컨트롤 HTML은 _ro()로 생략.
   // backTo: 진입 직전 화면으로 돌아갈 경로. 있으면 패널 헤더에 뒤로가기가 생긴다.
@@ -2150,16 +2150,16 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   // 패널 제목이 "회원"으로 뜨고, getUserPlayedGames/getUserParticipationCount 등
   // nickname 기반 집계(게임도감·참여횟수)가 본인이 작성 안 한 태그 참여 기록을 못 잡아
   // 0으로 보이는 원인이었다(2026-07-28 실사용 중 발견). DB에서 채워 넣는다.
-  if (readOnly && !user.nickname) {
+  if (readOnly && !user.nickname && !profileNavigationFrom) {
     const snap = await window.CottageDB?.getProfileSnapshot?.(user.id);
     if (snap?.nickname) user.nickname = snap.nickname;
   }
   // member_intros.nickname은 모임원 카드와 같은 공개 표시명 정본이다. 대상의 stable user_id로
   // 먼저 읽어 profiles의 카카오명/실명이 공개 제목이나 participant 집계를 덮지 않게 한다.
-  const meetingProfilePromise = (window.CottageDB?.getProfileBoardData?.(String(user.id))
+  const readProfile = () => (window.CottageDB?.getProfileBoardData?.(String(user.id))
     || window.CottageDB?.getMeetingProfile?.(String(user.id))
     || Promise.resolve(null)).catch(() => null);
-  const canonicalProfile = await meetingProfilePromise;
+  const canonicalProfile = profileNavigationFrom ? prefetchedProfile?.data : await readProfile();
   if (profileNavigationFrom && !profileNavigationFrom.isConnected) return;
   if (readOnly && canonicalProfile?.nickname) user.nickname = canonicalProfile.nickname;
   // 편집 컨트롤 HTML 생략 헬퍼 (읽기전용이면 '' 반환)
@@ -2302,6 +2302,401 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     else if (backTo.type === 'panel') openProfilePanel(backTo.autoSubsheet || null, backTo.opts || {});
   });
 
+  const body = panel.querySelector('.profile-panel-body');
+  let allBioSuggestions = [];
+  let _repIdentityHtml = `<span class="profile-panel-avatar-wrap">${opts.avatarPath
+    ? `<img class="profile-panel-avatar" src="${escH(opts.avatarPath)}" alt="">`
+    : '<span class="profile-panel-avatar profile-panel-avatar--empty">🐾</span>'}</span>`;
+
+  // 프로필 보드(레거시 내부 키 taste 유지)
+  const _BIO_PREDEFINED = ['전략게임을 좋아해요', '가벼운 파티게임 선호해요', '협력게임 팬이에요', '무거운 유로게임 마니아', '보드게임 처음 시작했어요', '코티지보드 단골이에요', '새로 해보는 게임이 좋아요', '한 게임을 진득하게 파는 걸 좋아해요', '전략을 분석하는 게 좋아요', '창의적인 플레이가 좋아요', '함께 교류하는 걸 좋아해요'];
+  const _INTRO_FREQUENCY_LABELS = ['몇 달에 1회 이하','월 1회','월 2~3회','주 1회','주 2회','주 3회','주 4회 이상'];
+  const _INTRO_COMPANION_LABELS = { friends:'친구·지인', partner:'연인·배우자', family:'가족', boardgame_group:'보드게임 모임·동호회', various:'상황에 따라 다양함' };
+  const _INTRO_DAY_LABELS = { mon:'월', tue:'화', wed:'수', thu:'목', fri:'금', sat:'토', sun:'일', flexible:'유동적' };
+  const _INTRO_GAME_TYPE_LABELS = { party:'파티·친목', mystery:'추리·미스터리', strategy:'전략·유로', thematic:'테마·몰입', cooperative:'협력', social_deduction:'마피아·블러핑', card_deckbuilding:'카드·덱빌딩', puzzle_abstract:'퍼즐·추상', campaign_legacy:'캠페인·레거시', any:'장르 무관' };
+  const _INTRO_JOIN_SOURCE_LABELS = { store_visit:'매장 방문', friend_referral:'지인 추천', cottage_homepage:'코티지 홈페이지', open_chat_search:'오픈카톡 검색', daangn:'당근 동호회·광고', naver_place:'네이버(플레이스) 검색', social_media:'인스타그램·기타 SNS' };
+  const _INTRO_DEPTH_OPTIONS = { intro:{name:'입문 · 추천',start:1,end:1.5}, light:{name:'라이트 · 패밀리',start:1.5,end:2.5}, strategy:{name:'전략 · 매니아',start:2.5,end:3.5}, hardcore:{name:'하드코어',start:3.5,end:5} };
+  const _formatDepthRanges = values => {
+    const ordered = ['intro','light','strategy','hardcore'].filter(code => (values || []).includes(code));
+    const groups = []; ordered.forEach(code => { const item = _INTRO_DEPTH_OPTIONS[code]; const last = groups.at(-1); if (last && last.end === item.start) last.end = item.end; else groups.push({start:item.start,end:item.end}); });
+    return groups.map(group => `${group.start.toFixed(1)}~${group.end.toFixed(1)}`).join(' · ');
+  };
+  const _depthNames = values => (values || []).map(code => _INTRO_DEPTH_OPTIONS[code]?.name).filter(Boolean).join(' · ');
+  const _formatPrimaryDepthNames = values => {
+    const ordered = ['intro','light','strategy','hardcore'].filter(code => (values || []).includes(code));
+    if (ordered.length <= 1) return _depthNames(ordered);
+    return ordered.map(code => ({ intro:'입문', light:'라이트', strategy:'매니아', hardcore:'하드코어' })[code]).join(' · ');
+  };
+  const _INTRO_CLOCKTOWER_LABELS = { love:'매우 좋아함', interested:'기회가 되면 참여하고 싶음', curious:'아직 모르지만 해보고 싶음', not_preferred:'별로 선호하지 않음', no:'참여하고 싶지 않음' };
+  const _INTRO_DAY_LABELS_EXTENDED = { ..._INTRO_DAY_LABELS, holiday:'공휴일' };
+  const _introLabels = (values, map) => (values || []).map(value => map[value] || value).join(', ');
+  // ── 취향·모임 보드 공용 데이터 (R10b: 진입 시 DB 재조회 = 단일 소스) ────────────
+  // 두 보드는 좋아요·궁금해요·한줄소개·피하는유형·룰설명을 똑같이 보여준다. 예전엔 각자
+  // 사본을 들고 있어 한쪽 편집이 반대편에 새로고침 전까지 안 보였다(크로스보드 stale).
+  // 이제 서브시트에 들어갈 때마다 getMeetingProfile 하나를 다시 읽어 양쪽에 넘긴다.
+  const _emptyBoardData = { bio: '', nickname: '', location: '', joinSources: [], gameTypeRange: [], avoidGameTypes: [], gameDepthRange: [], avoidGameDepths: [], available: '', travelRange: '', meetingStyle: [], companionTypes: [], averagePlayFrequency: null, possibleFrequencyMin: null, possibleFrequencyMax: null, desiredFrequencyMin: null, desiredFrequencyMax: null, availableDays: [], availableTimes: [], preferredGameTypes: [], preferredGameDepths: [], hardestGames: [], clocktowerPreference: '', expectation: '', questionnaireCompletedAt: null, likedGames: [], curiousGames: [], ruleGames: [] };
+  // 재조회하는 동안 잠깐 보이는 자리(모임보드가 이미 쓰던 클래스 재사용 — 신규 CSS 없음)
+  const _SUBSHEET_LOADING_HTML = '<p class="taste-game-empty">불러오는 중…</p>';
+  let _boardData = canonicalProfile || _emptyBoardData; // 패널 오픈 시 값이 최초의 '직전 값'
+  let incomingProfile = prefetchedProfile;
+  async function _refreshBoardData() {
+    const mp = await (window.CottageDB?.getProfileBoardData?.(String(user.id)) || window.CottageDB?.getMeetingProfile?.(String(user.id)) || Promise.resolve(null))
+      .catch(e => { console.error('[openProfilePanel:_refreshBoardData]', e); return null; });
+    // 성공했을 때만 교체 — 재조회가 실패해도 보고 있던 목록이 빈 목록으로 덮이지 않는다.
+    // (쿼리 오류는 getMeetingProfile 내부에서 console.error로 울린다)
+    if (mp) _boardData = mp;
+    return _boardData;
+  }
+  // 룰 설명 가능(can_explain_rules) — 취향·모임 보드 공유(meeting_game_prefs). game_id는 슬러그.
+  const _makeRuleSet = d => new Set((d?.ruleGames || []).map(g => g.game_id ? `id:${g.game_id}` : `cn:${g.custom_name || ''}`));
+  const _bioTagsOf = d => (d?.bio ? d.bio.split(',').map(t => t.trim()).filter(Boolean) : []);
+  // 취향보드에서 '비선호 유형 수정 →'으로 들어왔을 때 렌더 후 스크롤할 섹션(모임보드가 세팅)
+  let _pendingTasteScrollTo = null;
+
+  // 취향보드 게임 칩 — 📖 룰설명 토글 + ✕ 삭제(모임보드와 동일 패턴, 단 원천 game_likes/curious)
+  function _buildTasteGameItems(games, ruleSet, editOnly, maxInitial = 5) {
+    if (!games.length) return '<p class="taste-game-empty">아직 추가된 게임이 없어요</p>';
+    const renderItem = g => {
+      const _gd = g.game_id ? window.gameData?.[g.game_id] : null;
+      const name = _gd
+        ? (_gd.title?.display || _gd.title?.owned || _gd.title?.bgg || String(g.game_id))
+        : (g.custom_name || String(g.game_id || ''));
+      const thumb = _gd?.images?.thumbnail
+        ? `<img class="taste-game-thumb" src="${escH(_gd.images.thumbnail)}" alt="">`
+        : `<span class="taste-game-thumb-empty"></span>`;
+      const gidAttr = g.game_id ? ` data-game-id="${g.game_id}"` : '';
+      const cnAttr = g.custom_name ? ` data-custom-name="${escH(g.custom_name)}"` : '';
+      const clickable = g.game_id ? ' taste-game-item--clickable' : '';
+      const ruleKey = g.game_id ? `id:${g.game_id}` : `cn:${g.custom_name || ''}`;
+      const ruleOn = ruleSet?.has(ruleKey) ? ' is-on' : '';
+      return `<div class="taste-game-item${clickable}"${gidAttr}${cnAttr}>${thumb}<span class="taste-game-name">${escH(name)}</span>${editOnly(`<button class="mb-rule-btn${ruleOn}" type="button" title="룰 설명 가능">📖</button>`)}${editOnly('<button class="taste-game-del" type="button" title="삭제">✕</button>')}</div>`;
+    };
+    if (games.length <= maxInitial) return games.map(renderItem).join('');
+    return `${games.slice(0, maxInitial).map(renderItem).join('')}<div class="taste-game-more-wrap" hidden>${games.slice(maxInitial).map(renderItem).join('')}</div>`;
+  }
+
+  const _profileGameName = game => {
+    const gameId = game?.game_id || game?.gameId || null;
+    const gd = gameId ? window.gameData?.[gameId] : null;
+    return gd ? (gd.title?.display || gd.title?.owned || gd.title?.bgg || String(gameId))
+      : (game?.custom_name || game?.customName || String(gameId || ''));
+  };
+  const _profileInfoRowHtml = (label, value) => `<div class="profile-info-row"><span class="profile-info-label">${label}</span><span class="profile-info-value${value ? '' : ' is-empty'}">${value ? escH(value) : '미입력'}</span></div>`;
+  const _buildHardestGamesHtml = (games, editOnly) => {
+    if (!games.length) return `<p class="profile-hardest-empty">${editOnly('해본 게임 중 어려웠던 게임을 추가해보세요') || '등록된 게임이 없어요'}</p>`;
+    return games.map(game => {
+      const name = _profileGameName(game);
+      const gameId = game.game_id || '';
+      const customName = game.custom_name || '';
+      return `<div class="profile-hardest-item" data-game-id="${escH(gameId)}" data-custom-name="${escH(customName)}">
+        <span class="profile-hardest-order">${Number(game.sort_order) || ''}</span>
+        <span class="profile-hardest-name">${escH(name)}</span>
+        ${editOnly('<button class="profile-hardest-remove" type="button" title="삭제">✕</button>')}
+      </div>`;
+    }).join('');
+  };
+
+  // 내 프로필 보드 정본: 최신 데이터 전체를 3단 게임 취향까지 읽기 전용으로 보여준다.
+  function _buildProfileBoardInnerHtml(d, preview = false) {
+    const editOnly = preview ? () => '' : _ro;
+    const _ruleSet = _makeRuleSet(d);
+    const likedGames = d.likedGames || [];
+    const curiousGames = d.curiousGames || [];
+    const _gameRangeNames = values => (values || []).includes('any')
+      ? _INTRO_GAME_TYPE_LABELS.any
+      : _introLabels(values, _INTRO_GAME_TYPE_LABELS);
+    const _profileTier = (label, value, range = '') => `
+      <div class="profile-taste-tier">
+        <span class="profile-taste-tier-label">${label}</span>
+        <span class="profile-taste-tier-value${value ? '' : ' is-empty'}">${value ? escH(value) : '미입력'}${range ? `<small>${escH(range)}</small>` : ''}</span>
+      </div>`;
+    const hardestGames = d.hardestGames || [];
+    const availableStructured = window.CottageDB?.formatMemberIntroAvailability?.(d.availableDays, d.availableTimes) || [
+      _introLabels(d.availableDays, _INTRO_DAY_LABELS_EXTENDED),
+      window.CottageDB?.formatMemberIntroTimes?.(d.availableTimes) || _introLabels(d.availableTimes, {}),
+    ].filter(Boolean).join(' · ');
+    const usualStructured = window.CottageDB?.formatMemberIntroAvailability?.(d.usualPlayDays, d.usualPlayTimes) || [
+      _introLabels(d.usualPlayDays, _INTRO_DAY_LABELS_EXTENDED),
+      window.CottageDB?.formatMemberIntroTimes?.(d.usualPlayTimes) || _introLabels(d.usualPlayTimes, {}),
+    ].filter(Boolean).join(' · ');
+    const avoidTypes = d.avoidGameTypes || [];
+    const avoidDepths = d.avoidGameDepths || [];
+    return `
+    ${d.expectation
+      ? `<section class="profile-info-section profile-expectation-section">
+      <div class="profile-main-title">코티지에서 함께 게임할 때</div>
+      <p class="profile-expectation-text">${escH(d.expectation)}</p>
+    </section>`
+      : (editOnly(`<section class="profile-info-section profile-expectation-section">
+      <div class="profile-main-title">코티지에서 함께 게임할 때</div>
+      <p class="profile-info-value is-empty">아직 작성하지 않았어요</p>
+    </section>`))}
+    <section class="profile-info-section profile-usual-play-section">
+      <div class="profile-main-title">평소 플레이</div>
+      <div class="profile-info-list">
+        ${_profileInfoRowHtml('평균 플레이 빈도', d.averagePlayFrequency != null ? _INTRO_FREQUENCY_LABELS[d.averagePlayFrequency] : '')}
+        ${_profileInfoRowHtml('주로 함께하는 사람', _introLabels(d.companionTypes, _INTRO_COMPANION_LABELS))}
+        ${_profileInfoRowHtml('주로 플레이하는 때', usualStructured)}
+        ${_profileInfoRowHtml('거주 지역', d.location || '')}
+        ${_profileInfoRowHtml('가입 경로', _introLabels(d.joinSources, _INTRO_JOIN_SOURCE_LABELS))}
+      </div>
+    </section>
+    <section class="profile-info-section profile-meeting-play-section">
+      <div class="profile-main-title">모임 참여 페이스</div>
+      <div class="profile-info-list">
+        ${_profileInfoRowHtml('참여 가능 빈도', _introFrequencyRange(d.possibleFrequencyMin, d.possibleFrequencyMax))}
+        ${_profileInfoRowHtml('원하는 참여 빈도', _introFrequencyRange(d.desiredFrequencyMin, d.desiredFrequencyMax))}
+        ${_profileInfoRowHtml('참여 가능한 때', availableStructured || d.available || '')}
+      </div>
+    </section>
+    <section class="profile-info-section profile-taste-section">
+      <div class="profile-main-title">게임 취향</div>
+      <div class="profile-taste-group">
+        <div class="profile-taste-subtitle">게임 유형</div>
+        ${_profileTier('주 취향', _introLabels(d.preferredGameTypes, _INTRO_GAME_TYPE_LABELS))}
+        ${_profileTier('즐기는 범위', _gameRangeNames(d.gameTypeRange))}
+        ${_profileTier('꺼림 유형', avoidTypes.includes('none') ? '없음' : _introLabels(avoidTypes, {}))}
+      </div>
+      <div class="profile-taste-group">
+        <div class="profile-taste-subtitle">게임 난이도</div>
+        ${_profileTier('주 난이도', _formatPrimaryDepthNames(d.preferredGameDepths), _formatDepthRanges(d.preferredGameDepths))}
+        ${_profileTier('즐기는 범위', _formatPrimaryDepthNames(d.gameDepthRange), _formatDepthRanges(d.gameDepthRange))}
+        ${_profileTier('꺼림 난이도', avoidDepths.length ? _depthNames(avoidDepths) : '없음', _formatDepthRanges(avoidDepths))}
+      </div>
+      ${d.clocktowerPreference ? `<div class="profile-taste-clocktower">${_profileInfoRowHtml('시계탑 선호', _INTRO_CLOCKTOWER_LABELS[d.clocktowerPreference] || d.clocktowerPreference)}</div>` : ''}
+      </div>
+      <div class="profile-taste-subsection profile-taste-hardest-block">
+      <div class="profile-experience-block">
+      <div class="profile-experience-head"><span>가장 어려웠던 게임</span></div>
+        <div class="profile-hardest-list">${_buildHardestGamesHtml(hardestGames, editOnly)}</div>
+        <p class="profile-experience-hint">실제로 플레이해본 범위를 보여줘요.</p>
+      </div>
+      </div>
+    <div class="taste-game-section profile-taste-games-section">
+      <div class="profile-taste-subtitle profile-taste-games-header"><span>❤️ 좋아하는 게임 <span class="taste-count" id="tastelikedCount">${likedGames.length}개</span></span> ${editOnly('<button class="taste-add-btn taste-add-btn--inline" id="tastelikedAddBtn" type="button">+ 게임 추가</button>')}${likedGames.length > 5 ? '<button class="taste-more-btn" data-taste-list="tastelikedList" type="button">전체보기 ▼</button>' : ''}</div>
+      <div class="taste-game-list" id="tastelikedList">${_buildTasteGameItems(likedGames, _ruleSet, editOnly)}</div>
+    </div>
+    <div class="taste-game-section">
+      <div class="profile-taste-subtitle profile-taste-games-header"><span>👀 해보고 싶은 게임 <span class="taste-count" id="tastecuriousCount">${curiousGames.length}개</span></span> ${editOnly('<button class="taste-add-btn taste-add-btn--inline" id="tastecuriousAddBtn" type="button">+ 게임 추가</button>')}${curiousGames.length > 5 ? '<button class="taste-more-btn" data-taste-list="tastecuriousList" type="button">전체보기 ▼</button>' : ''}</div>
+      <div class="taste-game-list" id="tastecuriousList">${_buildTasteGameItems(curiousGames, _ruleSet, editOnly)}</div>
+    </div>
+    </section>
+    <div class="profile-board-action-row">
+      ${editOnly(`<button class="profile-board-edit-link" data-board-frame-src="/pages/club/club-intro.html?embed=1&wizard=1#embed=1&wizard=1" data-board-frame-title="${d.questionnaireCompletedAt ? '프로필 수정' : '프로필 작성'}" data-board-frame-wizard="true" data-board-frame-wizard-presentation="parent-surface" type="button">${d.questionnaireCompletedAt ? '프로필 수정' : '프로필 작성'}</button>`)}
+      <a class="profile-board-page-link" href="/pages/club/club-intro.html">모임원 프로필 페이지 &gt;</a>
+    </div>`;
+  }
+  const _introFrequencyRange = (min, max) => {
+    if (min == null || max == null) return '';
+    return min === max ? _INTRO_FREQUENCY_LABELS[min] : `${_INTRO_FREQUENCY_LABELS[min]} ~ ${_INTRO_FREQUENCY_LABELS[max]}`;
+  };
+
+  // 프로필 보드 미리보기 카드 요약: 주 취향만 빠르게 확인한다. 예전엔 패널 오픈 시 1회 문자열이라 서브시트에서 게임을 추가해도
+  // 카드는 옛 개수 그대로였다(들어가면 4개, 나오면 3개). 이제 _boardData(취향·모임 공용
+  // 단일 소스)를 받는 함수이고, 변경이 일어난 자리에서 _syncTasteCard()로 다시 그린다.
+  const _profileCardDetailRowHtml = (label, value) => value
+    ? `<span class="profile-card-detail-row"><b>${escH(label)}:</b> <span class="profile-card-detail-value">${escH(value)}</span></span>`
+    : '';
+  const _tasteCardSummaryHtml = (d) => {
+    const types = (d.preferredGameTypes || []).map(value => _INTRO_GAME_TYPE_LABELS[value] || value);
+    const depthLabel = _formatPrimaryDepthNames(d.preferredGameDepths);
+    const possibleFrequency = _introFrequencyRange(d.possibleFrequencyMin, d.possibleFrequencyMax);
+    const available = window.CottageDB?.formatMemberIntroAvailability?.(d.availableDays, d.availableTimes)
+      || [_introLabels(d.availableDays, _INTRO_DAY_LABELS_EXTENDED), window.CottageDB?.formatMemberIntroTimes?.(d.availableTimes)].filter(Boolean).join(' · ')
+      || d.available
+      || '';
+    const bio = d.expectation || d.bio || '';
+    return `${bio ? `<span class="profile-card-bio-row">${escH(bio)}</span>` : ''}
+      ${(types.length || depthLabel) ? `<span class="profile-card-summary-group profile-card-summary-group--taste">${_profileCardDetailRowHtml('주 취향', types.join(' · '))}${_profileCardDetailRowHtml('주 난이도', depthLabel)}</span>` : ''}
+      ${(possibleFrequency || available) ? `<span class="profile-card-summary-group profile-card-summary-group--meeting">${_profileCardDetailRowHtml('참여 가능 빈도', possibleFrequency)}${_profileCardDetailRowHtml('참여 가능한 때', available)}</span>` : ''}
+      <span class="profile-card-games-row">좋아하는 게임 ${(d.likedGames || []).length} · 해보고 싶은 게임 ${(d.curiousGames || []).length}</span>`;
+  };
+  const _syncTasteCard = () => {
+    const el = body.querySelector('.profile-card[data-subsheet="taste"] .profile-card-summary');
+    if (el) el.innerHTML = _tasteCardSummaryHtml(_boardData);
+  };
+  // ── 서브시트 헬퍼 ──────────────────────────────────────────────
+  // backTo: {label, onClick} — 지정하면 뒤로가기가 패널 메인이 아니라 그 자리(예: 알림
+  // 목록)로 돌아간다. R10c 패턴(openOtherMeetingSheet의 backTo)을 _openSubSheet 자체에도
+  // 들여온 것 — 지금까지는 서브시트에서 또 다른 서브시트를 열면(수집 보드 등) "온 곳"이
+  // 사라지고 무조건 "{닉네임}의 {보드}"로만 돌아갔다(2026-08-02 사용자 지적 — 알림에서
+  // 업적 클릭 → 수집 보드로 갔는데 뒤로가기가 알림이 아니라 내 보드였음).
+  function _openSubSheet(title, contentHtml, afterRender, bodyClass = '', onLeave = null, backTo = null) {
+    document.getElementById('profileSubSheet')?._closeStackChild?.();
+    const previousAriaHidden = panel.getAttribute('aria-hidden');
+    panel.classList.add('is-stack-inactive');
+    panel.setAttribute('aria-hidden', 'true');
+    panel.inert = true;
+    panel.setAttribute('inert', '');
+    const restorePanel = () => {
+      panel.inert = false;
+      panel.removeAttribute('inert');
+      panel.classList.remove('is-stack-inactive');
+      if (previousAriaHidden === null) panel.removeAttribute('aria-hidden');
+      else panel.setAttribute('aria-hidden', previousAriaHidden);
+    };
+    const sub = document.createElement('div');
+    sub.id = 'profileSubSheet';
+    sub.className = 'profile-subsheet profile-subsheet--stack-child' + (readOnly ? ' profile-subsheet--readonly' : '');
+    if (panel.dataset.uiBackdropOwner === 'owner') sub.dataset.uiBackdropContext = 'inherit';
+    if (panel._presentationLocalLayer) {
+      sub.dataset.uiPresentationStack = 'profile-local-child';
+      sub.style.zIndex = String(panel._presentationLocalLayer.zIndex + 1);
+    }
+    const isBoardSubsheet = ['프로필 보드', '모임 보드', '기록 보드', '함께한 시간', '수집 보드'].includes(title);
+    const backLabel = backTo?.label || (isBoardSubsheet ? '내 보드' : `${escH(user.nickname || (readOnly ? '회원' : '손님'))}의 ${_boardLabel}`);
+    sub.innerHTML = `
+      <div class="profile-subsheet-box center-modal-shell">
+        <div class="profile-subsheet-header profile-fixed-header">
+          <button class="profile-subsheet-back profile-fixed-header-left" type="button">${isBoardSubsheet
+            ? `<span class="profile-subsheet-back-identity"><span class="profile-subsheet-back-arrow">‹</span><span class="profile-subsheet-back-avatar">${_repIdentityHtml}</span><span class="profile-subsheet-back-name">${escH(user.nickname || (readOnly ? '회원' : '손님'))}</span></span>`
+            : `‹ ${backLabel}`}</button>
+          <span class="profile-subsheet-title">${title}</span>
+          <button aria-label="닫기" class="profile-subsheet-close profile-fixed-header-close" type="button">✕</button>
+        </div>
+        <div class="profile-subsheet-body${bodyClass ? ' ' + bodyClass : ''}">${contentHtml}</div>
+      </div>`;
+    document.body.appendChild(sub);
+    // 서브시트를 패널로 되돌릴 때(뒤로가기/백드롭) 현재 DOM 상태를 스냅샷 → 재진입 시 변경분 유지.
+    // (✕닫기는 패널 자체를 제거해 다음 오픈 시 DB에서 새로 읽으므로 스냅샷 불필요)
+    // onLeave가 조용히 실패하면 스냅샷이 누락돼 재진입 시 상태가 되돌아간다(개별 읽음이 이걸 의존) → 로그 필수
+    const _returnToMain = () => {
+      document.removeEventListener('keydown', _onSubKeydown, true);
+      try { onLeave?.(sub.querySelector('.profile-subsheet-body')); } catch (e) { console.error('[_openSubSheet onLeave]', e); }
+      sub.remove();
+      restorePanel();
+    };
+    const _onSubKeydown = e => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      _leaveToPanel();
+    };
+    sub._closeStackChild = _returnToMain;
+    const _leaveToPanel = () => {
+      _returnToMain();
+      if (backTo?.onClick) backTo.onClick();
+    };
+    sub.querySelector('.profile-subsheet-back').addEventListener('click', _leaveToPanel);
+    sub.querySelector('.profile-subsheet-close').addEventListener('click', _closePanel);
+    sub.addEventListener('click', e => { if (e.target === sub) _leaveToPanel(); });
+    sub.querySelector('.profile-subsheet-header').addEventListener('click', e => { if (!e.target.closest('button')) sub.querySelector('.profile-subsheet-body')?.scrollTo({top:0,behavior:'smooth'}); });
+    document.addEventListener('keydown', _onSubKeydown, true);
+    if (title === '프로필 보드' && opts.profileMembers?.length > 1) {
+      const members = opts.profileMembers;
+      const index = members.findIndex(member => member.userId === String(user.id));
+      if (index >= 0) {
+        const box = sub.querySelector('.profile-subsheet-box');
+        box.classList.add('profile-subsheet-box--member-navigation');
+        const nav = document.createElement('div');
+        nav.className = 'play-date-controls';
+        const previews = new Map();
+        const navigate = async (step, focusProfileStep = null) => {
+          const member = members[index + step];
+          if (!nav.querySelector(`[data-step="${step}"]:enabled`)) return;
+          const enabled = [...nav.querySelectorAll('button:enabled')];
+          enabled.forEach(item => { item.disabled = true; });
+          try {
+            await openProfilePanel('taste', {
+              ...opts, ...member, readOnly: String(getKakaoUser()?.id) !== member.userId,
+              focusProfileStep, profileNavigationFrom: sub, prefetchedProfile: previews.get(step),
+            });
+          } catch (error) {
+            console.error('[모임원 프로필 이동]', error);
+          } finally {
+            enabled.forEach(item => { item.disabled = false; });
+          }
+        };
+        for (const [step, label, symbol] of [[-1, '이전 모임원', '‹'], [1, '다음 모임원', '›']]) {
+          const member = members[index + step];
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'play-date-arrow';
+          button.dataset.step = step;
+          button.setAttribute('aria-label', label);
+          button.textContent = symbol;
+          button.disabled = !member;
+          if (member) {
+            button.title = member.nickname;
+            const preview = { data: null };
+            preview.request = (window.CottageDB?.getProfileBoardData?.(member.userId)
+              || window.CottageDB?.getMeetingProfile?.(member.userId)
+              || Promise.resolve(null)).catch(() => null).then(data => {
+              preview.data = data;
+              return data;
+            });
+            previews.set(step, preview);
+          }
+          button.addEventListener('click', () => navigate(step, document.activeElement === button ? step : null));
+          nav.append(button);
+        }
+        box.append(nav);
+        _bindMemberProfileSwipe(box, nav, async (incoming, step) => {
+          const member = members[index + step];
+          const name = incoming.querySelector('.profile-subsheet-back-name');
+          const previewBody = incoming.querySelector('.profile-subsheet-body');
+          name.textContent = member.nickname;
+          incoming.querySelector('.profile-panel-avatar-wrap').innerHTML = member.avatarPath
+            ? `<img class="profile-panel-avatar" src="${escH(member.avatarPath)}" alt="">`
+            : '<span class="profile-panel-avatar profile-panel-avatar--empty">🐾</span>';
+          previewBody.innerHTML = _SUBSHEET_LOADING_HTML;
+          const data = await previews.get(step).request;
+          if (!incoming.isConnected) return;
+          name.textContent = data?.nickname || member.nickname;
+          previewBody.innerHTML = data
+            ? _buildProfileBoardInnerHtml(data, true)
+            : '<p class="taste-game-empty">프로필을 불러오지 못했어요.</p>';
+          previewBody.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+        }, navigate);
+        if (opts.focusProfileStep) {
+          (nav.querySelector(`[data-step="${opts.focusProfileStep}"]:enabled`) || nav.querySelector('button:enabled'))
+            ?.focus({ preventScroll: true });
+        }
+      }
+    }
+    if (afterRender) afterRender(sub.querySelector('.profile-subsheet-body'));
+  }
+
+  function _openTasteSubsheet() {
+    _trackPvOnce('my-board-taste');
+    // 진입 시 DB 재조회 → 모임보드에서 뭘 바꿨든 항상 최신(R10b). 스냅샷 임시방편 제거.
+    _openSubSheet('프로필 보드', _SUBSHEET_LOADING_HTML, async subBody => {
+      const preview = incomingProfile;
+      incomingProfile = null;
+      const freshData = preview && (preview.data || await preview.request);
+      if (!subBody.isConnected) return;
+      const d = freshData ? (_boardData = freshData) : await _refreshBoardData();
+      if (!subBody.isConnected) return; // 재조회를 기다리는 사이 다른 서브시트로 떠남
+      _syncTasteCard(); // 다른 기기·탭에서 바뀐 값도 카드에 반영(재조회한 값이 곧 진실)
+      subBody.innerHTML = _buildProfileBoardInnerHtml(d);
+      _bindProfileBoardSubsheet(subBody, {
+        user, readOnly, panel, _emitLikesChanged, allBioSuggestions, _BIO_PREDEFINED, _ruleSet: _makeRuleSet(d),
+        onBioSaved: (newBio) => { _boardData.bio = newBio; _syncTasteCard(); },
+        hardestGames: d.hardestGames || [],
+        resolveGameName: _profileGameName,
+        onProfileDataSaved: patch => { Object.assign(_boardData, patch); _syncTasteCard(); },
+      });
+      // 모임보드 '비선호 유형 수정 →'으로 들어왔으면 해당 섹션으로 스크롤(렌더 후여야 좌표가 나옴)
+      if (_pendingTasteScrollTo === 'avoid') {
+        const avoidSec = subBody.querySelector('.taste-avoid-section');
+        if (avoidSec) subBody.scrollTop = avoidSec.getBoundingClientRect().top - subBody.getBoundingClientRect().top + subBody.scrollTop;
+      }
+      _pendingTasteScrollTo = null;
+    });
+  }
+
+  if (profileNavigationFrom) {
+    // 프로필 보드를 먼저 열고 그 아래 내 보드는 별도로 준비한다.
+    removeExistingPanel();
+    mountPanel();
+    _openTasteSubsheet();
+  }
+  panel._profileIntroRefresh = () => {
+    const sub = document.getElementById('profileSubSheet');
+    if (!panel.isConnected || sub?.querySelector('.profile-subsheet-title')?.textContent !== '프로필 보드') return;
+    _openTasteSubsheet();
+  };
+  window.addEventListener('cottage-profile-intro-saved', panel._profileIntroRefresh);
   if (!window.CottageDB?.getMyStats) return;
   const _sessForNotif = window._cottageSess?.get(String(user.id)) || {};
   const [_upcomingStart, _upcomingEnd] = _upcomingRange();
@@ -2309,7 +2704,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   // likedGames/curiousGames를 따로 조회하지 않는다 — getMeetingProfile이 내부에서 같은
   // getUserLikedGamesAll/getUserCuriousGamesAll를 부르므로 예전엔 같은 쿼리를 한 Promise.all에서
   // 두 번 쏘고 결과를 별도 배열로 들고 있었다. 그 중복이 크로스보드 stale의 실체였다(R10b).
-  const [stats, notifs, _codexResult, userStats, voucherBalance, voucherProducts, voucherHistory, allBioSuggestions, _upcomingCardVotes, _upcomingCardGames, _noticeAckKeys] = await Promise.all([
+  const [stats, notifs, _codexResult, userStats, voucherBalance, voucherProducts, voucherHistory, bioSuggestions, _upcomingCardVotes, _upcomingCardGames, _noticeAckKeys] = await Promise.all([
     window.CottageDB.getMyStats(String(user.id), user.nickname || null),
     // 알림·교환권은 비공개 → 읽기전용에서는 조회하지 않음(개인정보)
     readOnly ? Promise.resolve([]) : (window.CottageDB.getMyNotifications?.(String(user.id), user.nickname || null, _sessForNotif.notifSeenAt || null, _sessForNotif.newGameSeenAt || null) || Promise.resolve([])),
@@ -2324,8 +2719,8 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     // 전체공지·교환권공지 확인 여부 — 기기 간 동기화용(로컬 세션만으론 재노출됨)
     readOnly ? Promise.resolve([]) : (window.CottageDB?.getNoticeAckKeys?.(String(user.id)) || Promise.resolve([])).catch(() => []),
   ]);
-  if (!(profileNavigationFrom || panel).isConnected) return;
-  const meetingProfile = canonicalProfile;
+  if (!panel.isConnected) return;
+  allBioSuggestions = bioSuggestions;
   // 읽기전용: 대상 유저 닉네임을 stats.profile에서 확정 후 헤더 갱신
   if (readOnly && !user.nickname) {
     user.nickname = stats?.profile?.nickname || '회원';
@@ -2351,7 +2746,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     (window.CottageAchievements?.buildAchievementsSection(String(user.id), user.nickname || null, userStats, _achSeenAt) || Promise.resolve(_emptyAch)).catch(() => _emptyAch),
     (window.CottageAchievements?.buildTitleSection?.(String(user.id), _repTitleId, _visitCount, user.nickname || null, userStats, _achSeenAt) || Promise.resolve(_emptyTitle)).catch(() => _emptyTitle),
   ]);
-  if (!(profileNavigationFrom || panel).isConnected) return;
+  if (!panel.isConnected) return;
   if (!readOnly && window._cottageSess) {
     const _s = window._cottageSess.get(String(user.id));
     _s.achSeenAt = new Date().toISOString();
@@ -2723,7 +3118,6 @@ const introVoucherCardHtml = _introVoucher
 
   const voucherHtml = `<div class="profile-voucher-section"><button class="profile-voucher-toggle" type="button"><span class="profile-voucher-header">🎫 음료교환권 <span class="profile-voucher-bal-label">${voucherBalance}장 보유</span></span><span class="profile-toggle-arrow">▾</span></button><div id="profileVoucherInner" class="is-collapsed">${_buildVoucherInner(voucherBalance, voucherProducts, voucherHistory, isDevMode)}</div></div>`;
 
-  const body = panel.querySelector('.profile-panel-body');
   const sessData = window._cottageSess?.get(String(user.id)) || {};
 
   // 통계 요약줄 계산
@@ -2872,190 +3266,6 @@ const introVoucherCardHtml = _introVoucher
   // 음료교환권: voucherHtml 단독
   const _voucherInnerHtml = voucherHtml;
 
-  // 프로필 보드(레거시 내부 키 taste 유지)
-  const _BIO_PREDEFINED = ['전략게임을 좋아해요', '가벼운 파티게임 선호해요', '협력게임 팬이에요', '무거운 유로게임 마니아', '보드게임 처음 시작했어요', '코티지보드 단골이에요', '새로 해보는 게임이 좋아요', '한 게임을 진득하게 파는 걸 좋아해요', '전략을 분석하는 게 좋아요', '창의적인 플레이가 좋아요', '함께 교류하는 걸 좋아해요'];
-  const _INTRO_FREQUENCY_LABELS = ['몇 달에 1회 이하','월 1회','월 2~3회','주 1회','주 2회','주 3회','주 4회 이상'];
-  const _INTRO_COMPANION_LABELS = { friends:'친구·지인', partner:'연인·배우자', family:'가족', boardgame_group:'보드게임 모임·동호회', various:'상황에 따라 다양함' };
-  const _INTRO_DAY_LABELS = { mon:'월', tue:'화', wed:'수', thu:'목', fri:'금', sat:'토', sun:'일', flexible:'유동적' };
-  const _INTRO_GAME_TYPE_LABELS = { party:'파티·친목', mystery:'추리·미스터리', strategy:'전략·유로', thematic:'테마·몰입', cooperative:'협력', social_deduction:'마피아·블러핑', card_deckbuilding:'카드·덱빌딩', puzzle_abstract:'퍼즐·추상', campaign_legacy:'캠페인·레거시', any:'장르 무관' };
-  const _INTRO_JOIN_SOURCE_LABELS = { store_visit:'매장 방문', friend_referral:'지인 추천', cottage_homepage:'코티지 홈페이지', open_chat_search:'오픈카톡 검색', daangn:'당근 동호회·광고', naver_place:'네이버(플레이스) 검색', social_media:'인스타그램·기타 SNS' };
-  const _INTRO_DEPTH_OPTIONS = { intro:{name:'입문 · 추천',start:1,end:1.5}, light:{name:'라이트 · 패밀리',start:1.5,end:2.5}, strategy:{name:'전략 · 매니아',start:2.5,end:3.5}, hardcore:{name:'하드코어',start:3.5,end:5} };
-  const _formatDepthRanges = values => {
-    const ordered = ['intro','light','strategy','hardcore'].filter(code => (values || []).includes(code));
-    const groups = []; ordered.forEach(code => { const item = _INTRO_DEPTH_OPTIONS[code]; const last = groups.at(-1); if (last && last.end === item.start) last.end = item.end; else groups.push({start:item.start,end:item.end}); });
-    return groups.map(group => `${group.start.toFixed(1)}~${group.end.toFixed(1)}`).join(' · ');
-  };
-  const _depthNames = values => (values || []).map(code => _INTRO_DEPTH_OPTIONS[code]?.name).filter(Boolean).join(' · ');
-  const _formatPrimaryDepthNames = values => {
-    const ordered = ['intro','light','strategy','hardcore'].filter(code => (values || []).includes(code));
-    if (ordered.length <= 1) return _depthNames(ordered);
-    return ordered.map(code => ({ intro:'입문', light:'라이트', strategy:'매니아', hardcore:'하드코어' })[code]).join(' · ');
-  };
-  const _INTRO_CLOCKTOWER_LABELS = { love:'매우 좋아함', interested:'기회가 되면 참여하고 싶음', curious:'아직 모르지만 해보고 싶음', not_preferred:'별로 선호하지 않음', no:'참여하고 싶지 않음' };
-  const _INTRO_DAY_LABELS_EXTENDED = { ..._INTRO_DAY_LABELS, holiday:'공휴일' };
-  const _introLabels = (values, map) => (values || []).map(value => map[value] || value).join(', ');
-  // ── 취향·모임 보드 공용 데이터 (R10b: 진입 시 DB 재조회 = 단일 소스) ────────────
-  // 두 보드는 좋아요·궁금해요·한줄소개·피하는유형·룰설명을 똑같이 보여준다. 예전엔 각자
-  // 사본을 들고 있어 한쪽 편집이 반대편에 새로고침 전까지 안 보였다(크로스보드 stale).
-  // 이제 서브시트에 들어갈 때마다 getMeetingProfile 하나를 다시 읽어 양쪽에 넘긴다.
-  const _emptyBoardData = { bio: '', nickname: '', location: '', joinSources: [], gameTypeRange: [], avoidGameTypes: [], gameDepthRange: [], avoidGameDepths: [], available: '', travelRange: '', meetingStyle: [], companionTypes: [], averagePlayFrequency: null, possibleFrequencyMin: null, possibleFrequencyMax: null, desiredFrequencyMin: null, desiredFrequencyMax: null, availableDays: [], availableTimes: [], preferredGameTypes: [], preferredGameDepths: [], hardestGames: [], clocktowerPreference: '', expectation: '', questionnaireCompletedAt: null, likedGames: [], curiousGames: [], ruleGames: [] };
-  // 재조회하는 동안 잠깐 보이는 자리(모임보드가 이미 쓰던 클래스 재사용 — 신규 CSS 없음)
-  const _SUBSHEET_LOADING_HTML = '<p class="taste-game-empty">불러오는 중…</p>';
-  let _boardData = meetingProfile || _emptyBoardData; // 패널 오픈 시 값이 최초의 '직전 값'
-  let incomingProfileData = profileNavigationFrom ? canonicalProfile : null;
-  async function _refreshBoardData() {
-    const mp = await (window.CottageDB?.getProfileBoardData?.(String(user.id)) || window.CottageDB?.getMeetingProfile?.(String(user.id)) || Promise.resolve(null))
-      .catch(e => { console.error('[openProfilePanel:_refreshBoardData]', e); return null; });
-    // 성공했을 때만 교체 — 재조회가 실패해도 보고 있던 목록이 빈 목록으로 덮이지 않는다.
-    // (쿼리 오류는 getMeetingProfile 내부에서 console.error로 울린다)
-    if (mp) _boardData = mp;
-    return _boardData;
-  }
-  panel._profileIntroRefresh = () => {
-    const sub = document.getElementById('profileSubSheet');
-    if (!panel.isConnected || sub?.querySelector('.profile-subsheet-title')?.textContent !== '프로필 보드') return;
-    body.querySelector('.profile-card[data-subsheet="taste"]')?.click();
-  };
-  window.addEventListener('cottage-profile-intro-saved', panel._profileIntroRefresh);
-  // 룰 설명 가능(can_explain_rules) — 취향·모임 보드 공유(meeting_game_prefs). game_id는 슬러그.
-  const _makeRuleSet = d => new Set((d?.ruleGames || []).map(g => g.game_id ? `id:${g.game_id}` : `cn:${g.custom_name || ''}`));
-  const _bioTagsOf = d => (d?.bio ? d.bio.split(',').map(t => t.trim()).filter(Boolean) : []);
-  // 취향보드에서 '비선호 유형 수정 →'으로 들어왔을 때 렌더 후 스크롤할 섹션(모임보드가 세팅)
-  let _pendingTasteScrollTo = null;
-
-  // 취향보드 게임 칩 — 📖 룰설명 토글 + ✕ 삭제(모임보드와 동일 패턴, 단 원천 game_likes/curious)
-  function _buildTasteGameItems(games, ruleSet, editOnly, maxInitial = 5) {
-    if (!games.length) return '<p class="taste-game-empty">아직 추가된 게임이 없어요</p>';
-    const renderItem = g => {
-      const _gd = g.game_id ? window.gameData?.[g.game_id] : null;
-      const name = _gd
-        ? (_gd.title?.display || _gd.title?.owned || _gd.title?.bgg || String(g.game_id))
-        : (g.custom_name || String(g.game_id || ''));
-      const thumb = _gd?.images?.thumbnail
-        ? `<img class="taste-game-thumb" src="${escH(_gd.images.thumbnail)}" alt="">`
-        : `<span class="taste-game-thumb-empty"></span>`;
-      const gidAttr = g.game_id ? ` data-game-id="${g.game_id}"` : '';
-      const cnAttr = g.custom_name ? ` data-custom-name="${escH(g.custom_name)}"` : '';
-      const clickable = g.game_id ? ' taste-game-item--clickable' : '';
-      const ruleKey = g.game_id ? `id:${g.game_id}` : `cn:${g.custom_name || ''}`;
-      const ruleOn = ruleSet?.has(ruleKey) ? ' is-on' : '';
-      return `<div class="taste-game-item${clickable}"${gidAttr}${cnAttr}>${thumb}<span class="taste-game-name">${escH(name)}</span>${editOnly(`<button class="mb-rule-btn${ruleOn}" type="button" title="룰 설명 가능">📖</button>`)}${editOnly('<button class="taste-game-del" type="button" title="삭제">✕</button>')}</div>`;
-    };
-    if (games.length <= maxInitial) return games.map(renderItem).join('');
-    return `${games.slice(0, maxInitial).map(renderItem).join('')}<div class="taste-game-more-wrap" hidden>${games.slice(maxInitial).map(renderItem).join('')}</div>`;
-  }
-
-  const _profileGameName = game => {
-    const gameId = game?.game_id || game?.gameId || null;
-    const gd = gameId ? window.gameData?.[gameId] : null;
-    return gd ? (gd.title?.display || gd.title?.owned || gd.title?.bgg || String(gameId))
-      : (game?.custom_name || game?.customName || String(gameId || ''));
-  };
-  const _profileInfoRowHtml = (label, value) => `<div class="profile-info-row"><span class="profile-info-label">${label}</span><span class="profile-info-value${value ? '' : ' is-empty'}">${value ? escH(value) : '미입력'}</span></div>`;
-  const _buildHardestGamesHtml = (games, editOnly) => {
-    if (!games.length) return `<p class="profile-hardest-empty">${editOnly('해본 게임 중 어려웠던 게임을 추가해보세요') || '등록된 게임이 없어요'}</p>`;
-    return games.map(game => {
-      const name = _profileGameName(game);
-      const gameId = game.game_id || '';
-      const customName = game.custom_name || '';
-      return `<div class="profile-hardest-item" data-game-id="${escH(gameId)}" data-custom-name="${escH(customName)}">
-        <span class="profile-hardest-order">${Number(game.sort_order) || ''}</span>
-        <span class="profile-hardest-name">${escH(name)}</span>
-        ${editOnly('<button class="profile-hardest-remove" type="button" title="삭제">✕</button>')}
-      </div>`;
-    }).join('');
-  };
-
-  // 내 프로필 보드 정본: 최신 데이터 전체를 3단 게임 취향까지 읽기 전용으로 보여준다.
-  function _buildProfileBoardInnerHtml(d, preview = false) {
-    const editOnly = preview ? () => '' : _ro;
-    const _ruleSet = _makeRuleSet(d);
-    const likedGames = d.likedGames || [];
-    const curiousGames = d.curiousGames || [];
-    const _gameRangeNames = values => (values || []).includes('any')
-      ? _INTRO_GAME_TYPE_LABELS.any
-      : _introLabels(values, _INTRO_GAME_TYPE_LABELS);
-    const _profileTier = (label, value, range = '') => `
-      <div class="profile-taste-tier">
-        <span class="profile-taste-tier-label">${label}</span>
-        <span class="profile-taste-tier-value${value ? '' : ' is-empty'}">${value ? escH(value) : '미입력'}${range ? `<small>${escH(range)}</small>` : ''}</span>
-      </div>`;
-    const hardestGames = d.hardestGames || [];
-    const availableStructured = window.CottageDB?.formatMemberIntroAvailability?.(d.availableDays, d.availableTimes) || [
-      _introLabels(d.availableDays, _INTRO_DAY_LABELS_EXTENDED),
-      window.CottageDB?.formatMemberIntroTimes?.(d.availableTimes) || _introLabels(d.availableTimes, {}),
-    ].filter(Boolean).join(' · ');
-    const usualStructured = window.CottageDB?.formatMemberIntroAvailability?.(d.usualPlayDays, d.usualPlayTimes) || [
-      _introLabels(d.usualPlayDays, _INTRO_DAY_LABELS_EXTENDED),
-      window.CottageDB?.formatMemberIntroTimes?.(d.usualPlayTimes) || _introLabels(d.usualPlayTimes, {}),
-    ].filter(Boolean).join(' · ');
-    const avoidTypes = d.avoidGameTypes || [];
-    const avoidDepths = d.avoidGameDepths || [];
-    return `
-    ${d.expectation
-      ? `<section class="profile-info-section profile-expectation-section">
-      <div class="profile-main-title">코티지에서 함께 게임할 때</div>
-      <p class="profile-expectation-text">${escH(d.expectation)}</p>
-    </section>`
-      : (editOnly(`<section class="profile-info-section profile-expectation-section">
-      <div class="profile-main-title">코티지에서 함께 게임할 때</div>
-      <p class="profile-info-value is-empty">아직 작성하지 않았어요</p>
-    </section>`))}
-    <section class="profile-info-section profile-usual-play-section">
-      <div class="profile-main-title">평소 플레이</div>
-      <div class="profile-info-list">
-        ${_profileInfoRowHtml('평균 플레이 빈도', d.averagePlayFrequency != null ? _INTRO_FREQUENCY_LABELS[d.averagePlayFrequency] : '')}
-        ${_profileInfoRowHtml('주로 함께하는 사람', _introLabels(d.companionTypes, _INTRO_COMPANION_LABELS))}
-        ${_profileInfoRowHtml('주로 플레이하는 때', usualStructured)}
-        ${_profileInfoRowHtml('거주 지역', d.location || '')}
-        ${_profileInfoRowHtml('가입 경로', _introLabels(d.joinSources, _INTRO_JOIN_SOURCE_LABELS))}
-      </div>
-    </section>
-    <section class="profile-info-section profile-meeting-play-section">
-      <div class="profile-main-title">모임 참여 페이스</div>
-      <div class="profile-info-list">
-        ${_profileInfoRowHtml('참여 가능 빈도', _introFrequencyRange(d.possibleFrequencyMin, d.possibleFrequencyMax))}
-        ${_profileInfoRowHtml('원하는 참여 빈도', _introFrequencyRange(d.desiredFrequencyMin, d.desiredFrequencyMax))}
-        ${_profileInfoRowHtml('참여 가능한 때', availableStructured || d.available || '')}
-      </div>
-    </section>
-    <section class="profile-info-section profile-taste-section">
-      <div class="profile-main-title">게임 취향</div>
-      <div class="profile-taste-group">
-        <div class="profile-taste-subtitle">게임 유형</div>
-        ${_profileTier('주 취향', _introLabels(d.preferredGameTypes, _INTRO_GAME_TYPE_LABELS))}
-        ${_profileTier('즐기는 범위', _gameRangeNames(d.gameTypeRange))}
-        ${_profileTier('꺼림 유형', avoidTypes.includes('none') ? '없음' : _introLabels(avoidTypes, {}))}
-      </div>
-      <div class="profile-taste-group">
-        <div class="profile-taste-subtitle">게임 난이도</div>
-        ${_profileTier('주 난이도', _formatPrimaryDepthNames(d.preferredGameDepths), _formatDepthRanges(d.preferredGameDepths))}
-        ${_profileTier('즐기는 범위', _formatPrimaryDepthNames(d.gameDepthRange), _formatDepthRanges(d.gameDepthRange))}
-        ${_profileTier('꺼림 난이도', avoidDepths.length ? _depthNames(avoidDepths) : '없음', _formatDepthRanges(avoidDepths))}
-      </div>
-      ${d.clocktowerPreference ? `<div class="profile-taste-clocktower">${_profileInfoRowHtml('시계탑 선호', _INTRO_CLOCKTOWER_LABELS[d.clocktowerPreference] || d.clocktowerPreference)}</div>` : ''}
-      </div>
-      <div class="profile-taste-subsection profile-taste-hardest-block">
-      <div class="profile-experience-block">
-      <div class="profile-experience-head"><span>가장 어려웠던 게임</span></div>
-        <div class="profile-hardest-list">${_buildHardestGamesHtml(hardestGames, editOnly)}</div>
-        <p class="profile-experience-hint">실제로 플레이해본 범위를 보여줘요.</p>
-      </div>
-      </div>
-    <div class="taste-game-section profile-taste-games-section">
-      <div class="profile-taste-subtitle profile-taste-games-header"><span>❤️ 좋아하는 게임 <span class="taste-count" id="tastelikedCount">${likedGames.length}개</span></span> ${editOnly('<button class="taste-add-btn taste-add-btn--inline" id="tastelikedAddBtn" type="button">+ 게임 추가</button>')}${likedGames.length > 5 ? '<button class="taste-more-btn" data-taste-list="tastelikedList" type="button">전체보기 ▼</button>' : ''}</div>
-      <div class="taste-game-list" id="tastelikedList">${_buildTasteGameItems(likedGames, _ruleSet, editOnly)}</div>
-    </div>
-    <div class="taste-game-section">
-      <div class="profile-taste-subtitle profile-taste-games-header"><span>👀 해보고 싶은 게임 <span class="taste-count" id="tastecuriousCount">${curiousGames.length}개</span></span> ${editOnly('<button class="taste-add-btn taste-add-btn--inline" id="tastecuriousAddBtn" type="button">+ 게임 추가</button>')}${curiousGames.length > 5 ? '<button class="taste-more-btn" data-taste-list="tastecuriousList" type="button">전체보기 ▼</button>' : ''}</div>
-      <div class="taste-game-list" id="tastecuriousList">${_buildTasteGameItems(curiousGames, _ruleSet, editOnly)}</div>
-    </div>
-    </section>
-    <div class="profile-board-action-row">
-      ${editOnly(`<button class="profile-board-edit-link" data-board-frame-src="/pages/club/club-intro.html?embed=1&wizard=1#embed=1&wizard=1" data-board-frame-title="${d.questionnaireCompletedAt ? '프로필 수정' : '프로필 작성'}" data-board-frame-wizard="true" data-board-frame-wizard-presentation="parent-surface" type="button">${d.questionnaireCompletedAt ? '프로필 수정' : '프로필 작성'}</button>`)}
-      <a class="profile-board-page-link" href="/pages/club/club-intro.html">모임원 프로필 페이지 &gt;</a>
-    </div>`;
-  }
   // 기록 보드: 플레이기록/게임평/사진 3섹션 토글 (항상 표시, 기본 열림)
   const _openActivityList = html => html.replace('class="profile-activity-list is-collapsed"', 'class="profile-activity-list"');
   const _emptyList = msg => `<ul class="profile-activity-list"><li class="profile-gamelist-empty">${msg}</li></ul>`;
@@ -3096,30 +3306,6 @@ const introVoucherCardHtml = _introVoucher
   // 알려진 열린 항목(PROJECT_STATE §3): 서브시트는 pull(진입 시 재조회), 카드는 push(나갈 때 갱신)라
   // 해법 방향이 반대여서 R10b 범위에서 제외.
   const _voucherCardSummary = `${voucherBalance}장 보유`;
-  // 프로필 보드 미리보기 카드 요약: 주 취향만 빠르게 확인한다. 예전엔 패널 오픈 시 1회 문자열이라 서브시트에서 게임을 추가해도
-  // 카드는 옛 개수 그대로였다(들어가면 4개, 나오면 3개). 이제 _boardData(취향·모임 공용
-  // 단일 소스)를 받는 함수이고, 변경이 일어난 자리에서 _syncTasteCard()로 다시 그린다.
-  const _profileCardDetailRowHtml = (label, value) => value
-    ? `<span class="profile-card-detail-row"><b>${escH(label)}:</b> <span class="profile-card-detail-value">${escH(value)}</span></span>`
-    : '';
-  const _tasteCardSummaryHtml = (d) => {
-    const types = (d.preferredGameTypes || []).map(value => _INTRO_GAME_TYPE_LABELS[value] || value);
-    const depthLabel = _formatPrimaryDepthNames(d.preferredGameDepths);
-    const possibleFrequency = _introFrequencyRange(d.possibleFrequencyMin, d.possibleFrequencyMax);
-    const available = window.CottageDB?.formatMemberIntroAvailability?.(d.availableDays, d.availableTimes)
-      || [_introLabels(d.availableDays, _INTRO_DAY_LABELS_EXTENDED), window.CottageDB?.formatMemberIntroTimes?.(d.availableTimes)].filter(Boolean).join(' · ')
-      || d.available
-      || '';
-    const bio = d.expectation || d.bio || '';
-    return `${bio ? `<span class="profile-card-bio-row">${escH(bio)}</span>` : ''}
-      ${(types.length || depthLabel) ? `<span class="profile-card-summary-group profile-card-summary-group--taste">${_profileCardDetailRowHtml('주 취향', types.join(' · '))}${_profileCardDetailRowHtml('주 난이도', depthLabel)}</span>` : ''}
-      ${(possibleFrequency || available) ? `<span class="profile-card-summary-group profile-card-summary-group--meeting">${_profileCardDetailRowHtml('참여 가능 빈도', possibleFrequency)}${_profileCardDetailRowHtml('참여 가능한 때', available)}</span>` : ''}
-      <span class="profile-card-games-row">좋아하는 게임 ${(d.likedGames || []).length} · 해보고 싶은 게임 ${(d.curiousGames || []).length}</span>`;
-  };
-  const _syncTasteCard = () => {
-    const el = body.querySelector('.profile-card[data-subsheet="taste"] .profile-card-summary');
-    if (el) el.innerHTML = _tasteCardSummaryHtml(_boardData);
-  };
   const _recordCardSummary = `게임평 ${_allReviews.length}개\n사진 ${userStats?.photoCount || 0}장\n플레이 기록 ${stats.plays.length}건`;
   const _usageCardSummary = _statsSummary;
 
@@ -3135,7 +3321,7 @@ const introVoucherCardHtml = _introVoucher
       ? `<img class="profile-panel-avatar" src="${_repCharPath}" alt="${escH(_repName || '')}">`
       : `<span class="profile-panel-avatar profile-panel-avatar--empty">🐾</span>`;
   const _repImgHtml = `<div class="profile-panel-avatar-wrap">${_repAvatarHtml}${_ro('<span class="profile-panel-avatar-edit">⚙</span>')}</div>`;
-  const _repIdentityHtml = `<span class="profile-panel-avatar-wrap">${_repAvatarHtml}</span>`;
+  _repIdentityHtml = `<span class="profile-panel-avatar-wrap">${_repAvatarHtml}</span>`;
   const _repLabel = _repName ? escH(_repName) : '대표 캐릭터 없음';
   const _repBtnLabel = userStats?.repAch?.id ? '대표 캐릭터 변경' : '대표 캐릭터 설정하기';
   // 대표 칭호: earned 검증 후 표시 (SQL 미실행/미획득 시 null)
@@ -3252,11 +3438,6 @@ const introVoucherCardHtml = _introVoucher
       ? `${window.formatPlayDateLabel(registrationDate)} (등록일 기준)`
       : window.formatPlayDateLabel(r.played_at);
     return `<li class="profile-activity-item profile-activity-item--thumb"><button class="profile-game-link profile-game-link--light meeting-record-open" type="button" data-record-id="${escH(r.id)}" aria-haspopup="dialog">${_th}<span>${escH(getGameName(r.game_id) || '플레이 기록')}</span></button><span class="profile-review-date">${escH(dateText)}</span></li>`;
-  };
-
-  const _introFrequencyRange = (min, max) => {
-    if (min == null || max == null) return '';
-    return min === max ? _INTRO_FREQUENCY_LABELS[min] : `${_INTRO_FREQUENCY_LABELS[min]} ~ ${_INTRO_FREQUENCY_LABELS[max]}`;
   };
 
   // 진입할 때마다 최신 데이터로 다시 빌드한다.
@@ -3377,143 +3558,6 @@ const introVoucherCardHtml = _introVoucher
       panel._identityObserver = { disconnect: () => body.removeEventListener('scroll', syncCompactVisibility) };
       syncCompactVisibility();
     }
-  }
-
-  // ── 서브시트 헬퍼 ──────────────────────────────────────────────
-  // backTo: {label, onClick} — 지정하면 뒤로가기가 패널 메인이 아니라 그 자리(예: 알림
-  // 목록)로 돌아간다. R10c 패턴(openOtherMeetingSheet의 backTo)을 _openSubSheet 자체에도
-  // 들여온 것 — 지금까지는 서브시트에서 또 다른 서브시트를 열면(수집 보드 등) "온 곳"이
-  // 사라지고 무조건 "{닉네임}의 {보드}"로만 돌아갔다(2026-08-02 사용자 지적 — 알림에서
-  // 업적 클릭 → 수집 보드로 갔는데 뒤로가기가 알림이 아니라 내 보드였음).
-  function _openSubSheet(title, contentHtml, afterRender, bodyClass = '', onLeave = null, backTo = null) {
-    document.getElementById('profileSubSheet')?._closeStackChild?.();
-    const previousAriaHidden = panel.getAttribute('aria-hidden');
-    panel.classList.add('is-stack-inactive');
-    panel.setAttribute('aria-hidden', 'true');
-    panel.inert = true;
-    panel.setAttribute('inert', '');
-    const restorePanel = () => {
-      panel.inert = false;
-      panel.removeAttribute('inert');
-      panel.classList.remove('is-stack-inactive');
-      if (previousAriaHidden === null) panel.removeAttribute('aria-hidden');
-      else panel.setAttribute('aria-hidden', previousAriaHidden);
-    };
-    const sub = document.createElement('div');
-    sub.id = 'profileSubSheet';
-    sub.className = 'profile-subsheet profile-subsheet--stack-child' + (readOnly ? ' profile-subsheet--readonly' : '');
-    if (panel.dataset.uiBackdropOwner === 'owner') sub.dataset.uiBackdropContext = 'inherit';
-    if (panel._presentationLocalLayer) {
-      sub.dataset.uiPresentationStack = 'profile-local-child';
-      sub.style.zIndex = String(panel._presentationLocalLayer.zIndex + 1);
-    }
-    const isBoardSubsheet = ['프로필 보드', '모임 보드', '기록 보드', '함께한 시간', '수집 보드'].includes(title);
-    const backLabel = backTo?.label || (isBoardSubsheet ? '내 보드' : `${escH(user.nickname || (readOnly ? '회원' : '손님'))}의 ${_boardLabel}`);
-    sub.innerHTML = `
-      <div class="profile-subsheet-box center-modal-shell">
-        <div class="profile-subsheet-header profile-fixed-header">
-          <button class="profile-subsheet-back profile-fixed-header-left" type="button">${isBoardSubsheet
-            ? `<span class="profile-subsheet-back-identity"><span class="profile-subsheet-back-arrow">‹</span><span class="profile-subsheet-back-avatar">${_repIdentityHtml}</span><span class="profile-subsheet-back-name">${escH(user.nickname || (readOnly ? '회원' : '손님'))}</span></span>`
-            : `‹ ${backLabel}`}</button>
-          <span class="profile-subsheet-title">${title}</span>
-          <button aria-label="닫기" class="profile-subsheet-close profile-fixed-header-close" type="button">✕</button>
-        </div>
-        <div class="profile-subsheet-body${bodyClass ? ' ' + bodyClass : ''}">${contentHtml}</div>
-      </div>`;
-    document.body.appendChild(sub);
-    // 서브시트를 패널로 되돌릴 때(뒤로가기/백드롭) 현재 DOM 상태를 스냅샷 → 재진입 시 변경분 유지.
-    // (✕닫기는 패널 자체를 제거해 다음 오픈 시 DB에서 새로 읽으므로 스냅샷 불필요)
-    // onLeave가 조용히 실패하면 스냅샷이 누락돼 재진입 시 상태가 되돌아간다(개별 읽음이 이걸 의존) → 로그 필수
-    const _returnToMain = () => {
-      document.removeEventListener('keydown', _onSubKeydown, true);
-      try { onLeave?.(sub.querySelector('.profile-subsheet-body')); } catch (e) { console.error('[_openSubSheet onLeave]', e); }
-      sub.remove();
-      restorePanel();
-    };
-    const _onSubKeydown = e => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      e.stopPropagation();
-      _leaveToPanel();
-    };
-    sub._closeStackChild = _returnToMain;
-    const _leaveToPanel = () => {
-      _returnToMain();
-      if (backTo?.onClick) backTo.onClick();
-    };
-    sub.querySelector('.profile-subsheet-back').addEventListener('click', _leaveToPanel);
-    sub.querySelector('.profile-subsheet-close').addEventListener('click', _closePanel);
-    sub.addEventListener('click', e => { if (e.target === sub) _leaveToPanel(); });
-    sub.querySelector('.profile-subsheet-header').addEventListener('click', e => { if (!e.target.closest('button')) sub.querySelector('.profile-subsheet-body')?.scrollTo({top:0,behavior:'smooth'}); });
-    document.addEventListener('keydown', _onSubKeydown, true);
-    if (title === '프로필 보드' && opts.profileMembers?.length > 1) {
-      const members = opts.profileMembers;
-      const index = members.findIndex(member => member.userId === String(user.id));
-      if (index >= 0) {
-        const box = sub.querySelector('.profile-subsheet-box');
-        box.classList.add('profile-subsheet-box--member-navigation');
-        const nav = document.createElement('div');
-        nav.className = 'play-date-controls';
-        const previews = new Map();
-        const navigate = async (step, focusProfileStep = null) => {
-          const member = members[index + step];
-          if (!nav.querySelector(`[data-step="${step}"]:enabled`)) return;
-          const enabled = [...nav.querySelectorAll('button:enabled')];
-          enabled.forEach(item => { item.disabled = true; });
-          try {
-            await openProfilePanel('taste', {
-              ...opts, ...member, readOnly: String(getKakaoUser()?.id) !== member.userId,
-              focusProfileStep, profileNavigationFrom: sub,
-            });
-          } catch (error) {
-            console.error('[모임원 프로필 이동]', error);
-          } finally {
-            enabled.forEach(item => { item.disabled = false; });
-          }
-        };
-        for (const [step, label, symbol] of [[-1, '이전 모임원', '‹'], [1, '다음 모임원', '›']]) {
-          const member = members[index + step];
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'play-date-arrow';
-          button.dataset.step = step;
-          button.setAttribute('aria-label', label);
-          button.textContent = symbol;
-          button.disabled = !member;
-          if (member) {
-            button.title = member.nickname;
-            previews.set(step, (window.CottageDB?.getProfileBoardData?.(member.userId)
-              || window.CottageDB?.getMeetingProfile?.(member.userId)
-              || Promise.resolve(null)).catch(() => null));
-          }
-          button.addEventListener('click', () => navigate(step, document.activeElement === button ? step : null));
-          nav.append(button);
-        }
-        box.append(nav);
-        _bindMemberProfileSwipe(box, nav, async (incoming, step) => {
-          const member = members[index + step];
-          const name = incoming.querySelector('.profile-subsheet-back-name');
-          const previewBody = incoming.querySelector('.profile-subsheet-body');
-          name.textContent = member.nickname;
-          incoming.querySelector('.profile-panel-avatar-wrap').innerHTML = member.avatarPath
-            ? `<img class="profile-panel-avatar" src="${escH(member.avatarPath)}" alt="">`
-            : '<span class="profile-panel-avatar profile-panel-avatar--empty">🐾</span>';
-          previewBody.innerHTML = _SUBSHEET_LOADING_HTML;
-          const data = await previews.get(step);
-          if (!incoming.isConnected) return;
-          name.textContent = data?.nickname || member.nickname;
-          previewBody.innerHTML = data
-            ? _buildProfileBoardInnerHtml(data, true)
-            : '<p class="taste-game-empty">프로필을 불러오지 못했어요.</p>';
-          previewBody.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
-        }, navigate);
-        if (opts.focusProfileStep) {
-          (nav.querySelector(`[data-step="${opts.focusProfileStep}"]:enabled`) || nav.querySelector('button:enabled'))
-            ?.focus({ preventScroll: true });
-        }
-      }
-    }
-    if (afterRender) afterRender(sub.querySelector('.profile-subsheet-body'));
   }
 
   // ── _markAllNotifSeen ─────────────────────────────────────────
@@ -3690,29 +3734,7 @@ const introVoucherCardHtml = _introVoucher
         _openSubSheet('음료교환권', _voucherInnerHtml, subBody => _bindVoucherSubsheet(subBody, { _bindVoucher }));
 
       } else if (type === 'taste') {
-        _trackPvOnce('my-board-taste');
-        // 진입 시 DB 재조회 → 모임보드에서 뭘 바꿨든 항상 최신(R10b). 스냅샷 임시방편 제거.
-        _openSubSheet('프로필 보드', _SUBSHEET_LOADING_HTML, async subBody => {
-          const freshData = incomingProfileData;
-          incomingProfileData = null;
-          const d = freshData ? (_boardData = freshData) : await _refreshBoardData();
-          if (!subBody.isConnected) return; // 재조회를 기다리는 사이 다른 서브시트로 떠남
-          _syncTasteCard(); // 다른 기기·탭에서 바뀐 값도 카드에 반영(재조회한 값이 곧 진실)
-          subBody.innerHTML = _buildProfileBoardInnerHtml(d);
-          _bindProfileBoardSubsheet(subBody, {
-            user, readOnly, panel, _emitLikesChanged, allBioSuggestions, _BIO_PREDEFINED, _ruleSet: _makeRuleSet(d),
-            onBioSaved: (newBio) => { _boardData.bio = newBio; _syncTasteCard(); },
-            hardestGames: d.hardestGames || [],
-            resolveGameName: _profileGameName,
-            onProfileDataSaved: patch => { Object.assign(_boardData, patch); _syncTasteCard(); },
-          });
-          // 모임보드 '비선호 유형 수정 →'으로 들어왔으면 해당 섹션으로 스크롤(렌더 후여야 좌표가 나옴)
-          if (_pendingTasteScrollTo === 'avoid') {
-            const avoidSec = subBody.querySelector('.taste-avoid-section');
-            if (avoidSec) subBody.scrollTop = avoidSec.getBoundingClientRect().top - subBody.getBoundingClientRect().top + subBody.scrollTop;
-          }
-          _pendingTasteScrollTo = null;
-        });
+        _openTasteSubsheet();
 
       } else if (type === 'records') {
         _trackPvOnce('my-board-records');
@@ -3780,12 +3802,7 @@ const introVoucherCardHtml = _introVoucher
     window.addEventListener('cottage-likes-changed', _onPanelLikesChanged);
   }
 
-  if (profileNavigationFrom) {
-    // 다음 패널과 프로필 보드를 같은 프레임에 표시할 때까지 슬라이드와 배경을 유지한다.
-    removeExistingPanel();
-    mountPanel();
-  }
-  if (autoSubsheet) {
+  if (autoSubsheet && !profileNavigationFrom) {
     body.querySelector(`[data-subsheet="${autoSubsheet}"]`)?.click();
   }
 }
