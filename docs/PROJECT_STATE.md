@@ -53,6 +53,8 @@
 
 ## 5. DEFERRED / TRIGGER (자동 착수 금지)
 
+- **고정 미리보기 카카오 로그인 재확인** — Vercel 배포 기록에서 [고정 사이트 주소](PROJECT_STRUCTURE.md#cloud-작업본을-다른-pc에서-테스트)를 확인했다. Cloud의 Vercel 접속이 차단되어 카카오 로그인 왕복은 재검증하지 못했다. 고정 사이트에서 카카오 로그인 뒤 같은 사이트로 돌아와 로그인 상태가 표시되는지 확인하면 닫는다.
+
 - **Presentation entry contract 정리** — 현재는 정상 경로 보존을 위해 `modalStack=1` trusted legacy admission 및 structure/entry flag 결합을 리팩터링하지 않는다. route/embed/modalStack/wizard/iframe 플래그 변경이 다른 surface의 owner·presentation·geometry·close/back·active-view를 함께 바꾸거나, 같은 예외 분기·상이한 capability 판정·교차 surface 회귀가 추가로 실제 버그 원인이 될 때만 재개한다. 재개 시 renderer, presentation owner, functional-surface capability, entry mode, geometry, lifecycle owner, active-view/analytics owner, fallback을 독립 축으로 대조하고, trusted legacy admission과 explicit capability + renderer discovery를 공통 판단 표면으로 통합할지 검토한다.
 - **Active-view 페이지 분석 실사용 검증** — 구현 완료, 정적 검증 완료, 격리 브라우저 전송 검증 완료. 남은 완료조건은 실제 일반 사용자 계정의 운영 surface(대표 센터모달·바텀시트·iframe) 행동 뒤 `page_sessions` 및 관리자 페이지 `페이지` 분석 표시를 확인하는 것이다. 현재 차단 조건은 일반 사용자 테스트 계정 없음이며, 일반 사용자 테스트 계정 확보 또는 실제 일반 사용자 검증 가능 시 재개한다. 상세: [PLAN_active_view_tracking.md](PLAN_active_view_tracking.md).
 - **보드 sticky 헤더 우선순위** — 수집 보드와 프로필 보드의 UI 후보다. 각 보드 scroll container 안에서 현재 섹션 하나만 고정하며, 여러 보드를 건드리는 Yellow 작업이므로 별도 Plan과 변경안 승인 뒤에만 착수한다.

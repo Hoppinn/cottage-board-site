@@ -882,6 +882,7 @@ async function main() {
         body: JSON.stringify([
           { ...game, id: 901, played_at: '2026-10-31', group_name: '코티지보드 동호회', review_text: '10월에 남긴 게임평' },
           { ...game, id: 902, played_at: '2026-12-01', group_name: '다른 모임', review_text: '12월에 남긴 게임평' },
+          { ...game, id: 903, game_id: '199792', played_at: '2026-08-13', group_name: '다른 모임', review_text: '에버델의 게임평' },
         ]),
       });
       if (!response.ok) throw new Error('Could not add navigation dates');
@@ -941,27 +942,47 @@ async function main() {
     const gameSheet = datesPage.locator('#gameSheet.is-active');
     const gameTitle = gameSheet.locator('.sheet-sticky-title');
     assert.match(await gameTitle.innerText(), /페야의늪 기록/);
-    const latestGameDate = gameSheet.locator('.sheet-play-date.is-open[data-date="2026-12-01"]');
+    const sheetPanel = gameSheet.locator('.game-sheet-panel');
+    const gameNavigation = sheetPanel.locator(':scope > .play-date-controls');
+    const previousGame = gameNavigation.getByRole('button', { name: '이전 게임' });
+    const nextGame = gameNavigation.getByRole('button', { name: '다음 게임' });
+    assert.ok(await previousGame.isDisabled());
+    assert.ok(await nextGame.isEnabled());
+    const latestGameDate = gameSheet.locator('.sheet-play-date[data-date="2026-12-01"]');
     await latestGameDate.getByText('12월에 남긴 게임평').waitFor();
-    await latestGameDate.getByRole('button', { name: '이전 기록 날짜' }).click();
-    const priorGameDate = gameSheet.locator('.sheet-play-date.is-open[data-date="2026-11-28"]');
-    await priorGameDate.waitFor();
+    const priorGameDate = gameSheet.locator('.sheet-play-date[data-date="2026-11-28"]');
     await priorGameDate.getByText('다음에는 다른 시작 카드를 골라보고 싶어요.').waitFor();
     assert.equal(await priorGameDate.locator('.sheet-my-record-item').count(), 2);
     assert.equal(await priorGameDate.locator('.pr-rec-photo').count(), 2);
-    assert.match(await gameTitle.innerText(), /페야의늪 기록/);
-    const stickyBottom = await gameSheet.locator('.sheet-sticky-bar').evaluate(el => el.getBoundingClientRect().bottom);
-    assert.ok(Math.abs((await priorGameDate.boundingBox()).y - stickyBottom) < 3);
-    const datedTitle = await priorGameDate.locator('.sheet-play-date-title').boundingBox();
-    const gameContact = { x: datedTitle.x + datedTitle.width / 2, y: datedTitle.y + datedTitle.height / 2 };
+    assert.equal(await priorGameDate.locator('.play-date-controls').count(), 0);
+    await priorGameDate.scrollIntoViewIfNeeded();
+    await gameSheet.locator('.game-sheet-scroll').evaluate(el => {
+      if (el.scrollTop === 0) el.scrollTop = el.scrollHeight;
+    });
+    const shellBox = await sheetPanel.boundingBox();
+    const arrowBox = await nextGame.boundingBox();
+    assert.ok(Math.abs(arrowBox.y + arrowBox.height / 2 - shellBox.y - shellBox.height / 2) < 3);
+    if (process.env.RECORD_DEMO_SCREENSHOT) await datesPage.screenshot({ path: process.env.RECORD_DEMO_SCREENSHOT });
+
+    const nextRecordedTitle = await datePanel.locator('.pr-game-card-name').nth(1).innerText();
+    await nextGame.click();
+    await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
+    assert.equal(await sheetPanel.locator('.game-sheet-scroll').evaluate(el => el.scrollTop), 0);
+    assert.ok(await previousGame.isEnabled());
+    const titleBox = await gameTitle.boundingBox();
+    const gameContact = { x: titleBox.x + titleBox.width / 2, y: titleBox.y + titleBox.height / 2 };
     await touchEvent('touchStart', gameContact);
-    await touchEvent('touchMove', { ...gameContact, x: gameContact.x - 35 });
-    await datesPage.locator('.play-date-slide-layer .play-date-preview[data-date="2026-12-01"]').waitFor({ state: 'attached' });
-    assert.match(await datesPage.locator('.play-date-slide-layer .play-date-preview[data-date="2026-12-01"]').textContent(), /12월에 남긴 게임평/);
-    await touchEvent('touchMove', { ...gameContact, x: gameContact.x - 116 });
+    await touchEvent('touchMove', { ...gameContact, x: gameContact.x + 35 });
+    const incomingGame = datesPage.locator('.play-date-slide-layer--sheet [data-game-key]');
+    await incomingGame.waitFor({ state: 'attached' });
+    assert.match(await incomingGame.textContent(), /페야의늪 기록/);
+    await touchEvent('touchMove', { ...gameContact, x: gameContact.x + 116 });
     await touchEvent('touchEnd');
-    await latestGameDate.waitFor();
-    assert.match(await gameTitle.innerText(), /페야의늪 기록/);
+    await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
+    await latestGameDate.getByText('12월에 남긴 게임평').waitFor();
+    await gameSheet.locator('.sheet-sticky-close').click();
+    await gameSheet.waitFor({ state: 'hidden' });
+    await datePanel.getByRole('button', { name: /페야의늪/ }).waitFor();
     await datesPage.close();
 
     assert.deepEqual(blocked, []);

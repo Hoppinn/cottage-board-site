@@ -8344,6 +8344,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .play-date-arrow:last-child { translate: 45% 0; }
 .play-date-arrow:disabled { opacity: .4; cursor: default; pointer-events: none; }
 .play-date-arrow:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.game-sheet-panel > .play-date-controls { inset-inline: 5px; z-index: 5; }
+.game-sheet-panel > .play-date-controls .play-date-arrow { translate: none; }
 .play-date-in-motion { visibility: hidden; }
 .play-date-slide-layer {
   position: fixed;
@@ -8360,6 +8362,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   box-sizing: border-box;
   background: var(--bg);
 }
+.play-date-slide-layer--sheet .play-date-preview { background: var(--paper-2); }
 .play-date-preview > .play-date-controls { display: none; }
 .sheet-play-date { padding: 10px 12px 0; background: var(--bg); }
 .sheet-play-date-title { margin: 0 0 4px; font-size: 15px; color: var(--green); }

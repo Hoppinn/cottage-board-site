@@ -882,7 +882,7 @@
     return closeMenu;
   }
 
-  function bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal }) {
+  function bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal, sheetControls = null }) {
     const controls = new Map();
     const events = new AbortController();
     const options = { signal: events.signal };
@@ -901,10 +901,12 @@
     for (const cards of groups) {
       if (cards.length < 2) continue;
       cards.forEach((card, index) => {
+        if (!card.isConnected) return;
         card.classList.add('play-date-card');
         const nav = document.createElement('div');
         nav.className = 'play-date-controls';
-        for (const [step, icon, label] of [[-1, '‹', '이전 기록 날짜'], [1, '›', '다음 기록 날짜']]) {
+        const item = sheetControls ? '게임' : '기록 날짜';
+        for (const [step, icon, label] of [[-1, '‹', `이전 ${item}`], [1, '›', `다음 ${item}`]]) {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'play-date-arrow';
@@ -919,7 +921,7 @@
           }, options);
           nav.append(button);
         }
-        card.append(nav);
+        (sheetControls || card).append(nav);
         controls.set(card, { nav, cards, index });
       });
     }
@@ -928,6 +930,7 @@
 
     function placeControls() {
       frame = 0;
+      if (sheetControls) return;
       const { top, bottom } = viewport();
       for (const card of root.querySelectorAll('.play-date-card.is-open')) {
         const rect = card.getBoundingClientRect();
@@ -971,17 +974,23 @@
       if (bottom <= top || !rect.width) return null;
       const layer = document.createElement('div');
       layer.className = 'play-date-slide-layer';
+      if (sheetControls) {
+        layer.classList.add('play-date-slide-layer--sheet');
+        layer.style.borderRadius = getComputedStyle(sheetControls).borderRadius;
+      }
       layer.setAttribute('aria-hidden', 'true');
       Object.assign(layer.style, {
         top: `${top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${bottom - top}px`,
       });
       const track = document.createElement('div');
       track.className = 'play-date-slide-track';
+      const outgoing = previewCard(card, rect.top - top);
       const incoming = previewCard(next, 0);
       incoming.style.left = `${step * 100}%`;
-      track.append(previewCard(card, rect.top - top), incoming);
+      track.append(outgoing, incoming);
       layer.append(track);
       document.body.append(layer);
+      outgoing.scrollTop = card.scrollTop;
       card.classList.add('play-date-in-motion');
       slide = { layer, track, card, next, width: rect.width, offset: 0 };
       return slide;
@@ -1011,10 +1020,10 @@
       }
       if (!events.signal.aborted && next && root.isConnected) {
         reveal(next);
-        align(next);
+        if (!sheetControls) align(next);
         if (restoreFocus) {
-          const nav = controls.get(next).nav;
-          const button = nav.querySelector(`[data-step="${step}"]:enabled`) || nav.querySelector('button:enabled');
+          const nav = sheetControls?.querySelector(':scope > .play-date-controls') ?? controls.get(next)?.nav;
+          const button = nav?.querySelector(`[data-step="${step}"]:enabled`) || nav?.querySelector('button:enabled');
           button?.focus({ preventScroll: true });
         }
       }
@@ -1092,6 +1101,10 @@
       cancelAnimationFrame(frame);
       clearSlide();
       spacer.remove();
+      for (const [card, { nav }] of controls) {
+        nav.remove();
+        card.classList.remove('play-date-card');
+      }
     };
   }
 

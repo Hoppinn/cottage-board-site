@@ -812,7 +812,7 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
   ){
     return;
   }
-  gameSheetContent._stopPlayDateNavigation?.();
+  gameSheetContent._stopGameNavigation?.();
 
   // 미보유 게임(gameData 없음): 정보시트가 없으므로 기록시트로 라우팅
   if (!game) {
@@ -1169,7 +1169,7 @@ function closeGameSheet(){
   if(!gameSheet){
     return;
   }
-  gameSheetContent?._stopPlayDateNavigation?.();
+  gameSheetContent?._stopGameNavigation?.();
 
   const panel = gameSheet.querySelector('.game-sheet-scroll');
   if (panel?._stickyCleanup) {
@@ -1194,50 +1194,54 @@ function closeGameSheet(){
 }
 
 // ── 게임평/기록 전용 바텀시트 ────────────────────────────────────────
-function openGameRecordSheet(gameKey, { dateNavigation = false } = {}) {
-  if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'record', gameKey, dateNavigation })) return;
-  if (_requestModalStack('game-record', { game: String(gameKey || ''), dateNavigation }, { presentation: 'overlay' })) return;
+function buildGameRecordHeader(gameKey) {
+  const game = window.gameData?.[gameKey];
+  const rawTitle = game?.title?.display || game?.title?.owned || game?.title?.bgg || gameKey;
+  const safeTitle = window.escH(rawTitle);
+  const detail = game ? GameView?.getGameDetailData(game) : null;
+  const image = detail?.image || DEFAULT_GAME_IMAGE;
+  const rating = detail?.rating;
+  return `
+    <div class="sheet-sticky-bar" onclick="if(!event.target.closest('button')){const p=gameSheet?.querySelector('.game-sheet-scroll');if(p)p.scrollTo({top:0,behavior:'smooth'});}">
+      <img class="sheet-sticky-thumb"
+        src="${image}"
+        alt="${safeTitle}"
+        onerror="this.onerror=null;this.src='${DEFAULT_GAME_IMAGE}';"
+      >
+      <span class="sheet-sticky-title">${safeTitle} 기록</span>
+      ${rating ? `<span class="sheet-sticky-bgg">⭐ ${formatRating(rating)}</span>` : ""}
+      <button aria-label="게임 정보 닫기" class="sheet-sticky-close" type="button" onclick="closeGameSheet()">✕</button>
+    </div>`;
+}
+
+function openGameRecordSheet(gameKey, { gameKeys = [] } = {}) {
+  if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'record', gameKey, gameKeys })) return;
+  if (_requestModalStack('game-record', { game: String(gameKey || ''), gameKeys }, { presentation: 'overlay' })) return;
   if (!gameSheet || !gameSheetContent) return;
-  gameSheetContent._stopPlayDateNavigation?.();
+  gameSheetContent._stopGameNavigation?.();
   _currentSheetGameKey = gameKey;
   onCloseCommentModal();
   onClosePhotoModal();
   _closeAllMoreMenus();
 
-  const _recPanel = gameSheet.querySelector('.game-sheet-scroll');
-  _savedSheetScrollTop = _recPanel ? _recPanel.scrollTop : 0;
-
-  const game = window.gameData?.[gameKey];
-  const _owned = !!game;
-  const rawTitle = game?.title?.display || game?.title?.owned || game?.title?.bgg || gameKey;
-  const safeTitle = window.escH(rawTitle);
-  const _recDetail = game ? GameView?.getGameDetailData(game) : null;
-  const _recImg = _recDetail?.image || DEFAULT_GAME_IMAGE;
-  const _recRating = _recDetail?.rating;
+  const panel = gameSheet.querySelector('.game-sheet-scroll');
+  _savedSheetScrollTop = panel ? panel.scrollTop : 0;
+  const owned = !!window.gameData?.[gameKey];
+  const browsing = gameKeys.includes(gameKey);
   const playWidget = `<div class="sheet-play-section">
-    <div class="sheet-play-widget" id="sheetPlayWidget-${gameKey}"${dateNavigation ? ' data-date-navigation' : ''}></div>
+    <div class="sheet-play-widget" id="sheetPlayWidget-${gameKey}"${browsing ? ' data-dated-plays' : ''}></div>
   </div>`;
 
   gameSheetContent.innerHTML = `
-    <!-- 고정 헤더 -->
-    <div class="sheet-sticky-bar" onclick="if(!event.target.closest('button')){const p=gameSheet?.querySelector('.game-sheet-scroll');if(p)p.scrollTo({top:0,behavior:'smooth'});}">
-      <img class="sheet-sticky-thumb"
-        src="${_recImg}"
-        alt="${safeTitle}"
-        onerror="this.onerror=null;this.src='${DEFAULT_GAME_IMAGE}';"
-      >
-      <span class="sheet-sticky-title">${safeTitle} 기록</span>
-      ${_recRating ? `<span class="sheet-sticky-bgg">⭐ ${formatRating(_recRating)}</span>` : ""}
-      <button aria-label="게임 정보 닫기" class="sheet-sticky-close" type="button" onclick="closeGameSheet()">✕</button>
-    </div>
+    ${buildGameRecordHeader(gameKey)}
 
     <!-- 뒤로가기 (미보유는 정보시트 없음 → 배지) -->
-    ${_owned
+    ${owned
       ? `<button class="sheet-back-btn sheet-back-btn--hist" type="button" onclick="openGameSheet('${gameKey}', true)">← 게임 정보</button>`
       : `<div class="sheet-unowned-badge">🚫 미보유 · 게임 정보 없음</div>`}
     <div class="sheet-top-spacer"></div>
     ${_buildSheetReactionsHtml(gameKey)}
-    ${dateNavigation ? playWidget : ''}
+    ${browsing ? playWidget : ''}
     <div class="sheet-social-group">
       <div class="sheet-comments-area">
         <div class="sheet-comments-header">
@@ -1261,16 +1265,16 @@ function openGameRecordSheet(gameKey, { dateNavigation = false } = {}) {
           <div id="sheetPhotosArea-${gameKey}"><span class="sheet-comments-empty">불러오는 중...</span></div>
         </div>
       </div>
-      ${dateNavigation ? '' : playWidget}
+      ${browsing ? '' : playWidget}
     </div>
   `;
 
-  const panel = gameSheet.querySelector('.game-sheet-scroll');
   if (panel) panel.scrollTop = 0;
-  _savedBodyScrollY = window.scrollY;
+  if (!gameSheet.classList.contains('is-active')) _savedBodyScrollY = window.scrollY;
   gameSheet.classList.add('is-active');
   document.body.classList.add('sheet-open');
   _ensureGameSheetViewToken();
+  if (browsing && panel) bindRecordGameNavigation(panel, gameKey, gameKeys);
 
   // 래퍼가 쿼리 오류는 내부에서 로그함(2단계). 여기 catch는 init 함수 렌더 로직의 JS 예외를 삼키던 자리
   initSheetComments(gameKey).catch(err => console.error('[initSheetComments]', err));
@@ -1280,6 +1284,34 @@ function openGameRecordSheet(gameKey, { dateNavigation = false } = {}) {
     const _el = document.getElementById(`sheetPhotosArea-${gameKey}`);
     if (_el) _el.innerHTML = '<span class="sheet-comments-empty">사진을 불러올 수 없습니다</span>';
     console.error('[initSheetPhotos]', err);
+  });
+}
+
+function bindRecordGameNavigation(scroller, gameKey, gameKeys) {
+  const shell = scroller.closest('.game-sheet-panel');
+  const index = gameKeys.indexOf(gameKey);
+  const preview = key => {
+    const card = document.createElement('div');
+    card.className = 'game-sheet-scroll';
+    card.dataset.gameKey = key;
+    card.innerHTML = `${buildGameRecordHeader(key)}
+      <div class="sheet-top-spacer"></div>
+      <div class="sheet-play-box"><div class="sheet-play-record">플레이 기록</div>
+      <p class="sheet-comments-empty">불러오는 중...</p></div>`;
+    return card;
+  };
+  const cards = [gameKeys[index - 1], gameKey, gameKeys[index + 1]].filter(Boolean)
+    .map(key => key === gameKey ? scroller : preview(key));
+  scroller.classList.add('is-open');
+  gameSheetContent._stopGameNavigation = window.bindPlayDateNavigation(shell, {
+    groups: [cards],
+    sheetControls: shell,
+    scrollOwner: scroller,
+    viewport: () => {
+      const { top, bottom } = shell.getBoundingClientRect();
+      return { top, bottom };
+    },
+    reveal: next => openGameRecordSheet(next.dataset.gameKey, { gameKeys }),
   });
 }
 
@@ -3039,7 +3071,7 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canA
 }
 
 function hasDatedPlayWidget(gameKey) {
-  return document.getElementById(`sheetPlayWidget-${gameKey}`)?.hasAttribute('data-date-navigation') ?? false;
+  return document.getElementById(`sheetPlayWidget-${gameKey}`)?.hasAttribute('data-dated-plays') ?? false;
 }
 
 async function renderDatedPlayRecords(widget, allRecords, renderRecord) {
@@ -3058,15 +3090,13 @@ async function renderDatedPlayRecords(widget, allRecords, renderRecord) {
     dates.get(date).push(record);
   }
   const orderedDates = [...dates.keys()].sort((a, b) => b.localeCompare(a));
-  const activeDate = dates.has(widget.dataset.activePlayDate) ? widget.dataset.activePlayDate : orderedDates[0];
   const displayDate = new Intl.DateTimeFormat('ko-KR', {
     year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul',
   });
   return orderedDates.map(date => {
     const records = dates.get(date);
-    const active = date === activeDate;
     const label = date ? displayDate.format(new Date(`${date}T00:00:00+09:00`)) : '날짜 미지정';
-    return `<section class="sheet-play-date${active ? ' is-open' : ''}" data-date="${window.escAttr(date)}"${active ? '' : ' hidden'}>
+    return `<section class="sheet-play-date" data-date="${window.escAttr(date)}">
       <h3 class="sheet-play-date-title">${window.escH(label)} · ${records.length}판</h3>
       <div class="sheet-my-records-list">
         ${records.map(record => {
@@ -3088,11 +3118,6 @@ async function renderDatedPlayRecords(widget, allRecords, renderRecord) {
 }
 
 function bindDatedPlayRecords(widget, records) {
-  gameSheetContent._stopPlayDateNavigation?.();
-  const panels = [...widget.querySelectorAll('.sheet-play-date')];
-  const active = panels.find(panel => !panel.hidden);
-  if (!active) return;
-  widget.dataset.activePlayDate = active.dataset.date;
   const recordsById = new Map(records.map(record => [String(record.id), record]));
   for (const details of widget.querySelectorAll('.sheet-dated-play-details')) {
     const record = recordsById.get(details.dataset.datedRecord);
@@ -3104,21 +3129,6 @@ function bindDatedPlayRecords(widget, records) {
       event.currentTarget.remove();
     });
   }
-  const scroller = widget.closest('.game-sheet-scroll');
-  const header = gameSheetContent.querySelector('.sheet-sticky-bar');
-  gameSheetContent._stopPlayDateNavigation = window.bindPlayDateNavigation(widget, {
-    groups: [panels.reverse()],
-    scrollOwner: scroller,
-    viewport: () => ({ top: header.getBoundingClientRect().bottom, bottom: scroller.getBoundingClientRect().bottom }),
-    reveal: next => {
-      const current = widget.querySelector('.sheet-play-date.is-open');
-      current.hidden = true;
-      current.classList.remove('is-open');
-      next.hidden = false;
-      next.classList.add('is-open');
-      widget.dataset.activePlayDate = next.dataset.date;
-    },
-  });
 }
 
 async function initPlayWidget(gameKey) {
@@ -3130,7 +3140,7 @@ async function initPlayWidget(gameKey) {
     return;
   }
 
-  const dated = widget.hasAttribute('data-date-navigation');
+  const dated = widget.hasAttribute('data-dated-plays');
   const load = (widget._playLoad || 0) + 1;
   widget._playLoad = load;
   const [playCount, highlights, allRecords, profiles] = await Promise.all([
@@ -3184,7 +3194,6 @@ async function initPlayWidget(gameKey) {
   html += `</div>`;
 
   if (!widget.isConnected || load !== widget._playLoad || (dated && !gameSheet.classList.contains('is-active'))) return;
-  if (dated) gameSheetContent._stopPlayDateNavigation?.();
   widget.dataset.reviewUserId = String(currentUserIdForPlay || '');
   widget.innerHTML = html;
 
@@ -3582,12 +3591,12 @@ window.addEventListener('cottage-auth-changed', () => {
 window.addEventListener('cottage-functional-surface-open', event => {
   const request = event.detail;
   if (request?.surface === 'game-sheet' && !request.handled) {
-    const { mode = 'info', gameKey, restoreScroll = false, fromKey = null, noAnim = false, dateNavigation = false } = request.payload || {};
+    const { mode = 'info', gameKey, restoreScroll = false, fromKey = null, noAnim = false, gameKeys = [] } = request.payload || {};
     if (!gameKey) return;
     ensureGameSheet();
     _applyGamePresentationStack(request.presentationStack || null);
     request.handled = true;
-    if (mode === 'record') openGameRecordSheet(gameKey, { dateNavigation });
+    if (mode === 'record') openGameRecordSheet(gameKey, { gameKeys });
     else openGameSheet(gameKey, restoreScroll, fromKey, noAnim);
   }
   if (request?.surface === 'game-location' && !request.handled) {

@@ -1395,7 +1395,22 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     }
     // 전체 리로드(refreshPlayRecordsBoard) 경로: 지웠던 펼침·스크롤을 복원(동기 편집 경로와 같은 헬퍼)
     if (_restoreState) _restoreViewState(panel, _restoreState._openSess, _restoreState._openSub, _restoreState._sy, _restoreState._openMonth);
-    if (currentView !== 'game') panel._stopDateNavigation = bindBoardDateNavigation(panel, currentView);
+    if (currentView === 'game') bindRecordedGameNavigation(panel);
+    else panel._stopDateNavigation = bindBoardDateNavigation(panel, currentView);
+  }
+
+  function bindRecordedGameNavigation(panel) {
+    const cards = [...panel.querySelectorAll('.pr-game-card[data-record-game-key]')];
+    const gameKeys = [...new Set(cards.map(card => card.dataset.recordGameKey))];
+    for (const card of cards) {
+      const open = () => window.openGameRecordSheet(card.dataset.recordGameKey, { gameKeys });
+      card.addEventListener('click', open);
+      card.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open();
+      });
+    }
   }
 
   function bindBoardDateNavigation(panel, view) {
@@ -1675,10 +1690,8 @@ const toggle = hd?.querySelector('.pr-session-toggle');
       const gameName = getGameName(gameId);
       const gKey = getGameKeyById(gameId) || gameId;
       const thumbUrl = window.gameData?.[gKey]?.images?.thumbnail || '';
-      const safeKey = gKey ? gKey.replace(/'/g, "\\'") : '';
       html += `<div class="pr-game-card" role="button" tabindex="0"
-        onclick="openGameRecordSheet('${safeKey}', { dateNavigation: true })"
-        onkeydown="if(event.key==='Enter')openGameRecordSheet('${safeKey}', { dateNavigation: true })"
+        data-record-game-key="${window.escAttr(gKey)}"
       >
         ${thumbUrl
           ? `<img class="pr-game-thumb" src="${escH(thumbUrl)}" alt="" loading="lazy" onerror="this.style.display='none'">`
