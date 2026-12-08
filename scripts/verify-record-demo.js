@@ -854,6 +854,7 @@ async function main() {
     });
     await page.goto(route);
     const recordPanel = page.locator('#prPanelRecords');
+    await recordPanel.getByRole('switch', { name: '스크롤로 날짜 자동 펼치기' }).click();
     const olderMonth = recordPanel.locator('.pr-session--bydate').filter({ hasText: '2025년 6월' });
     await olderMonth.locator('.pr-session-toggle').click();
     const olderDate = olderMonth.locator('.pr-sub-session[data-date="2025-06-19"]');
@@ -1050,10 +1051,15 @@ async function main() {
     }), ['덕 지', '설애']);
 
     const assertScrollAdvance = async (current, older) => {
-      const toggle = datesPage.locator('.pr-auto-advance');
-      assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+      const toggle = datesPage.getByRole('switch', { name: '스크롤로 날짜 자동 펼치기' });
+      assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+      assert.match(await toggle.innerText(), /켜짐/);
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+      assert.match(await toggle.innerText(), /꺼짐/);
       await current.evaluate(card => {
         card.querySelector('.pr-sub-body').style.minHeight = '650px';
+        document.body.style.paddingTop = '420px';
         document.body.style.paddingBottom = '800px';
       });
       const crossing = await current.evaluate(card => window.scrollY + card.getBoundingClientRect().bottom - window.innerHeight / 2);
@@ -1069,6 +1075,15 @@ async function main() {
       await scroll(crossing + 12);
       await older.waitFor();
       await current.waitFor({ state: 'hidden' });
+      assert.equal(await datesPage.locator('.pr-sub-session.is-open:visible').count(), 1);
+      await older.evaluate(card => { card.querySelector('.pr-sub-body').style.minHeight = '650px'; });
+      const upwardCrossing = await older.evaluate(card => window.scrollY + card.getBoundingClientRect().top - window.innerHeight / 2);
+      assert.ok(upwardCrossing > 12);
+      await scroll(upwardCrossing + 30);
+      await older.waitFor();
+      await scroll(upwardCrossing - 12);
+      await current.waitFor();
+      await older.waitFor({ state: 'hidden' });
       assert.equal(await datesPage.locator('.pr-sub-session.is-open:visible').count(), 1);
     };
     await datesPage.goto(route + '?embed=1');
@@ -1242,10 +1257,23 @@ async function main() {
     const previousMember = profile.getByRole('button', { name: '이전 모임원' });
     await profile.getByText('너울의 소개', { exact: true }).waitFor();
     assert.ok(await previousMember.isDisabled());
-    for (const nickname of ['수야', '베르디', '린내']) {
-      await nextMember.click();
-      await profile.getByText(`${nickname}의 소개`, { exact: true }).waitFor();
+    const memberTouch = await context.newCDPSession(membersPage);
+    const profileBody = profile.locator('.profile-subsheet-body');
+    const memberGesture = await profileBody.boundingBox();
+    const point = { x: memberGesture.x + memberGesture.width * 0.6, y: memberGesture.y + 140 };
+    await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    for (const distance of [36, 125]) {
+      await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - distance }] });
     }
+    await memberTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await profile.getByText('수야의 소개', { exact: true }).waitFor();
+    await membersPage.mouse.move(point.x, point.y);
+    await membersPage.mouse.down();
+    await membersPage.mouse.move(point.x - 125, point.y, { steps: 5 });
+    await membersPage.mouse.up();
+    await profile.getByText('베르디의 소개', { exact: true }).waitFor();
+    await nextMember.click();
+    await profile.getByText('린내의 소개', { exact: true }).waitFor();
     assert.ok(await nextMember.isDisabled());
     await previousMember.click();
     await profile.getByText('베르디의 소개', { exact: true }).waitFor();

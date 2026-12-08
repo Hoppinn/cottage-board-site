@@ -990,7 +990,7 @@
     const panel = document.getElementById('prPanelRecords');
     const previousAutoAdvance = panel.querySelector('.pr-auto-advance');
     if (previousAutoAdvance) {
-      autoAdvanceViews.set(previousAutoAdvance.dataset.view, previousAutoAdvance.getAttribute('aria-pressed'));
+      autoAdvanceViews.set(previousAutoAdvance.dataset.view, previousAutoAdvance.getAttribute('aria-checked') === 'true');
     }
     panel._stopDateNavigation?.();
     // 전체 리로드 경로가 미리 담아둔 펼침·스크롤 상태(있으면). 여기서 꺼내 비워 다음 렌더로 새지 않게 한다.
@@ -1030,8 +1030,11 @@
       ? renderDateView(data, user, initialDate)
       : currentView === 'group' ? renderGroupView(data, user) : renderGameView(data, user);
 
+    const autoAdvanceEnabled = autoAdvanceViews.get(currentView) ?? true;
     const autoAdvanceHtml = currentView === 'game' ? '' :
-      `<button class="pr-auto-advance" data-view="${currentView}" type="button" aria-pressed="${autoAdvanceViews.get(currentView) || 'false'}">스크롤 내리면 날짜 자동 펼치기</button>`;
+      `<button class="pr-auto-advance" data-view="${currentView}" type="button" role="switch" aria-checked="${autoAdvanceEnabled}">
+        <span>스크롤로 날짜 자동 펼치기</span><span class="pr-auto-advance-state" aria-hidden="true">${autoAdvanceEnabled ? '켜짐' : '꺼짐'}</span>
+      </button>`;
     panel.innerHTML = toggleHtml + autoAdvanceHtml + missingTarget + contentHtml;
     if (targetRecord) {
       const target = panel.querySelector(`.pr-rec-row[data-id="${focusedRecordId}"]`);

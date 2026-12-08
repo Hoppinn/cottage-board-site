@@ -947,8 +947,9 @@
     if (autoAdvanceToggle) {
       autoAdvanceToggle.hidden = !controls.size;
       autoAdvanceToggle.addEventListener('click', () => {
-        const enabled = autoAdvanceToggle.getAttribute('aria-pressed') === 'true';
-        autoAdvanceToggle.setAttribute('aria-pressed', String(!enabled));
+        const enabled = autoAdvanceToggle.getAttribute('aria-checked') !== 'true';
+        autoAdvanceToggle.setAttribute('aria-checked', String(enabled));
+        autoAdvanceToggle.querySelector('.pr-auto-advance-state').textContent = enabled ? '켜짐' : '꺼짐';
         lastScrollTop = scrollOwner.scrollTop;
       }, options);
     }
@@ -959,10 +960,10 @@
       if (sheetControls) return;
       const { top, bottom } = viewport();
       const scrollTop = scrollOwner.scrollTop;
-      const goingDown = scrollTop > lastScrollTop;
+      const direction = Math.sign(scrollTop - lastScrollTop);
       lastScrollTop = scrollTop;
-      if (goingDown && autoAdvanceToggle?.getAttribute('aria-pressed') === 'true' && !drag && !settling) {
-        advanceOnScroll(top, bottom);
+      if (direction && autoAdvanceToggle?.getAttribute('aria-checked') === 'true' && !drag && !settling) {
+        advanceOnScroll(top, bottom, direction);
       }
       for (const card of root.querySelectorAll('.play-date-card.is-open')) {
         const rect = card.getBoundingClientRect();
@@ -1045,13 +1046,18 @@
       queueControls();
     }
 
-    function advanceOnScroll(top, bottom) {
+    function advanceOnScroll(top, bottom, direction) {
       const mid = Math.max(top, bottom / 2);
       const card = [...root.querySelectorAll('.play-date-card.is-open')]
         .find(item => item.getClientRects().length);
-      if (!card || card.getBoundingClientRect().bottom > mid) return;
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      const reachedBoundary = direction > 0
+        ? rect.bottom <= mid
+        : rect.top >= mid || scrollOwner.scrollTop <= 1;
+      if (!reachedBoundary) return;
       const { cards, index } = controls.get(card);
-      const next = cards[index + 1];
+      const next = cards[index + direction];
       if (!next) return;
       const headerTop = next.getClientRects().length ? next.getBoundingClientRect().top : mid;
       reveal(next);

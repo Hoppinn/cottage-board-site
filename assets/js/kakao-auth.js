@@ -2005,6 +2005,49 @@ async function _renderAdminMemberBoard(subBody, userId) {
   });
 }
 
+function _bindMemberProfileSwipe(box, nav) {
+  let drag = null;
+  let suppressClick = false;
+  box.addEventListener('pointerdown', event => {
+    suppressClick = false;
+    if (!event.isPrimary || event.button !== 0 || event.target.closest('input, textarea, select, [contenteditable]')) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
+  });
+  box.addEventListener('pointermove', event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    if (!drag.horizontal) {
+      const dx = Math.abs(event.clientX - drag.x);
+      const dy = Math.abs(event.clientY - drag.y);
+      if (Math.max(dx, dy) < 9) return;
+      if (dx < dy * 1.5) { drag = null; return; }
+      drag.horizontal = true;
+      box.setPointerCapture(event.pointerId);
+      if (event.pointerType === 'mouse') window.getSelection()?.removeAllRanges();
+    }
+    if (event.pointerType === 'mouse') event.preventDefault();
+  });
+  const endDrag = event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const { x, horizontal } = drag;
+    drag = null;
+    if (!horizontal) return;
+    suppressClick = true;
+    const dx = event.clientX - x;
+    if (event.type !== 'pointerup' || Math.abs(dx) < Math.min(96, Math.max(42, box.clientWidth * 0.2))) return;
+    nav.querySelector(`[data-step="${dx < 0 ? 1 : -1}"]:enabled`)?.click();
+  };
+  box.addEventListener('pointerup', endDrag);
+  box.addEventListener('pointercancel', endDrag);
+  box.addEventListener('lostpointercapture', event => { if (event.target === box) endDrag(event); });
+  box.addEventListener('dragstart', event => { if (drag) event.preventDefault(); });
+  box.addEventListener('click', event => {
+    if (!suppressClick || !event.detail) return;
+    suppressClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+}
+
 function _requestModalStackProfileOverlay(autoSubsheet, opts, selfUser) {
   if (!window.CottageModalStack?.state?.().enabled) return false;
   const userId = opts.readOnly ? opts.userId : selfUser?.id;
@@ -3365,6 +3408,7 @@ const introVoucherCardHtml = _introVoucher
           nav.append(button);
         }
         box.append(nav);
+        _bindMemberProfileSwipe(box, nav);
         if (opts.focusProfileStep) {
           (nav.querySelector(`[data-step="${opts.focusProfileStep}"]:enabled`) || nav.querySelector('button:enabled'))
             ?.focus({ preventScroll: true });

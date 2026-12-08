@@ -8362,6 +8362,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 }
 .profile-subsheet-box--member-navigation > .play-date-controls { inset-inline: 4px; z-index: 5; }
 .profile-subsheet-box--member-navigation > .play-date-controls .play-date-arrow { translate: none; }
+.profile-subsheet-box--member-navigation,
+.profile-subsheet-box--member-navigation .profile-subsheet-body { touch-action: pan-y pinch-zoom; }
 .play-date-in-motion { visibility: hidden; }
 .play-date-slide-layer {
   position: fixed;
@@ -8779,7 +8781,11 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 /* view toggle */
 .pr-view-toggle { display: flex; gap: 8px; margin-bottom: 26px; }
 .pr-view-toggle:has(+ .pr-auto-advance:not([hidden])) { margin-bottom: 10px; }
+.pr-auto-advance:not([hidden]) { display: inline-flex; }
 .pr-auto-advance {
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
   padding: 6px 10px;
   margin-bottom: 12px;
   border: 1px solid var(--border);
@@ -8787,10 +8793,30 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   background: var(--bg);
   color: var(--green);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
-.pr-auto-advance[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+.pr-auto-advance-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pr-auto-advance-state::before {
+  content: "";
+  display: block;
+  width: 30px;
+  height: 16px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 8px center, #fff 5px, transparent 6px), #817668;
+}
+.pr-auto-advance[aria-checked="true"] .pr-auto-advance-state { color: var(--green); }
+.pr-auto-advance[aria-checked="true"] .pr-auto-advance-state::before {
+  background: radial-gradient(circle at 22px center, #fff 5px, transparent 6px), var(--green);
+}
+.pr-auto-advance:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .pr-vt-btn { flex: 1; padding: 8px; font-size: 13px; font-weight: 700; border: 1px solid var(--border); border-radius: 8px; background: var(--card-bg,#fff); color: var(--muted); cursor: pointer; font-family: inherit; }
 .pr-vt-btn.is-active { background: var(--green); color: #fff; border-color: var(--green); }
 

@@ -30,7 +30,9 @@
         <h1>모임 기록 &amp; 사진</h1>
       </div>
       <div class="inner-page-body">
-        <button class="pr-auto-advance" id="historyAutoAdvance" type="button" aria-pressed="false" hidden>스크롤 내리면 날짜 자동 펼치기</button>
+        <button class="pr-auto-advance" id="historyAutoAdvance" type="button" role="switch" aria-checked="true" hidden>
+          <span>스크롤로 날짜 자동 펼치기</span><span class="pr-auto-advance-state" aria-hidden="true">켜짐</span>
+        </button>
         <div id="historyRoot">
           <p class="history-loading">불러오는 중...</p>
         </div>
