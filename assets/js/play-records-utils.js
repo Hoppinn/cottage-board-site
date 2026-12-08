@@ -882,7 +882,221 @@
     return closeMenu;
   }
 
+  function bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal }) {
+    const controls = new Map();
+    const events = new AbortController();
+    const options = { signal: events.signal };
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const scrollTarget = scrollOwner === document.scrollingElement ? window : scrollOwner;
+    const excluded = 'button, a, input, textarea, select, [contenteditable], img, .pr-rec-photo-wrap, .sheet-photo-grid, .pr-rec-more-menu';
+    let frame = 0;
+    let drag = null;
+    let slide = null;
+    let settling = false;
+    let suppressClick = false;
+    const spacer = document.createElement('div');
+    spacer.className = 'play-date-scroll-space';
+    spacer.setAttribute('aria-hidden', 'true');
+
+    for (const cards of groups) {
+      if (cards.length < 2) continue;
+      cards.forEach((card, index) => {
+        card.classList.add('play-date-card');
+        const nav = document.createElement('div');
+        nav.className = 'play-date-controls';
+        for (const [step, icon, label] of [[-1, '‹', '이전 기록 날짜'], [1, '›', '다음 기록 날짜']]) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'play-date-arrow';
+          button.dataset.step = step;
+          button.setAttribute('aria-label', label);
+          button.textContent = icon;
+          button.disabled = !cards[index + step];
+          button.addEventListener('click', () => {
+            if (settling || slide || button.disabled) return;
+            const next = cards[index + step];
+            void settle(card, next, step, document.activeElement === button);
+          }, options);
+          nav.append(button);
+        }
+        card.append(nav);
+        controls.set(card, { nav, cards, index });
+      });
+    }
+
+    if (!controls.size) return () => {};
+
+    function placeControls() {
+      frame = 0;
+      const { top, bottom } = viewport();
+      for (const card of root.querySelectorAll('.play-date-card.is-open')) {
+        const rect = card.getBoundingClientRect();
+        const visibleTop = Math.max(rect.top, top);
+        const visibleBottom = Math.min(rect.bottom, bottom);
+        const nav = controls.get(card).nav;
+        nav.style.visibility = visibleBottom - visibleTop < 36 ? 'hidden' : '';
+        nav.style.setProperty('--play-date-nav-y', `${(visibleTop + visibleBottom) / 2 - rect.top}px`);
+      }
+    }
+
+    function queueControls() {
+      if (!frame) frame = requestAnimationFrame(placeControls);
+    }
+
+    function clearSlide() {
+      if (!slide) return;
+      slide.animation?.cancel();
+      slide.layer.remove();
+      slide.card.classList.remove('play-date-in-motion');
+      slide = null;
+    }
+
+    function previewCard(card, y) {
+      const clone = card.cloneNode(true);
+      clone.hidden = false;
+      clone.classList.add('is-open', 'play-date-preview');
+      clone.classList.remove('play-date-in-motion');
+      clone.inert = true;
+      clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      clone.style.top = `${y}px`;
+      return clone;
+    }
+
+    function showSlide(card, next, step) {
+      if (slide?.next === next) return slide;
+      clearSlide();
+      const rect = card.getBoundingClientRect();
+      const { top, bottom } = viewport();
+      if (bottom <= top || !rect.width) return null;
+      const layer = document.createElement('div');
+      layer.className = 'play-date-slide-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      Object.assign(layer.style, {
+        top: `${top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${bottom - top}px`,
+      });
+      const track = document.createElement('div');
+      track.className = 'play-date-slide-track';
+      const incoming = previewCard(next, 0);
+      incoming.style.left = `${step * 100}%`;
+      track.append(previewCard(card, rect.top - top), incoming);
+      layer.append(track);
+      document.body.append(layer);
+      card.classList.add('play-date-in-motion');
+      slide = { layer, track, card, next, width: rect.width, offset: 0 };
+      return slide;
+    }
+
+    function align(card) {
+      const destination = scrollOwner.scrollTop + card.getBoundingClientRect().top - viewport().top;
+      const naturalMax = scrollOwner.scrollHeight - scrollOwner.clientHeight - spacer.offsetHeight;
+      const needed = Math.max(0, Math.ceil(destination - naturalMax));
+      if (needed) {
+        spacer.style.height = `${needed}px`;
+        if (!spacer.isConnected) root.append(spacer);
+      } else spacer.remove();
+      scrollOwner.scrollTo({ top: destination, behavior: 'instant' });
+      queueControls();
+    }
+
+    async function settle(card, next, step, restoreFocus = false) {
+      settling = true;
+      const active = next && !motion.matches ? showSlide(card, next, step) : slide;
+      if (active && !motion.matches) {
+        active.animation = active.track.animate([
+          { transform: `translateX(${active.offset}px)` },
+          { transform: `translateX(${next ? -step * active.width : 0}px)` },
+        ], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+        await active.animation.finished.catch(() => {});
+      }
+      if (!events.signal.aborted && next && root.isConnected) {
+        reveal(next);
+        align(next);
+        if (restoreFocus) {
+          const nav = controls.get(next).nav;
+          const button = nav.querySelector(`[data-step="${step}"]:enabled`) || nav.querySelector('button:enabled');
+          button?.focus({ preventScroll: true });
+        }
+      }
+      clearSlide();
+      settling = false;
+    }
+
+    root.addEventListener('pointerdown', event => {
+      suppressClick = false;
+      if (event.pointerType !== 'touch' || !event.isPrimary || settling || event.target.closest(excluded)) return;
+      const card = event.target.closest('.play-date-card.is-open');
+      if (!controls.has(card)) return;
+      drag = { card, id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, horizontal: false };
+    }, options);
+
+    root.addEventListener('pointermove', event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const dx = event.clientX - drag.x;
+      const dy = Math.abs(event.clientY - drag.y);
+      if (!drag.horizontal) {
+        if (Math.max(Math.abs(dx), dy) < 9) return;
+        if (Math.abs(dx) < dy * 1.5) {
+          drag = null;
+          return;
+        }
+        drag.horizontal = true;
+        root.setPointerCapture(event.pointerId);
+      }
+      const step = dx < 0 ? 1 : -1;
+      const { cards, index } = controls.get(drag.card);
+      const next = cards[index + step];
+      if (!next || motion.matches) {
+        clearSlide();
+        return;
+      }
+      const active = showSlide(drag.card, next, step);
+      if (!active) return;
+      active.offset = Math.max(-active.width, Math.min(active.width, dx));
+      active.track.style.transform = `translateX(${active.offset}px)`;
+    }, options);
+
+    const endDrag = event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const { card, horizontal, x, time } = drag;
+      drag = null;
+      if (!horizontal) return;
+      suppressClick = true;
+      const dx = event.clientX - x;
+      const distance = Math.abs(dx);
+      const threshold = Math.min(108, Math.max(48, card.clientWidth * 0.25));
+      const flick = distance >= 32 && distance / Math.max(1, event.timeStamp - time) > 0.55;
+      const step = dx < 0 ? 1 : -1;
+      const { cards, index } = controls.get(card);
+      const next = event.type === 'pointerup' && (distance >= threshold || flick) ? cards[index + step] : null;
+      void settle(card, next, step);
+    };
+    root.addEventListener('pointerup', endDrag, options);
+    root.addEventListener('pointercancel', endDrag, options);
+    root.addEventListener('lostpointercapture', event => {
+      if (event.target === root) endDrag(event);
+    }, options);
+    root.addEventListener('click', event => {
+      if (event.detail === 0 || !suppressClick) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, { ...options, capture: true });
+    root.addEventListener('click', queueControls, options);
+    scrollTarget.addEventListener('scroll', queueControls, { ...options, passive: true });
+    window.addEventListener('resize', queueControls, options);
+    queueControls();
+
+    return () => {
+      events.abort();
+      cancelAnimationFrame(frame);
+      clearSlide();
+      spacer.remove();
+    };
+  }
+
   // 전역 노출
+  window.bindPlayDateNavigation = bindPlayDateNavigation;
   window.buildPlayScoreField = buildPlayScoreField;
   window.bindPlayScoreField = bindPlayScoreField;
   window.buildPlayCountField = buildPlayCountField;

@@ -812,6 +812,7 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
   ){
     return;
   }
+  gameSheetContent._stopPlayDateNavigation?.();
 
   // 미보유 게임(gameData 없음): 정보시트가 없으므로 기록시트로 라우팅
   if (!game) {
@@ -1168,6 +1169,7 @@ function closeGameSheet(){
   if(!gameSheet){
     return;
   }
+  gameSheetContent?._stopPlayDateNavigation?.();
 
   const panel = gameSheet.querySelector('.game-sheet-scroll');
   if (panel?._stickyCleanup) {
@@ -1192,10 +1194,11 @@ function closeGameSheet(){
 }
 
 // ── 게임평/기록 전용 바텀시트 ────────────────────────────────────────
-function openGameRecordSheet(gameKey) {
-  if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'record', gameKey })) return;
-  if (_requestModalStack('game-record', { game: String(gameKey || '') }, { presentation: 'overlay' })) return;
+function openGameRecordSheet(gameKey, { dateNavigation = false } = {}) {
+  if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'record', gameKey, dateNavigation })) return;
+  if (_requestModalStack('game-record', { game: String(gameKey || ''), dateNavigation }, { presentation: 'overlay' })) return;
   if (!gameSheet || !gameSheetContent) return;
+  gameSheetContent._stopPlayDateNavigation?.();
   _currentSheetGameKey = gameKey;
   onCloseCommentModal();
   onClosePhotoModal();
@@ -1211,6 +1214,9 @@ function openGameRecordSheet(gameKey) {
   const _recDetail = game ? GameView?.getGameDetailData(game) : null;
   const _recImg = _recDetail?.image || DEFAULT_GAME_IMAGE;
   const _recRating = _recDetail?.rating;
+  const playWidget = `<div class="sheet-play-section">
+    <div class="sheet-play-widget" id="sheetPlayWidget-${gameKey}"${dateNavigation ? ' data-date-navigation' : ''}></div>
+  </div>`;
 
   gameSheetContent.innerHTML = `
     <!-- 고정 헤더 -->
@@ -1231,6 +1237,7 @@ function openGameRecordSheet(gameKey) {
       : `<div class="sheet-unowned-badge">🚫 미보유 · 게임 정보 없음</div>`}
     <div class="sheet-top-spacer"></div>
     ${_buildSheetReactionsHtml(gameKey)}
+    ${dateNavigation ? playWidget : ''}
     <div class="sheet-social-group">
       <div class="sheet-comments-area">
         <div class="sheet-comments-header">
@@ -1254,9 +1261,7 @@ function openGameRecordSheet(gameKey) {
           <div id="sheetPhotosArea-${gameKey}"><span class="sheet-comments-empty">불러오는 중...</span></div>
         </div>
       </div>
-      <div class="sheet-play-section">
-        <div class="sheet-play-widget" id="sheetPlayWidget-${gameKey}"></div>
-      </div>
+      ${dateNavigation ? '' : playWidget}
     </div>
   `;
 
@@ -1591,7 +1596,8 @@ async function initSheetPhotos(gameKey) {
   const entries = await _fetchGamePhotos(gameKey);
   const allPhotos = entries.map(e => e.url);
   const total = allPhotos.length;
-  if (countEl) countEl.textContent = total > 0 ? `사진 ${total}장` : '사진';
+  const label = hasDatedPlayWidget(gameKey) ? '전체 사진' : '사진';
+  if (countEl) countEl.textContent = total > 0 ? `${label} ${total}장` : label;
 
   if (!total) {
     el.innerHTML = '<span class="sheet-comments-empty">사진이 없습니다</span>';
@@ -1643,6 +1649,7 @@ async function initSheetPhotos(gameKey) {
       const newPhotoUrl = remaining.length === 0 ? null : remaining.length === 1 ? remaining[0] : JSON.stringify(remaining);
       await window.CottageDB.updateGamePlay(e.record_id, { photo_url: newPhotoUrl });
       await initSheetPhotos(gameKey);
+      if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
     }
   } : null;
   _attachPhotoLightbox(el, allPhotos, entries, deleteOpts);
@@ -1974,14 +1981,15 @@ async function initSheetComments(gameKey) {
   const playItems = playReviews.map(r => ({ type: 'play', id: r.id, user_id: r.user_id, text: r.review_text, nick: r.nickname || '익명', date: r.played_at ? r.played_at + 'T00:00:00' : (r.created_at || '') }));
   const allItems = [...commentItems, ...playItems].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const total = allItems.length;
+  const label = hasDatedPlayWidget(gameKey) ? '전체 게임평' : '게임평';
 
   if (!total) {
-    if (countEl) countEl.textContent = "게임평";
+    if (countEl) countEl.textContent = label;
     listEl.classList.remove('has-comments');
     listEl.innerHTML = '<span class="sheet-comments-empty">게임평이 없습니다</span>';
     return;
   }
-  if (countEl) countEl.textContent = `게임평 ${total}개`;
+  if (countEl) countEl.textContent = `${label} ${total}개`;
   listEl.classList.remove('is-collapsed');
   const myIds = getMyCommentIds();
   const currentUserId = window.getKakaoUser?.()?.id || null;
@@ -2053,6 +2061,7 @@ async function onDeleteComment(id, gameKey) {
   if (!result.error) {
     removeMyCommentId(id);
     await initSheetComments(gameKey);
+    if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
   }
 }
 
@@ -2083,6 +2092,7 @@ function onEditPlayReview(btn) {
     await window.CottageDB?.updateGamePlay?.(recId, { review_text: newText });
     await initSheetComments(gameKey);
     await initSheetCommentsPreview(gameKey);
+    if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
   };
   editDiv.querySelector('.sheet-review-cancel-btn').onclick = () => {
     editDiv.remove();
@@ -2098,6 +2108,7 @@ async function onDeletePlayReview(btn) {
   await window.CottageDB?.updateGamePlay?.(recId, { review_text: '' });
   await initSheetComments(gameKey);
   await initSheetCommentsPreview(gameKey);
+  if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
 }
 
 function _openTrackedSheetModal(modal, key) {
@@ -2735,6 +2746,7 @@ async function onSubmitPhotoModal() {
   showActionToast('이 기록에 사진을 저장했어요');
   window.refreshPlayRecordsBoard?.();
   await initSheetPhotos(gameKey);
+  if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
 }
 
 function _closeAllMoreMenus() {
@@ -2854,6 +2866,7 @@ async function onSubmitCommentModal() {
       // (014) 기록에 매단 게임평 — 게시판을 통째로 다시 그리지 않고 그 기록 줄에만 한 줄 꽂는다(위치 이동 없음)
       const _cu2 = window.getKakaoUser?.();
       window.addRecordCommentToBoard?.(attachedRecId, { id: result.id, nickname: _cu2?.nickname || null, user_id: _cu2?.id || null, comment_text: text, record_id: String(attachedRecId) });
+      if (hasDatedPlayWidget(gameKey)) await initPlayWidget(gameKey);
       showActionToast('기록에 게임평을 남겼어요');
     } else if (gameOnly) {
       showActionToast('게임평을 남겼어요');
@@ -2985,7 +2998,7 @@ function togglePlayRecords(listId) {
 // 플레이기록 아이템 렌더러 — R11c에서 initPlayWidget 내부 함수를 모듈 스코프로 추출.
 // 캡처하던 gameKey·currentUserIdForPlay·myRecordIds는 인자로 전달, escH는 자기 로컬로 이동.
 // (body의 template literal이 곧 HTML 출력이라, 출력 바이트 보존 위해 본문 들여쓰기는 원본 그대로 둔다.)
-function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canAddPhoto) {
+function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canAddPhoto, details = '') {
   const escH = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
     const isMine = (currentUserIdForPlay && r.user_id && String(r.user_id) === String(currentUserIdForPlay))
       || (r.id && myRecordIds.has(String(r.id)));
@@ -3021,7 +3034,91 @@ function buildRecordItemHtml(r, gameKey, currentUserIdForPlay, myRecordIds, canA
       ${canAddPhoto ? `<div class="sheet-rec-more-actions">
         <button class="sheet-rec-add-btn" data-game-id="${gameKey}" data-record-id="${r.id}" onclick="onOpenPhotoInput(this)" type="button">📷 사진 추가</button>
       </div>` : ''}
+      ${details}
     </div>`;
+}
+
+function hasDatedPlayWidget(gameKey) {
+  return document.getElementById(`sheetPlayWidget-${gameKey}`)?.hasAttribute('data-date-navigation') ?? false;
+}
+
+async function renderDatedPlayRecords(widget, allRecords, renderRecord) {
+  const comments = await window.CottageDB.getRecordComments(allRecords.map(record => record.id));
+  if (!widget.isConnected) return '';
+  const commentsByRecord = new Map();
+  for (const comment of comments) {
+    const key = String(comment.record_id);
+    if (!commentsByRecord.has(key)) commentsByRecord.set(key, []);
+    commentsByRecord.get(key).push(comment);
+  }
+  const dates = new Map();
+  for (const record of allRecords) {
+    const date = window.CottageDB.playRecordSortDate(record);
+    if (!dates.has(date)) dates.set(date, []);
+    dates.get(date).push(record);
+  }
+  const orderedDates = [...dates.keys()].sort((a, b) => b.localeCompare(a));
+  const activeDate = dates.has(widget.dataset.activePlayDate) ? widget.dataset.activePlayDate : orderedDates[0];
+  const displayDate = new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul',
+  });
+  return orderedDates.map(date => {
+    const records = dates.get(date);
+    const active = date === activeDate;
+    const label = date ? displayDate.format(new Date(`${date}T00:00:00+09:00`)) : '날짜 미지정';
+    return `<section class="sheet-play-date${active ? ' is-open' : ''}" data-date="${window.escAttr(date)}"${active ? '' : ' hidden'}>
+      <h3 class="sheet-play-date-title">${window.escH(label)} · ${records.length}판</h3>
+      <div class="sheet-my-records-list">
+        ${records.map(record => {
+          const id = String(record.id);
+          const reviews = [
+            { comment_text: record.review_text, nickname: record.nickname },
+            ...(commentsByRecord.get(id) || []),
+          ].filter(review => review.comment_text);
+          const photos = window.buildPhotoHtml(window.parsePhotoUrls(record.photo_url), id, false);
+          const details = reviews.length || photos ? `<div class="sheet-dated-play-details" data-dated-record="${window.escAttr(id)}">
+            ${reviews.map(review => `<p class="sheet-dated-review"><strong>${window.escH(review.nickname || '익명')}</strong> ${window.escH(review.comment_text)}</p>`).join('')}
+            ${photos}
+          </div>` : '';
+          return renderRecord(record, details);
+        }).join('')}
+      </div>
+    </section>`;
+  }).join('');
+}
+
+function bindDatedPlayRecords(widget, records) {
+  gameSheetContent._stopPlayDateNavigation?.();
+  const panels = [...widget.querySelectorAll('.sheet-play-date')];
+  const active = panels.find(panel => !panel.hidden);
+  if (!active) return;
+  widget.dataset.activePlayDate = active.dataset.date;
+  const recordsById = new Map(records.map(record => [String(record.id), record]));
+  for (const details of widget.querySelectorAll('.sheet-dated-play-details')) {
+    const record = recordsById.get(details.dataset.datedRecord);
+    const photos = window.parsePhotoUrls(record.photo_url);
+    _attachPhotoLightbox(details, photos, photos.map(() => record));
+    details.querySelector('.pr-rec-photo-more')?.addEventListener('click', event => {
+      const wrap = event.currentTarget.closest('.pr-rec-photo-wrap');
+      wrap.querySelectorAll('.sheet-photo-hidden').forEach(photo => photo.classList.remove('sheet-photo-hidden'));
+      event.currentTarget.remove();
+    });
+  }
+  const scroller = widget.closest('.game-sheet-scroll');
+  const header = gameSheetContent.querySelector('.sheet-sticky-bar');
+  gameSheetContent._stopPlayDateNavigation = window.bindPlayDateNavigation(widget, {
+    groups: [panels.reverse()],
+    scrollOwner: scroller,
+    viewport: () => ({ top: header.getBoundingClientRect().bottom, bottom: scroller.getBoundingClientRect().bottom }),
+    reveal: next => {
+      const current = widget.querySelector('.sheet-play-date.is-open');
+      current.hidden = true;
+      current.classList.remove('is-open');
+      next.hidden = false;
+      next.classList.add('is-open');
+      widget.dataset.activePlayDate = next.dataset.date;
+    },
+  });
 }
 
 async function initPlayWidget(gameKey) {
@@ -3033,10 +3130,13 @@ async function initPlayWidget(gameKey) {
     return;
   }
 
+  const dated = widget.hasAttribute('data-date-navigation');
+  const load = (widget._playLoad || 0) + 1;
+  widget._playLoad = load;
   const [playCount, highlights, allRecords, profiles] = await Promise.all([
     window.CottageDB.getGamePlayCount(_gameIds(gameKey)),
     window.CottageDB.getPlayHighlights(_gameIds(gameKey)),
-    window.CottageDB.getGamePlayRecords(_gameIds(gameKey)),
+    window.CottageDB.getGamePlayRecords(_gameIds(gameKey), dated ? null : undefined),
     window.CottageDB.getAllProfiles?.() || [],
   ]);
 
@@ -3047,8 +3147,8 @@ async function initPlayWidget(gameKey) {
   const currentUserIdForPlay = user?.id || null;
   const profileNickMap = buildPlayParticipantNickMap(profiles);
   const participantNickMap = buildPlayParticipantNickMap(profiles, allRecords);
-  const renderRecord = record => buildRecordItemHtml(
-    record, gameKey, currentUserIdForPlay, myRecordIds, canWriteRecordReview(record, user, profileNickMap)
+  const renderRecord = (record, details = '') => buildRecordItemHtml(
+    record, gameKey, currentUserIdForPlay, myRecordIds, canWriteRecordReview(record, user, profileNickMap), details
   );
 
   let html = "";
@@ -3062,13 +3162,15 @@ async function initPlayWidget(gameKey) {
   const listId = `sheetAllRecords-${gameKey}`;
 
   // 플레이 박스 (헤더 + 기록 목록)
-  html += `<div class="sheet-play-box">`;
+  html += `<div class="sheet-play-box${dated ? ' sheet-play-box--dated' : ''}">`;
   html += `<div class="sheet-play-record">
     <span class="sheet-play-count">플레이기록 ${playCount}건</span>
     <button class="sheet-played-btn" data-game-id="${gameKey}" type="button">+ 남기기</button>
   </div>`;
 
-  if (allRecords.length) {
+  if (dated && allRecords.length) {
+    html += await renderDatedPlayRecords(widget, allRecords, renderRecord);
+  } else if (allRecords.length) {
     const firstItem = renderRecord(allRecords[0]);
     const restItems = allRecords.slice(1).map(renderRecord).join('');
     const moreCount = allRecords.length - 1;
@@ -3081,10 +3183,13 @@ async function initPlayWidget(gameKey) {
 
   html += `</div>`;
 
+  if (!widget.isConnected || load !== widget._playLoad || (dated && !gameSheet.classList.contains('is-active'))) return;
+  if (dated) gameSheetContent._stopPlayDateNavigation?.();
   widget.dataset.reviewUserId = String(currentUserIdForPlay || '');
   widget.innerHTML = html;
 
   _bindPlayWidgetEvents(widget, listId, allRecords);
+  if (dated) bindDatedPlayRecords(widget, allRecords);
   _hydrateSheetParticipantIcons(widget, participantNickMap);
 }
 
@@ -3477,12 +3582,12 @@ window.addEventListener('cottage-auth-changed', () => {
 window.addEventListener('cottage-functional-surface-open', event => {
   const request = event.detail;
   if (request?.surface === 'game-sheet' && !request.handled) {
-    const { mode = 'info', gameKey, restoreScroll = false, fromKey = null, noAnim = false } = request.payload || {};
+    const { mode = 'info', gameKey, restoreScroll = false, fromKey = null, noAnim = false, dateNavigation = false } = request.payload || {};
     if (!gameKey) return;
     ensureGameSheet();
     _applyGamePresentationStack(request.presentationStack || null);
     request.handled = true;
-    if (mode === 'record') openGameRecordSheet(gameKey);
+    if (mode === 'record') openGameRecordSheet(gameKey, { dateNavigation });
     else openGameSheet(gameKey, restoreScroll, fromKey, noAnim);
   }
   if (request?.surface === 'game-location' && !request.handled) {

@@ -612,6 +612,7 @@
     recordsLoaded = true;
     const load = ++latestRecordsLoad;
     const panel = document.getElementById('prPanelRecords');
+    panel._stopDateNavigation?.();
     panel.innerHTML = '<p class="pr-empty">불러오는 중...</p>';
 
     try {
@@ -1002,6 +1003,7 @@
 
   function renderRecords(data) {
     const panel = document.getElementById('prPanelRecords');
+    panel._stopDateNavigation?.();
     // 전체 리로드 경로가 미리 담아둔 펼침·스크롤 상태(있으면). 여기서 꺼내 비워 다음 렌더로 새지 않게 한다.
     const _restoreState = _pendingBoardState; _pendingBoardState = null;
     const user = window.getKakaoUser?.();
@@ -1393,6 +1395,58 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     }
     // 전체 리로드(refreshPlayRecordsBoard) 경로: 지웠던 펼침·스크롤을 복원(동기 편집 경로와 같은 헬퍼)
     if (_restoreState) _restoreViewState(panel, _restoreState._openSess, _restoreState._openSub, _restoreState._sy, _restoreState._openMonth);
+    if (currentView !== 'game') panel._stopDateNavigation = bindBoardDateNavigation(panel, currentView);
+  }
+
+  function bindBoardDateNavigation(panel, view) {
+    const scopes = view === 'group' ? [...panel.querySelectorAll('.pr-session')] : [panel];
+    const groups = scopes.map(scope => [...scope.querySelectorAll('.pr-sub-session')]
+      .filter(card => /^\d{4}-\d{2}-\d{2}$/.test(card.dataset.date))
+      .sort((a, b) => a.dataset.date.localeCompare(b.dataset.date)));
+    const tabs = root.querySelector('.pr-tabs');
+    const siteHeader = document.querySelector('.site-header');
+
+    function setOpen(node, toggleSelector, open) {
+      node.classList.toggle('is-open', open);
+      node.querySelector(toggleSelector)?.setAttribute('aria-expanded', String(open));
+    }
+
+    return window.bindPlayDateNavigation(panel, {
+      groups,
+      scrollOwner: document.scrollingElement,
+      viewport: () => {
+        const boundary = [tabs, siteHeader].reduce((top, header) => {
+          if (!header || !['sticky', 'fixed'].includes(getComputedStyle(header).position)) return top;
+          const rect = header.getBoundingClientRect();
+          return rect.height ? Math.max(top, Math.min(rect.bottom, rect.height + (parseFloat(getComputedStyle(header).top) || 0))) : top;
+        }, 0);
+        return { top: boundary, bottom: window.innerHeight };
+      },
+      reveal: card => {
+        const session = card.closest('.pr-session');
+        panel.querySelectorAll('.pr-session.is-open').forEach(open => {
+          if (open !== session) setOpen(open, '.pr-session-toggle', false);
+        });
+        setOpen(session, '.pr-session-toggle', true);
+        const month = card.closest('.pr-month-session');
+        if (month) {
+          session.querySelectorAll('.pr-month-session.is-open').forEach(open => {
+            if (open !== month) setOpen(open, '.pr-month-toggle', false);
+          });
+          setOpen(month, '.pr-month-toggle', true);
+        }
+        panel.querySelectorAll('.pr-sub-session.is-open').forEach(open => {
+          if (open !== card) setOpen(open, '.pr-sub-toggle', false);
+        });
+        const more = card.closest('.pr-dates-more');
+        if (more) {
+          more.classList.add('is-open');
+          const toggle = more.querySelector('.pr-dates-more-btn');
+          if (toggle) toggle.textContent = '접기 ▲';
+        }
+        setOpen(card, '.pr-sub-toggle', true);
+      },
+    });
   }
 
   function bindToggle(panel) {
@@ -1623,8 +1677,8 @@ const toggle = hd?.querySelector('.pr-session-toggle');
       const thumbUrl = window.gameData?.[gKey]?.images?.thumbnail || '';
       const safeKey = gKey ? gKey.replace(/'/g, "\\'") : '';
       html += `<div class="pr-game-card" role="button" tabindex="0"
-        onclick="openGameRecordSheet('${safeKey}')"
-        onkeydown="if(event.key==='Enter')openGameRecordSheet('${safeKey}')"
+        onclick="openGameRecordSheet('${safeKey}', { dateNavigation: true })"
+        onkeydown="if(event.key==='Enter')openGameRecordSheet('${safeKey}', { dateNavigation: true })"
       >
         ${thumbUrl
           ? `<img class="pr-game-thumb" src="${escH(thumbUrl)}" alt="" loading="lazy" onerror="this.style.display='none'">`
