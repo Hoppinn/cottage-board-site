@@ -977,7 +977,7 @@ async function main() {
     await social.locator('.sheet-comments-list').getByText('12월에 남긴 게임평').waitFor();
     await social.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
     const gameRecords = social.locator('.sheet-my-records-list');
-    await gameRecords.locator('.sheet-my-record-item').first().getByText('26.12.1(화)', { exact: false }).waitFor();
+    await gameRecords.locator('.sheet-my-record-item').first().getByText('26.12.01(화)', { exact: false }).waitFor();
     for (const [index, label] of ['게임평', '사진', '플레이기록'].entries()) {
       assert.ok((await social.locator(':scope > div').nth(index).innerText()).startsWith(label));
     }
@@ -1039,7 +1039,7 @@ async function main() {
     await datePanel.getByRole('button', { name: '날짜별', exact: true }).click();
     await datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"] .pr-rec-thumb').click();
     const regularRecords = gameSheet.locator('.sheet-my-records-list');
-    await regularRecords.locator('.sheet-my-record-item').first().getByText('26.12.1(화)', { exact: false }).waitFor();
+    await regularRecords.locator('.sheet-my-record-item').first().getByText('26.12.01(화)', { exact: false }).waitFor();
     await regularRecords.locator('.sheet-list-more-btn').click();
     await regularRecords.locator('.sheet-my-record-item').nth(1).getByText('26.11.28(토)', { exact: false }).waitFor();
     await regularRecords.locator('.pr-rec-photo').first().waitFor();
@@ -1095,7 +1095,74 @@ async function main() {
     await datesPage.locator('#ownedSearchInput').fill('검색 결과가 없어야 하는 값 ZZZ');
     await ownedList.locator('.owned-empty').waitFor();
     assert.equal(await ownedList.locator('.play-date-controls').count(), 0);
+    await datesPage.evaluate(async () => {
+      for (const [table, game_id] of [['game_curious', '에버델'], ['game_likes', '스플렌더']]) {
+        const response = await fetch(`https://record-demo.invalid/rest/v1/${table}`, {
+          method: 'POST', body: JSON.stringify({ game_id, user_id: '501' }),
+        });
+        if (!response.ok) throw new Error('Could not seed personal filters');
+      }
+    });
+    await datesPage.reload();
+    await datesPage.locator('#ownedToolsToggle').click();
+    const filter = datesPage.locator('#ownedPlayFilter');
+    assert.match(await filter.getAttribute('aria-label'), /전체 게임.+안 해본 게임/);
+    await filter.click();
+    assert.match(await filter.getAttribute('aria-label'), /안 해본 게임.+해본 게임/);
+    assert.equal(await ownedList.locator('[data-game="페야의늪"]').count(), 0);
+    for (const [label, gameKey] of [
+      ['해본 게임', '페야의늪'], ['궁금한 게임', '에버델'], ['좋아하는 게임', '스플렌더'],
+    ]) {
+      await filter.click();
+      assert.ok((await filter.getAttribute('aria-label')).includes(`필터: ${label}.`));
+      assert.deepEqual(await ownedList.locator('.owned-game-item').evaluateAll(items => items.map(item => item.dataset.game)), [gameKey]);
+    }
+    await filter.click();
+    assert.match(await filter.getAttribute('aria-label'), /필터: 전체 게임/);
     await datesPage.close();
+
+    const recordsBoardPage = await context.newPage();
+    await recordsBoardPage.goto(route + '?view=home');
+    await recordsBoardPage.evaluate(async () => {
+      const common = { game_id: '438442', user_id: '501', nickname: '테스트회원', group_name: '코티지보드 동호회' };
+      const base = 'https://record-demo.invalid/rest/v1/';
+      const photos = '/assets/images/shelf-locations/';
+      const reset = await fetch(base + 'game_play_records?id=in.(801,802)', { method: 'DELETE' });
+      if (!reset.ok) throw new Error('Could not reset the records board');
+      const records = [
+        { ...common, id: 850, played_at: '2026-12-07', created_at: '2026-12-07T02:00:00Z', review_text: '최신 플레이 후기', photo_url: photos + 'heavy_strategy.webp' },
+        { ...common, id: 851, played_at: '2026-12-01', created_at: '2026-12-08T03:00:00Z', review_text: '늦게 등록한 플레이 후기', photo_url: photos + 'light_family.webp' },
+        { ...common, id: 852, played_at: '2026-12-02', created_at: '2026-12-02T03:00:00Z', user_id: '601', nickname: '첫 번째 기록자' },
+      ];
+      const comments = [
+        { record_id: '852', created_at: '2026-12-08T04:00:00Z', comment_text: '다른 회원 기록에 연결된 게임평' },
+        { record_id: null, created_at: '2026-12-05T04:00:00Z', comment_text: '게임에만 남긴 게임평' },
+      ].map((comment, index) => ({ ...comment, id: 'board-review-' + index, user_id: '501', game_key: '페야의늪' }));
+      for (const [table, rows] of [['game_play_records', records], ['game_comments', comments]]) {
+        const response = await fetch(base + table, { method: 'POST', body: JSON.stringify(rows) });
+        if (!response.ok) throw new Error('Could not seed the records board');
+      }
+    });
+    await recordsBoardPage.evaluate(() => window.openProfilePanel('records'));
+    const recordsBoard = recordsBoardPage.locator('#profileSubSheet');
+    await recordsBoard.locator('.record-photo-thumb').first().waitFor();
+    assert.deepEqual(await recordsBoard.locator('.profile-play-date').allTextContents(),
+      ['26.12.07', '26.12.01']);
+    assert.deepEqual(await recordsBoard.locator('.profile-review-date').allTextContents(),
+      ['26.12.07', '26.12.05', '26.12.02', '26.12.01']);
+    assert.deepEqual(await recordsBoard.locator('.record-photo-thumb').evaluateAll(imgs => imgs.map(img => img.getAttribute('src').split('/').at(-1))),
+      ['heavy_strategy.webp', 'light_family.webp']);
+    await recordsBoard.locator('.record-photo-thumb').first().click();
+    await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07/).waitFor();
+    await recordsBoardPage.reload();
+    await recordsBoardPage.evaluate(() => window.openGameRecordSheet('페야의늪'));
+    const detailSheet = recordsBoardPage.locator('#gameSheet.is-active');
+    await detailSheet.locator('.sheet-my-record-item').first().getByText(/26\.12\.07\(월\)/).waitFor();
+    await detailSheet.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
+    const latestPhoto = detailSheet.locator('.sheet-photo-grid img[src$="heavy_strategy.webp"]').first();
+    await latestPhoto.click();
+    await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07\(월\)/).waitFor();
+    await recordsBoardPage.close();
 
     assert.deepEqual(blocked, []);
     console.log('PASS isolated mobile review, photo and meeting flows, including home iframe and personal records');

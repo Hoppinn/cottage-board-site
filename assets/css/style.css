@@ -3184,6 +3184,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   background:#f0dede;
 }
 
+#ownedPlayFilter{ width:44px; }
+
 /* 난이도 제한 토글 — ON */
 .owned-weight-cap-btn.is-on{
   border-color:#c8905a;

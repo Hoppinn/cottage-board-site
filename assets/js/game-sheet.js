@@ -1550,7 +1550,7 @@ async function _fetchGamePhotos(gameKey) {
       record_id: r.id,
       user_id: r.user_id || null,
       nickname: r.nickname || '',
-      played_at: r.played_at || r.created_at || '',
+      played_at: window.CottageDB.playRecordSortDate(r),
       group_name: r.group_name || '',
       player_count: r.player_count || null,
       player_names: r.player_names || '',
@@ -3026,9 +3026,8 @@ const playRecordWeekday = new Intl.DateTimeFormat('ko-KR', { weekday: 'short', t
 function formatPlayRecordDate(record) {
   const date = window.CottageDB.playRecordSortDate(record);
   if (!date) return '';
-  const [year, month, day] = date.split('-');
   const weekday = playRecordWeekday.format(new Date(`${date}T00:00:00+09:00`));
-  return `${year.slice(-2)}.${Number(month)}.${Number(day)}(${weekday})`;
+  return `${date.slice(2, 10).replaceAll('-', '.')}(${weekday})`;
 }
 
 // 플레이기록 아이템 렌더러 — R11c에서 initPlayWidget 내부 함수를 모듈 스코프로 추출.

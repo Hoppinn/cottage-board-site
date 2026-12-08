@@ -2265,6 +2265,8 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
   }
 
   const PREVIEW = 5;
+  const _boardPlayDate = window.CottageDB.playRecordSortDate;
+  const _playDateLabel = date => date.slice(2, 10).replaceAll('-', '.');
 
   function buildActivityList(items, renderFn, previewCount = PREVIEW) {
     const preview = items.slice(0, previewCount).map(renderFn).join('');
@@ -2283,12 +2285,7 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
   const _playOrderMap = new Map();
   {
     const _cnt = {};
-    [...stats.plays]
-      .sort((a, b) => {
-        const da = a.played_at || (a.created_at || '').slice(0, 10);
-        const db = b.played_at || (b.created_at || '').slice(0, 10);
-        return da < db ? -1 : da > db ? 1 : 0;
-      })
+    [...stats.plays].reverse()
       .forEach(r => {
         if (!r.game_id) return;
         _cnt[r.game_id] = (_cnt[r.game_id] || 0) + 1;
@@ -2298,16 +2295,12 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
   // 플레이기록 날짜 그룹화
   const _playGroups = new Map();
   for (const r of stats.plays) {
-    const key = (r.played_at || (r.created_at||'').slice(0,10)).slice(0,10);
+    const key = _boardPlayDate(r);
     if (!_playGroups.has(key)) _playGroups.set(key, []);
     _playGroups.get(key).push(r);
   }
-  const _sortedPlayDates = [..._playGroups.keys()].sort((a,b) => b.localeCompare(a));
-  const _playDateLabel = key => { const [,m,d] = key.split('-').map(Number); return `${m}월 ${d}일`; };
-
   let _playVisHtml = '', _playHidHtml = '', _playVisCnt = 0, _lastDate = null;
-  for (const dateKey of _sortedPlayDates) {
-    const groupItems = _playGroups.get(dateKey);
+  for (const [dateKey, groupItems] of _playGroups) {
     const newGroup = _lastDate !== null;
     _lastDate = dateKey;
     for (let gi = 0; gi < groupItems.length; gi++) {
@@ -2315,7 +2308,7 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
       const pn = _playOrderMap.get(r.id);
       const pLabel = pn >= 2 ? ` <span class="pr-play-order">(${pn}번째 플레이)</span>` : '';
       const isFirst = gi === 0;
-      const dateHtml = isFirst ? `<span class="profile-play-date">${_playDateLabel(dateKey)}</span>` : '';
+      const dateHtml = isFirst && dateKey ? `<span class="profile-play-date">${_playDateLabel(dateKey)}</span>` : '';
       const sepHtml = (isFirst && newGroup) ? '<li class="profile-date-group-sep" aria-hidden="true"></li>' : '';
       const _thumbKey = _getGameThumbKey(r.game_id);
       const _thumbUrl = _thumbKey ? window.gameData[_thumbKey]?.images?.thumbnail : null;
@@ -2336,10 +2329,10 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
   // game_comments도 게임평 섹션에 통합 (game_key = 한글명 또는 BGG ID 모두 getGameName으로 처리)
   const _commentsAsReviews = stats.comments.map(c => ({
     _isComment: true, game_id: c.game_key, review_text: c.comment_text,
-    played_at: null, created_at: c.created_at,
+    played_at: c.played_at, created_at: c.created_at,
   }));
   const _allReviews = [..._playsWithReview, ..._commentsAsReviews].sort((a, b) =>
-    (b.played_at || b.created_at || '').localeCompare(a.played_at || a.created_at || '')
+    _boardPlayDate(b).localeCompare(_boardPlayDate(a)) || (b.created_at || '').localeCompare(a.created_at || '')
   );
   const commentListHtml = ''; // game_comments는 게임평 섹션에 통합됨
   const reviewListHtml = buildActivityList(_allReviews, r => {
@@ -2348,7 +2341,7 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
     const _thumbKey = _getGameThumbKey(r.game_id);
     const _thumbUrl = _thumbKey ? window.gameData[_thumbKey]?.images?.thumbnail : null;
     const _thumbHtml = `<img class="profile-record-thumb profile-record-thumb--review${_thumbUrl ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_thumbUrl || '/assets/images/main/hero.png')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
-    return `<li class="profile-activity-item profile-activity-item--review" data-game-id="${escH(String(r.game_id || ''))}"><div class="profile-review-header"><span class="profile-review-left">${_thumbHtml}<button class="profile-game-link" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}</span><span class="profile-review-date">${fmtShort(r.played_at || r.created_at)}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
+    return `<li class="profile-activity-item profile-activity-item--review" data-game-id="${escH(String(r.game_id || ''))}"><div class="profile-review-header"><span class="profile-review-left">${_thumbHtml}<button class="profile-game-link" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}</span><span class="profile-review-date">${_playDateLabel(_boardPlayDate(r))}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
   }, 1);
 
   const _hasFirstPlayVoucher = voucherHistory.some((item) => item.reason === 'first_play' && Number(item.delta) > 0);
@@ -2941,7 +2934,7 @@ const introVoucherCardHtml = _introVoucher
     if (!p.photo_url) continue;
     const parsed = window.parsePhotoUrls ? window.parsePhotoUrls(p.photo_url) : [p.photo_url];
     for (const url of parsed) {
-      _allPhotoData.push({ url, record_id: p.id, user_id: p.user_id, game_id: p.game_id || null, nickname: p.nickname || '', played_at: p.played_at || p.created_at?.slice(0,10) || '', group_name: p.group_name || '', player_count: p.player_count || null, player_names: p.player_names || '', play_time_min: p.play_time_min || null, score_note: p.score_note || '' });
+      _allPhotoData.push({ url, record_id: p.id, user_id: p.user_id, game_id: p.game_id || null, nickname: p.nickname || '', played_at: _boardPlayDate(p), group_name: p.group_name || '', player_count: p.player_count || null, player_names: p.player_names || '', play_time_min: p.play_time_min || null, score_note: p.score_note || '' });
     }
   }
   const _photoCount = userStats?.photoCount || 0;
@@ -3050,8 +3043,7 @@ const introVoucherCardHtml = _introVoucher
   const _confirmedByDateAndName = new Map();
   const _recordedMeetings = new Map();
   const _meetingKey = (date, name) => JSON.stringify([date, name.trim()]);
-  const _boardPlayDate = window.CottageDB.playRecordSortDate;
-  const _recentPlays = [...stats.plays].sort((a, b) => _boardPlayDate(b).localeCompare(_boardPlayDate(a)));
+  const _recentPlays = stats.plays;
   const _confirmedMeetingFor = play => {
     const meeting = stats.meetingByRecordId?.[play.id];
     return meeting && (!play.played_at || play.played_at === meeting.meeting_date) ? meeting : null;

@@ -20,6 +20,8 @@ const ownedPageState = {
   weightCap: false,
   playFilter: "all",
   playedGameIds: new Set(),
+  curiousGameIds: new Set(),
+  likedGameIds: new Set(),
 
   search: ""
 };
@@ -95,11 +97,11 @@ function matchOwnedMechanic(game){
 }
 
 function matchOwnedPlayHistory(game){
-  const { playFilter, playedGameIds } = ownedPageState;
+  const { playFilter, playedGameIds, curiousGameIds, likedGameIds } = ownedPageState;
   if(playFilter === "all") return true;
-  const played = playedGameIds.has(String(game.bgg?.id || game.id)) ||
-    playedGameIds.has(String(getGameKey(game)));
-  return playFilter === "played" ? played : !played;
+  const ids = playFilter === "curious" ? curiousGameIds : playFilter === "liked" ? likedGameIds : playedGameIds;
+  const matches = ids.has(String(game.bgg?.id || game.id)) || ids.has(String(getGameKey(game)));
+  return playFilter === "unplayed" ? !matches : matches;
 }
 
 function matchOwnedShelf(game){
@@ -688,8 +690,10 @@ document
 const ownedPlayFilter = document.getElementById("ownedPlayFilter");
 const ownedPlayModes = [
   { value: "all", label: "전체\n게임" },
+  { value: "unplayed", label: "안 해본\n게임" },
   { value: "played", label: "해본\n게임" },
-  { value: "unplayed", label: "안 해본\n게임" }
+  { value: "curious", label: "궁금한\n게임" },
+  { value: "liked", label: "좋아하는\n게임" }
 ];
 let ownedPlayAccount = null;
 let ownedPlayRequest = 0;
@@ -700,7 +704,7 @@ function setOwnedPlayFilter(mode){
   ownedPlayFilter.textContent = mode.label;
   ownedPlayFilter.classList.toggle("is-on", mode.value !== "all");
   ownedPlayFilter.setAttribute("aria-label",
-    `플레이 기록 필터: ${mode.label.replace("\n", " ")}. 누르면 ${next.label.replace("\n", " ")} 보기`);
+    `게임 보기 필터: ${mode.label.replace("\n", " ")}. 누르면 ${next.label.replace("\n", " ")} 보기`);
 }
 
 async function refreshOwnedPlayHistory(force = false){
@@ -715,6 +719,8 @@ async function refreshOwnedPlayHistory(force = false){
   if(accountChanged){
     ownedPlayFilter.disabled = true;
     ownedPageState.playedGameIds = new Set();
+    ownedPageState.curiousGameIds = new Set();
+    ownedPageState.likedGameIds = new Set();
     if(ownedPageState.playFilter !== "all"){
       setOwnedPlayFilter(ownedPlayModes[0]);
       ownedPageState.page = 1;
@@ -723,9 +729,15 @@ async function refreshOwnedPlayHistory(force = false){
   }
   if(!account || !window.CottageDB) return;
 
-  const records = await window.CottageDB.getUserPlayedGames(account, user.nickname);
+  const [records, curious, liked] = await Promise.all([
+    window.CottageDB.getUserPlayedGames(account, user.nickname),
+    window.CottageDB.getUserCuriousGames(account),
+    window.CottageDB.getUserLikedGames(account)
+  ]);
   if(request !== ownedPlayRequest) return;
   ownedPageState.playedGameIds = new Set(records.map(record => String(record.game_id)));
+  ownedPageState.curiousGameIds = new Set(curious.filter(Boolean).map(String));
+  ownedPageState.likedGameIds = new Set(liked.filter(Boolean).map(String));
   ownedPlayFilter.disabled = false;
   if(ownedPageState.playFilter !== "all") updateOwnedGames();
 }
@@ -739,6 +751,7 @@ ownedPlayFilter.addEventListener("click", () => {
 window.addEventListener("kakao-auth-ready", () => refreshOwnedPlayHistory());
 window.addEventListener("cottage-auth-changed", () => refreshOwnedPlayHistory(true));
 window.addEventListener("cottage-record-changed", () => refreshOwnedPlayHistory(true));
+window.addEventListener("cottage-likes-changed", () => refreshOwnedPlayHistory(true));
 window.addEventListener("storage", event => {
   if(event.key === "kakao_user" || event.key === null) refreshOwnedPlayHistory();
 });

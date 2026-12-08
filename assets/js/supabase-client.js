@@ -1859,7 +1859,7 @@ window._cottageSess = (function () {
     try {
       const queries = [
         db.from('game_play_records').select('id, game_id, user_id, nickname, played_at, created_at, group_name, photo_url, review_text, player_count, player_names, play_time_min, score_note').eq('user_id', userId).order('created_at', { ascending: false }),
-        db.from('game_comments').select('id, game_key, comment_text, created_at').eq('user_id', userId).order('created_at', { ascending: false }),
+        db.from('game_comments').select('id, game_key, comment_text, created_at, record_id').eq('user_id', userId).order('created_at', { ascending: false }),
         db.from('suggestions').select('*', { count: 'exact', head: true }).eq('user_id', userId),
         db.from('profiles').select('*').eq('user_id', userId).maybeSingle(),
         db.from('game_reviews').select('*', { count: 'exact', head: true }).eq('user_id', userId),
@@ -1882,7 +1882,17 @@ window._cottageSess = (function () {
       // 중복 제거 후 합치기 (내 기록 우선)
       const seenIds = new Set(ownPlays.map(r => r.id));
       const merged = [...ownPlays, ...taggedPlays.filter(r => !seenIds.has(r.id))];
-      merged.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+      merged.sort(comparePlayRecordsNewestFirst);
+      const comments = commentRes.data || [];
+      const playsById = new Map(merged.map(record => [String(record.id), record]));
+      const missingIds = [...new Set(comments.map(c => String(c.record_id || '')))]
+        .filter(id => /^\d+$/.test(id) && !playsById.has(id));
+      for (let offset = 0; offset < missingIds.length; offset += 100) {
+        const { data, error } = await db.from('game_play_records').select('id, played_at, created_at')
+          .in('id', missingIds.slice(offset, offset + 100));
+        if (error) console.error('[getMyStats:linked play dates]', error);
+        for (const record of data || []) playsById.set(String(record.id), record);
+      }
       // group_name이 비어 있어도(그룹명 미입력) 날짜로는 묶는다 — getMyNotifications의
       // 태그묶음(tagGroups, `${group_name||''}|${date}`)과 같은 방식. group_name 있을 때만
       // 세던 옛 코드는 전체 기록의 14%(group_name null)를 통째로 못 셌다(2026-08-09 실측,
@@ -1912,7 +1922,9 @@ window._cottageSess = (function () {
       return {
         plays: merged,
         meetingByRecordId,
-        comments: commentRes.data || [],
+        comments: comments.map(comment => ({
+          ...comment, played_at: playRecordSortDate(playsById.get(String(comment.record_id))) || null,
+        })),
         suggestions: suggestRes.count || 0,
         moimCount: moimSessions.size,
         profile: profile.data || null,
