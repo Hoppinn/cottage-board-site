@@ -1058,7 +1058,7 @@ function _openJoinConfirm(gameKey, sessions, reviewText, sourceCommentId) {
   if (!_u?.id || !window.CottageDB || !sessions?.length) return;
   const esc = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
   const sessLabel = s => {
-    const d = s.played_at ? s.played_at.slice(0, 10).replace(/-/g, '.') : '날짜 미상';
+    const d = window.formatPlayDateLabel(s.played_at) || '날짜 미상';
     return `${d}${s.group_name ? ' · ' + esc(s.group_name) : ''}${s.player_count ? ' · ' + s.player_count + '명' : ''}${s.nickname ? ' · ' + esc(s.nickname) + '님' : ''}`;
   };
   let modal = document.getElementById('sheetJoinModal');
@@ -1129,7 +1129,7 @@ function _openJoinConfirm(gameKey, sessions, reviewText, sourceCommentId) {
 function _confirmLinkOrPlain(modalEl, record) {
   return new Promise(resolve => {
     const esc = s => window.escH(s);
-    const d = record.played_at ? record.played_at.slice(2, 10).replace(/-/g, '.') : '날짜 미상';
+    const d = formatPlayRecordDate(record) || '날짜 미상';
     const label = `${d}${record.group_name ? ' · ' + esc(record.group_name) : ''}${record.player_count ? ' · ' + record.player_count + '명' : ''}`;
     const normalEl = modalEl.querySelector('.sheet-comment-modal-normal');
     const inlineEl = modalEl.querySelector('.sheet-link-confirm-inline');
@@ -1357,7 +1357,7 @@ async function initSheetCommentsPreview(gameKey) {
 
   const currentUser = window.getKakaoUser?.();
   const commentItems = comments.map(c => ({ id: c.id, user_id: c.user_id, text: c.comment_text, nick: c.nickname || '익명', date: c.created_at, source: 'comment' }));
-  const playItems = playReviews.map(r => ({ id: r.id, user_id: r.user_id, text: r.review_text, nick: r.nickname || '익명', date: r.played_at ? r.played_at + 'T00:00:00' : (r.created_at || ''), source: 'play' }));
+  const playItems = playReviews.map(r => ({ id: r.id, user_id: r.user_id, text: r.review_text, nick: r.nickname || '익명', date: r.played_at || r.created_at || '', source: 'play' }));
   const allItems = [...commentItems, ...playItems].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const total = allItems.length;
 
@@ -1372,7 +1372,7 @@ async function initSheetCommentsPreview(gameKey) {
   const cards = allItems.map(item => {
     const txt = esc(item.text);
     const nick = esc(item.nick);
-    const dateStr = item.date ? item.date.slice(2, 10).replace(/-/g, '.') : '';
+    const dateStr = formatDate(item.date);
     const isMine = item.source === 'comment' && currentUser && String(item.user_id) === String(currentUser.id);
     const editBtns = isMine ? `<div class="sheet-comment-actions">
       <button class="sheet-comment-edit-btn" data-id="${item.id}" data-game="${esc(gameKey)}" data-text="${esc(item.text)}" onclick="onEditComment(this)" type="button">수정</button>
@@ -1488,9 +1488,7 @@ async function initSheetPlayPreview(gameKey) {
   const participantNickMap = buildPlayParticipantNickMap(profiles, records);
 
   const cards = records.map(r => {
-    const dateStr = r.played_at
-      ? r.played_at.slice(2, 10).replace(/-/g, '.')
-      : (r.created_at ? r.created_at.slice(2, 10).replace(/-/g, '.') : '');
+    const dateStr = formatPlayRecordDate(r);
     const peopleHtml = _sheetPeopleHtml(r, esc);
     const _infoTag = _sheetPeopleMetaHtml(r, peopleHtml);
     const _scoreTag = _sheetPlayMetaHtml(r, esc);
@@ -1569,7 +1567,7 @@ function _photoUploaderMetaHtml(entries, esc) {
     ? ` data-identity-user-id="${window.escAttr?.(entry.user_id) || entry.user_id}"`
     : '';
   const label = singleUploader ? esc(nicknames[0]) : `${nicknames.length}명의 사진`;
-  const date = singleUploader && entry?.played_at ? entry.played_at.slice(2, 10).replace(/-/g, '.') : '';
+  const date = entry ? formatPlayRecordDate(entry) : '';
   return `<span class="sheet-comment-nickname"><strong class="sheet-comment-nick"${identity}>${label}</strong>${date ? ` <span class="sheet-comment-date">${date}</span>` : ''}</span>`;
 }
 
@@ -1987,14 +1985,7 @@ function removeMyCommentId(id) {
 }
 
 function formatDate(isoStr) {
-  if (!isoStr) return "";
-  const d = new Date(isoStr);
-  const kst = new Date(d.getTime() + 9 * 3600000);
-  const yy = String(kst.getUTCFullYear()).slice(2);
-  const mm = String(kst.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(kst.getUTCDate()).padStart(2, "0");
-  const day = ["일","월","화","수","목","금","토"][kst.getUTCDay()];
-  return `${yy}.${mm}.${dd}(${day})`;
+  return window.formatPlayDateLabel(isoStr);
 }
 
 async function initSheetComments(gameKey) {
@@ -2007,7 +1998,7 @@ async function initSheetComments(gameKey) {
   ]);
 
   const commentItems = comments.map(c => ({ type: 'comment', text: c.comment_text, nick: c.nickname || '익명', date: c.created_at, user_id: c.user_id, raw: c }));
-  const playItems = playReviews.map(r => ({ type: 'play', id: r.id, user_id: r.user_id, text: r.review_text, nick: r.nickname || '익명', date: r.played_at ? r.played_at + 'T00:00:00' : (r.created_at || '') }));
+  const playItems = playReviews.map(r => ({ type: 'play', id: r.id, user_id: r.user_id, text: r.review_text, nick: r.nickname || '익명', date: r.played_at || r.created_at || '' }));
   const allItems = [...commentItems, ...playItems].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const total = allItems.length;
 
@@ -2316,7 +2307,7 @@ function playRecordChoices(records) {
     String(b.created_at || '').localeCompare(String(a.created_at || '')));
   const labels = ordered.map(record => {
     const date = sortDate(record);
-    return `${date ? date.replaceAll('-', '.') : '날짜 미상'} · ${record.nickname ? record.nickname + '님 기록' : '작성자 미상'}`;
+    return `${window.formatPlayDateLabel(date) || '날짜 미상'} · ${record.nickname ? record.nickname + '님 기록' : '작성자 미상'}`;
   });
   return ordered.map((record, index) => {
     const label = labels[index];
@@ -2474,14 +2465,14 @@ function onOpenCommentInput(btn, gameOnly = false) {
       modal._joinSessions = others;
       // game_comments를 연결하는 경로라 기록의 review_text 유무와 무관하게 후보에 포함한다.
       all.forEach(r => {
-        const dateStr = r.played_at ? r.played_at.slice(2,10).replace(/-/g,'.') : '날짜 미상';
+        const dateStr = formatPlayRecordDate(r) || '날짜 미상';
         const opt = document.createElement('option');
         opt.value = r.id;
         opt.textContent = `${dateStr}${r.group_name ? ' · ' + r.group_name : ''}${r.player_count ? ' · ' + r.player_count + '명' : ''}`;
         linkSelect.appendChild(opt);
       });
       others.forEach((s, i) => {
-        const dateStr = s.played_at ? s.played_at.slice(2,10).replace(/-/g,'.') : '날짜 미상';
+        const dateStr = formatPlayRecordDate(s) || '날짜 미상';
         const opt = document.createElement('option');
         opt.value = 'join:' + i;
         opt.dataset.join = '1';
@@ -2552,7 +2543,7 @@ async function onLinkCommentToPlay(btn) {
   if (linkSelect) {
     linkSelect.innerHTML = '';
     unreviewed.forEach(r => {
-      const dateStr = r.played_at ? r.played_at.slice(2,10).replace(/-/g,'.') : '날짜 미상';
+      const dateStr = formatPlayRecordDate(r) || '날짜 미상';
       const opt = document.createElement('option');
       opt.value = r.id;
       opt.textContent = `${dateStr}${r.group_name ? ' · ' + r.group_name : ''}${r.player_count ? ' · ' + r.player_count + '명' : ''}`;
@@ -3021,13 +3012,8 @@ function togglePlayRecords(listId) {
 
 // ── 플레이 위젯 ─────────────────────────────────────────
 
-const playRecordWeekday = new Intl.DateTimeFormat('ko-KR', { weekday: 'short', timeZone: 'Asia/Seoul' });
-
 function formatPlayRecordDate(record) {
-  const date = window.CottageDB.playRecordSortDate(record);
-  if (!date) return '';
-  const weekday = playRecordWeekday.format(new Date(`${date}T00:00:00+09:00`));
-  return `${date.slice(2, 10).replaceAll('-', '.')}(${weekday})`;
+  return window.formatPlayDateLabel(window.CottageDB.playRecordSortDate(record));
 }
 
 // 플레이기록 아이템 렌더러 — R11c에서 initPlayWidget 내부 함수를 모듈 스코프로 추출.

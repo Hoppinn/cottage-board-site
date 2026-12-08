@@ -32,6 +32,15 @@
     return [raw];
   }
 
+  function formatPlayDateLabel(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '';
+    const kst = new Date(date.getTime() + 9 * 3600000);
+    const weekday = '일월화수목금토'[kst.getUTCDay()];
+    return `${kst.toISOString().slice(2, 10).replaceAll('-', '.')}(${weekday})`;
+  }
+
   function buildPhotoHtml(photoUrls, recordId, canDelPhoto) {
     if (!photoUrls.length) return '';
     const SHOW = 3;
@@ -886,7 +895,7 @@
     return closeMenu;
   }
 
-  function bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal, sheetControls = null, labels }) {
+  function bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal, sheetControls = null, labels, keepScrollPosition = false }) {
     const controls = new Map();
     const events = new AbortController();
     const options = { signal: events.signal };
@@ -991,7 +1000,7 @@
       const track = document.createElement('div');
       track.className = 'play-date-slide-track';
       const outgoing = previewCard(card, rect.top - top);
-      const incoming = previewCard(next, 0);
+      const incoming = previewCard(next, keepScrollPosition ? rect.top - top : 0);
       incoming.style.left = `${step * 100}%`;
       track.append(outgoing, incoming);
       layer.append(track);
@@ -1030,7 +1039,7 @@
       }
       if (!events.signal.aborted && next && root.isConnected) {
         const revealed = reveal(next) || next;
-        if (!sheetControls && !events.signal.aborted) align(revealed);
+        if (!sheetControls && !keepScrollPosition && !events.signal.aborted) align(revealed);
         if (restoreFocus) {
           const nav = (sheetControls || revealed).querySelector(':scope > .play-date-controls');
           const button = nav?.querySelector(`[data-step="${step}"]:enabled`) || nav?.querySelector('button:enabled');
@@ -1154,6 +1163,7 @@
   window.trackMoreMenu = trackMoreMenu;
   window.untrackMoreMenu = untrackMoreMenu;
   window.parsePhotoUrls = parsePhotoUrls;
+  window.formatPlayDateLabel = formatPlayDateLabel;
   window.buildPhotoHtml = buildPhotoHtml;
   window.openLightbox = openLightbox;
   window.toInitials = toInitials;

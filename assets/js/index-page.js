@@ -1348,10 +1348,7 @@ async function initRecentPlay() {
     // 표시 날짜도 정렬과 같은 기준을 쓴다 — 어긋나면 "최신"으로 뽑힌 행에 다른 날짜가 찍힌다.
     const iso = window.CottageDB?.playRecordSortDate?.({ played_at, created_at })
       ?? (played_at || (created_at || '').slice(0, 10));
-    if (!iso) return '';
-    const [y, m, d] = iso.split('-');
-    const wd = ['일','월','화','수','목','금','토'][new Date(`${y}-${m}-${d}T00:00:00`).getDay()];
-    return `${Number(m)}월 ${Number(d)}일 (${wd})`;
+    return window.formatPlayDateLabel(iso);
   }
 
   try {

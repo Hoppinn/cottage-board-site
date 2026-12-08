@@ -80,10 +80,6 @@
     return base + 'assets/images/main/hero.png';
   })();
 
-  function formatDate(iso) {
-    return new Date(iso).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
-  }
-
   // 같은 날(+같은 모임) 안에서의 "입력한 순서" — id는 uuid라 순번을 못 주므로 created_at 오름차순.
   // getAllPlayRecordsForHub가 최신 플레이 날짜순으로 내려주는 걸 그대로 그룹에 밀어넣으면
   // 나중에 입력한 게임이 먼저 뜬다(2026-08-10 버그 리포트) — 표시 목록과 캡션 복사 둘 다
@@ -94,19 +90,6 @@
 
   function todayKst() {
     return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-  }
-
-  function formatKstDate(d) {
-    if (!d || d === '?') return d;
-    const [y, m, day] = d.split('-');
-    return `${y}년 ${Number(m)}월 ${Number(day)}일`;
-  }
-
-  function formatKstDateWithDay(d) {
-    if (!d || d === '?') return d;
-    const [y, m, day] = d.split('-');
-    const weekday = ['일','월','화','수','목','금','토'][new Date(`${y}-${m}-${day}T00:00:00`).getDay()];
-    return `${Number(m)}월 ${Number(day)}일 (${weekday})`;
   }
 
   // toInitials, hangulMatch, attachAc, initTagInput, buildPhotoItemAdder,
@@ -847,7 +830,7 @@
     const esc = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
     const lines = [];
     if (rec.nick) lines.push(esc(rec.nick));
-    const dateStr = rec.date ? rec.date.slice(2, 10).replace(/-/g, '.') : '';
+    const dateStr = window.formatPlayDateLabel(rec.date);
     const line1 = [rec.group, dateStr].filter(Boolean).join(' · ');
     if (line1) lines.push(esc(line1));
     const line2 = [rec.count ? rec.count + '명' : '', rec.names, rec.time ? rec.time + '분' : ''].filter(Boolean).join(' · ');
@@ -1555,7 +1538,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
           return `<div class="pr-sub-session" data-date="${dateStr}">
             <div class="pr-sub-hd-row">
               <div class="pr-sub-hd">
-                <span class="pr-sub-date">${escH(formatKstDate(dateStr))}</span>
+                <span class="pr-sub-date">${escH((window.formatPlayDateLabel(dateStr) || '날짜 미지정'))}</span>
                 <span class="pr-sub-summary">${recs.length}게임</span>
                 <button class="pr-sub-toggle" type="button" aria-expanded="false"><span class="pr-sub-arrow">▾</span></button>
               </div>
@@ -1648,7 +1631,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
       for (const [dateStr, groupMap] of sortedDates) {
         const isLatestDate = dateStr === latestDate && isLatestMonth;
         const totalDateGames = [...groupMap.values()].reduce((s, recs) => s + recs.length, 0);
-        const dateLabel = formatKstDateWithDay(dateStr);
+        const dateLabel = window.formatPlayDateLabel(dateStr) || '날짜 미지정';
 
         html += `<div class="pr-sub-session${isLatestDate ? ' is-open' : ''}" data-date="${dateStr}">
           <div class="pr-sub-hd">

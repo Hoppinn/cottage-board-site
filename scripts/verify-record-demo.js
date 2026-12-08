@@ -103,13 +103,13 @@ async function main() {
     await photoButton.click();
     await photoPicker.getByText('사진을 남길 기록을 고르세요', { exact: true }).waitFor();
     assert.deepEqual(await photoPicker.getByRole('button').allTextContents(),
-      ['2026.11.28 · 두 번째 기록자님 기록', '2026.11.28 · 첫 번째 기록자님 기록']);
+      ['26.11.28(토) · 두 번째 기록자님 기록', '26.11.28(토) · 첫 번째 기록자님 기록']);
     const photoButtonBox = await photoButton.boundingBox();
     const photoPickerBox = await photoPicker.boundingBox();
     const photoGap = photoPickerBox.y - photoButtonBox.y - photoButtonBox.height;
     assert.ok(photoGap >= 0 && photoGap <= 14);
     await photoPicker.getByRole('button', { name: /첫 번째 기록자/ }).click();
-    await photoModal.getByText('2026.11.28 · 첫 번째 기록자님 기록', { exact: true }).waitFor();
+    await photoModal.getByText('26.11.28(토) · 첫 번째 기록자님 기록', { exact: true }).waitFor();
     await photoModal.locator('#sheetPhotoModalInput').setInputFiles({ name: 'play.png', mimeType: 'image/png', buffer: png });
     await photoModal.locator('.pr-photo-item img').waitFor();
     await photoModal.getByRole('button', { name: '이 기록에 저장' }).click();
@@ -150,7 +150,7 @@ async function main() {
     await reviewButton.click();
     await picker.getByText('게임평을 남길 곳을 고르세요', { exact: true }).waitFor();
     const choicesInSheet = picker.getByRole('button');
-    assert.deepEqual(await choicesInSheet.allTextContents(), ['2026.11.28 · 두 번째 기록자님 기록', '2026.11.28 · 첫 번째 기록자님 기록', '게임에만 남기기']);
+    assert.deepEqual(await choicesInSheet.allTextContents(), ['26.11.28(토) · 두 번째 기록자님 기록', '26.11.28(토) · 첫 번째 기록자님 기록', '게임에만 남기기']);
     const buttonBox = await reviewButton.boundingBox();
     const pickerBox = await picker.boundingBox();
     const gap = pickerBox.y - buttonBox.y - buttonBox.height;
@@ -172,7 +172,7 @@ async function main() {
     assert.equal(saved.record_id, '801');
     await reviewButton.click();
     await picker.getByText('게임평을 남길 곳을 고르세요', { exact: true }).waitFor();
-    assert.deepEqual(await choicesInSheet.allTextContents(), ['2026.11.28 · 두 번째 기록자님 기록', '게임에만 남기기']);
+    assert.deepEqual(await choicesInSheet.allTextContents(), ['26.11.28(토) · 두 번째 기록자님 기록', '게임에만 남기기']);
     await choicesInSheet.first().click();
     await pickerInput.waitFor();
     assert.equal(await picker.locator('.record-review-action').getAttribute('data-record-id'), '802');
@@ -240,7 +240,7 @@ async function main() {
     await detail.getByText(/페야의늪/).first().waitFor();
     assert.ok(await page.getByRole('button', { name: '기록 보기', exact: true }).isVisible());
     const activeDate = page.locator('#prPanelRecords .pr-session--bydate.is-open .pr-sub-session.is-open');
-    await activeDate.getByText('11월 28일 (토)').waitFor();
+    await activeDate.getByText('26.11.28(토)').waitFor();
     await activeDate.locator('.pr-player-header').filter({ hasText: /첫 번째 기록자.*테스트회원.*샘플 참여자/ }).waitFor();
     await detail.getByText(/52분/).waitFor();
     await detail.getByText(/마지막 라운드까지/).waitFor();
@@ -354,7 +354,7 @@ async function main() {
     const detailRow = detail;
     await detailRow.locator('.pr-rec-more-btn').click();
     await detailRow.getByRole('button', { name: '📷 사진 추가', exact: true }).click();
-    await photoModal.getByText('2026.11.28 · 두 번째 기록자님 기록', { exact: true }).waitFor();
+    await photoModal.getByText('26.11.28(토) · 두 번째 기록자님 기록', { exact: true }).waitFor();
     await photoModal.getByRole('button', { name: '취소' }).click();
 
     await page.goto(route + '?view=home#recent-play');
@@ -373,10 +373,10 @@ async function main() {
     assert.equal(await recordItems.first().getByRole('button', { name: '사진 추가' }).count(), 0);
     await recordItems.nth(1).getByRole('button', { name: '사진 추가', exact: true }).click();
     await recordItems.nth(1).getByRole('button', { name: '📷 사진 추가', exact: true }).click();
-    await photoModal.getByText('2026.11.28 · 첫 번째 기록자님 기록', { exact: true }).waitFor();
+    await photoModal.getByText('26.11.28(토) · 첫 번째 기록자님 기록', { exact: true }).waitFor();
     await photoModal.getByRole('button', { name: '취소' }).click();
     await photoButton.click();
-    await photoModal.getByText('2026.11.28 · 첫 번째 기록자님 기록', { exact: true }).waitFor();
+    await photoModal.getByText('26.11.28(토) · 첫 번째 기록자님 기록', { exact: true }).waitFor();
     assert.equal(await photoPicker.isVisible(), false);
     await photoModal.getByRole('button', { name: '취소' }).click();
     assert.equal(await recordsSection.getByRole('link', { name: /게임평/ }).count(), 0);
@@ -786,7 +786,7 @@ async function main() {
     assert.match(await registrationGroup.getByRole('button', { name: '에버델' }).innerText(), /2명 · 첫 번째 기록자 테스트회원\s+등록일 기준/);
     const missingInfo = meetingHistory.locator('.profile-activity-group').filter({ hasText: '모임 카드로 묶이지 않은 기록' });
     assert.equal(await missingInfo.locator('.profile-activity-item').count(), 1);
-    assert.ok(await missingInfo.getByText('11월 30일 (등록일 기준)', { exact: true }).isVisible());
+    assert.ok(await missingInfo.getByText('26.11.30(월) (등록일 기준)', { exact: true }).isVisible());
     const boardUrl = page.url();
     for (const [session, selector, recordId, date, nearbyIds] of [
       [afternoon, '.taste-game-name', '802', '2026-11-28', ['801', '806']],
@@ -981,7 +981,7 @@ async function main() {
     for (const [index, label] of ['게임평', '사진', '플레이기록'].entries()) {
       assert.ok((await social.locator(':scope > div').nth(index).innerText()).startsWith(label));
     }
-    await gameRecords.locator('.sheet-list-more-btn').tap();
+    await gameRecords.locator('.sheet-list-more-btn').click();
     await gameRecords.locator('.sheet-my-record-item').nth(1).getByText('26.11.28(토)', { exact: false }).waitFor();
     assert.equal(await gameRecords.locator('.sheet-play-record-photos .pr-rec-photo').count(), 2);
     assert.equal(await gameRecords.locator('.sheet-comment-text').count(), 0);
@@ -1025,7 +1025,7 @@ async function main() {
       await previousGame.click();
       await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
     }
-    await gameRecords.locator('.sheet-list-more-btn').tap();
+    await gameRecords.locator('.sheet-list-more-btn').click();
     const sheetPhotos = gameRecords.locator('.sheet-play-record-photos .pr-rec-photo-wrap').first();
     await makePhotoStripOverflow(sheetPhotos);
     await swipe(sheetPhotos.locator('img').first(), -116);
@@ -1070,7 +1070,7 @@ async function main() {
     await latestClubDate.getByText('최신 동호회 모임 후기').waitFor();
     assert.equal(await history.locator('.pr-sub-session[data-date="2026-12-01"]').count(), 0);
     assert.equal(await history.locator('.pr-sub-session[data-date="2025-06-19"]').count(), 0);
-    assert.match(await latestClubDate.locator('.pr-sub-date').innerText(), /2026년 12월 6일 \(일\)/);
+    assert.match(await latestClubDate.locator('.pr-sub-date').innerText(), /26\.12\.06\(일\)/);
     await swipe(latestClubDate.locator('.pr-sub-date'), -116);
     const previousClubDate = history.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
     await previousClubDate.locator('.pr-group-card').first().waitFor();
@@ -1079,6 +1079,7 @@ async function main() {
     await latestClubDate.waitFor();
 
     await datesPage.goto(route + '?view=owned');
+    await datesPage.setViewportSize({ width: 380, height: 640 });
     const ownedList = datesPage.locator('#ownedGameList');
     const pagination = datesPage.locator('#ownedPagination');
     const firstOwned = ownedList.locator('.owned-game-item').first();
@@ -1092,6 +1093,20 @@ async function main() {
     await ownedList.getByRole('button', { name: '이전 페이지' }).click();
     await pagination.locator('[data-page="1"].is-active').waitFor();
     assert.equal(await firstOwned.getAttribute('data-game'), firstGameKey);
+    const lastPage = Number(await pagination.locator('[data-page]').last().getAttribute('data-page'));
+    await pagination.locator(`[data-page="${lastPage}"]`).click();
+    for (let i = 0; i < 3; i++) await pagination.locator('[data-page-action="prev"]').click();
+    assert.equal(await pagination.locator('.pagination-ellipsis').count(), 2);
+    const pageNumbers = await pagination.locator('button').evaluateAll(buttons => buttons.map(button => button.offsetTop));
+    assert.equal(new Set(pageNumbers).size, 1);
+    assert.ok(await pagination.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    const visibleCard = ownedList.locator('.owned-game-item').nth(1);
+    await visibleCard.scrollIntoViewIfNeeded();
+    const scrollTopBeforeSwipe = await datesPage.evaluate(() => window.scrollY);
+    assert.ok(scrollTopBeforeSwipe > 0);
+    await swipe(visibleCard, 116);
+    await pagination.locator(`[data-page="${lastPage - 4}"].is-active`).waitFor();
+    assert.ok(Math.abs((await datesPage.evaluate(() => window.scrollY)) - scrollTopBeforeSwipe) < 2);
     await datesPage.locator('#ownedSearchInput').fill('검색 결과가 없어야 하는 값 ZZZ');
     await ownedList.locator('.owned-empty').waitFor();
     assert.equal(await ownedList.locator('.play-date-controls').count(), 0);
@@ -1147,13 +1162,13 @@ async function main() {
     const recordsBoard = recordsBoardPage.locator('#profileSubSheet');
     await recordsBoard.locator('.record-photo-thumb').first().waitFor();
     assert.deepEqual(await recordsBoard.locator('.profile-play-date').allTextContents(),
-      ['26.12.07', '26.12.01']);
+      ['26.12.07(월)', '26.12.01(화)']);
     assert.deepEqual(await recordsBoard.locator('.profile-review-date').allTextContents(),
-      ['26.12.07', '26.12.05', '26.12.02', '26.12.01']);
+      ['26.12.07(월)', '26.12.05(토)', '26.12.02(수)', '26.12.01(화)']);
     assert.deepEqual(await recordsBoard.locator('.record-photo-thumb').evaluateAll(imgs => imgs.map(img => img.getAttribute('src').split('/').at(-1))),
       ['heavy_strategy.webp', 'light_family.webp']);
     await recordsBoard.locator('.record-photo-thumb').first().click();
-    await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07/).waitFor();
+    await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07\(월\)/).waitFor();
     await recordsBoardPage.reload();
     await recordsBoardPage.evaluate(() => window.openGameRecordSheet('페야의늪'));
     const detailSheet = recordsBoardPage.locator('#gameSheet.is-active');
@@ -1162,6 +1177,14 @@ async function main() {
     const latestPhoto = detailSheet.locator('.sheet-photo-grid img[src$="heavy_strategy.webp"]').first();
     await latestPhoto.click();
     await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07\(월\)/).waitFor();
+    await recordsBoardPage.reload();
+    await recordsBoardPage.evaluate(() => window.openGameSheet('페야의늪'));
+    const dateWithWeekday = /^26\.\d{2}\.\d{2}\([일월화수목금토]\)$/;
+    for (const section of ['sheetCommentsPreview', 'sheetPhotoPreview', 'sheetPlayPreview']) {
+      const dates = recordsBoardPage.locator(`[id^="${section}-"] .sheet-comment-date`);
+      await dates.first().waitFor();
+      assert.ok((await dates.allTextContents()).every(text => dateWithWeekday.test(text)));
+    }
     await recordsBoardPage.close();
 
     assert.deepEqual(blocked, []);

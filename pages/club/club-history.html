@@ -78,11 +78,6 @@
       const d = new Date(new Date(isoStr).getTime() + 9 * 3600000);
       return d.toISOString().slice(0, 10);
     }
-    function formatKstDate(dateStr) {
-      const [y, m, d] = dateStr.split('-');
-      const weekday = '일월화수목금토'[new Date(`${dateStr}T00:00:00Z`).getUTCDay()];
-      return `${y}년 ${Number(m)}월 ${Number(d)}일 (${weekday})`;
-    }
     // 캡션 조립은 play-records-utils.js의 buildRecordCaption 하나뿐이다 —
     // 플레이기록 게시판과 양식이 갈리면 한쪽만 고쳐진다(2026-07-22 통합).
     function escH(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -243,7 +238,7 @@
           html += `<div class="pr-sub-session${open ? ' is-open' : ''}" data-date="${escAttr(date)}">
             <div class="pr-sub-hd-row">
               <button class="pr-sub-hd" type="button" aria-expanded="${open}">
-                <span class="pr-sub-date">${formatKstDate(date)}</span>
+                <span class="pr-sub-date">${window.formatPlayDateLabel(date)}</span>
                 <span class="pr-sub-summary">${recs.length}게임</span>
                 <span class="pr-sub-arrow">▾</span>
               </button>

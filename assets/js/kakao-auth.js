@@ -841,7 +841,7 @@ function _bindRecordSubsheet(subBody, ctx) {
             const _buildPhotoCaption = d => {
               const lines = [];
               if (d.nickname) lines.push(_escC(d.nickname));
-              const l1 = [d.group_name, d.played_at ? d.played_at.slice(2,10).replace(/-/g,'.') : ''].filter(Boolean).join(' · ');
+              const l1 = [d.group_name, window.formatPlayDateLabel(d.played_at)].filter(Boolean).join(' · ');
               if (l1) lines.push(l1);
               const l2 = [d.player_count ? d.player_count+'명' : '', d.player_names, d.play_time_min ? d.play_time_min+'분' : ''].filter(Boolean).join(' · ');
               if (l2) lines.push(l2);
@@ -2266,7 +2266,6 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
 
   const PREVIEW = 5;
   const _boardPlayDate = window.CottageDB.playRecordSortDate;
-  const _playDateLabel = date => date.slice(2, 10).replaceAll('-', '.');
 
   function buildActivityList(items, renderFn, previewCount = PREVIEW) {
     const preview = items.slice(0, previewCount).map(renderFn).join('');
@@ -2308,7 +2307,7 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
       const pn = _playOrderMap.get(r.id);
       const pLabel = pn >= 2 ? ` <span class="pr-play-order">(${pn}번째 플레이)</span>` : '';
       const isFirst = gi === 0;
-      const dateHtml = isFirst && dateKey ? `<span class="profile-play-date">${_playDateLabel(dateKey)}</span>` : '';
+      const dateHtml = isFirst && dateKey ? `<span class="profile-play-date">${window.formatPlayDateLabel(dateKey)}</span>` : '';
       const sepHtml = (isFirst && newGroup) ? '<li class="profile-date-group-sep" aria-hidden="true"></li>' : '';
       const _thumbKey = _getGameThumbKey(r.game_id);
       const _thumbUrl = _thumbKey ? window.gameData[_thumbKey]?.images?.thumbnail : null;
@@ -2341,7 +2340,7 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
     const _thumbKey = _getGameThumbKey(r.game_id);
     const _thumbUrl = _thumbKey ? window.gameData[_thumbKey]?.images?.thumbnail : null;
     const _thumbHtml = `<img class="profile-record-thumb profile-record-thumb--review${_thumbUrl ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_thumbUrl || '/assets/images/main/hero.png')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
-    return `<li class="profile-activity-item profile-activity-item--review" data-game-id="${escH(String(r.game_id || ''))}"><div class="profile-review-header"><span class="profile-review-left">${_thumbHtml}<button class="profile-game-link" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}</span><span class="profile-review-date">${_playDateLabel(_boardPlayDate(r))}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
+    return `<li class="profile-activity-item profile-activity-item--review" data-game-id="${escH(String(r.game_id || ''))}"><div class="profile-review-header"><span class="profile-review-left">${_thumbHtml}<button class="profile-game-link" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}</span><span class="profile-review-date">${window.formatPlayDateLabel(r.played_at || r.created_at)}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
   }, 1);
 
   const _hasFirstPlayVoucher = voucherHistory.some((item) => item.reason === 'first_play' && Number(item.delta) > 0);
@@ -3031,13 +3030,6 @@ const introVoucherCardHtml = _introVoucher
 
   // 모임 보드: meeting_votes/meeting_vote_games의 가까운 미래 상태가 본문이고,
   // member_intros/profiles 평소 데이터는 프로필 보드 SSOT의 짧은 참조로만 표시한다.
-  const _relDay = iso => {
-    if (!iso) return '';
-    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(iso)) ? iso + 'T00:00:00' : iso);
-    const diffDay = Math.floor((Date.now() - d.getTime()) / 86400000);
-    if (diffDay <= 0) return '오늘';
-    return `${diffDay}일 전`;
-  };
   const _playsWithoutMeetingInfo = [];
   const _confirmedMeetings = new Map();
   const _confirmedByDateAndName = new Map();
@@ -3125,8 +3117,8 @@ const introVoucherCardHtml = _introVoucher
     const _th = `<img class="profile-record-thumb${_gd?.images?.thumbnail ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_gd?.images?.thumbnail || '/assets/images/main/hero.png')}" alt="" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
     const registrationDate = !r.played_at && _boardPlayDate(r);
     const dateText = registrationDate
-      ? `${new Date(registrationDate + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })} (등록일 기준)`
-      : _relDay(r.played_at);
+      ? `${window.formatPlayDateLabel(registrationDate)} (등록일 기준)`
+      : window.formatPlayDateLabel(r.played_at);
     return `<li class="profile-activity-item profile-activity-item--thumb"><button class="profile-game-link profile-game-link--light meeting-record-open" type="button" data-record-id="${escH(r.id)}" aria-haspopup="dialog">${_th}<span>${escH(getGameName(r.game_id) || '플레이 기록')}</span></button><span class="profile-review-date">${escH(dateText)}</span></li>`;
   };
 

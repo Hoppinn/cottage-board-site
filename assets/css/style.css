@@ -2871,12 +2871,13 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   max-width:720px;
   margin:14px auto 0;
   display:flex;
-  justify-content:center;
-  flex-wrap:wrap;
-  gap:8px;
+  justify-content:safe center;
+  overflow-x:auto;
+  gap:clamp(4px,1vw,8px);
 }
 
 .owned-pagination button{
+  flex:none;
   min-width:38px;
   height:38px;
   padding:0 12px;
@@ -2909,6 +2910,11 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   font-weight:500;
   pointer-events:none;
   user-select:none;
+}
+
+@media (max-width:480px){
+  .owned-pagination button{min-width:32px;padding-inline:7px;font-size:13px;}
+  .owned-pagination .pagination-ellipsis{min-width:12px;}
 }
 
 /* =========================

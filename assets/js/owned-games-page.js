@@ -418,8 +418,8 @@ function renderOwnedPagination(totalPages){
   // 첫 페이지
   html += btn(1);
 
-  const winStart = Math.max(2, cur - 2);
-  const winEnd   = Math.min(total - 1, cur + 2);
+  const winStart = Math.max(2, cur - 1);
+  const winEnd   = Math.min(total - 1, cur + 1);
 
   if(winStart > 2)  html += ellipsis;
 
@@ -481,6 +481,17 @@ function updateOwnedGames(){
   renderOwnedGameList();
 }
 
+function goToOwnedPage(page) {
+  const scroller = document.scrollingElement;
+  const top = scroller.scrollTop;
+  ownedPageState.page = page;
+  updateOwnedGames();
+  const viewport = document.getElementById('ownedGameListViewport');
+  const shortfall = top + scroller.clientHeight - scroller.scrollHeight;
+  if (shortfall > 0) viewport.style.minHeight = `${viewport.offsetHeight + shortfall}px`;
+  scroller.scrollTo({ top, behavior: 'instant' });
+}
+
 function renderOwnedGameList(){
   const ownedGameList =
     document.getElementById("ownedGameList");
@@ -530,6 +541,7 @@ function renderOwnedGameList(){
 
   const viewportRoot = ownedGameList.parentElement;
   viewportRoot.stopPageNavigation?.();
+  viewportRoot.style.minHeight = '';
   const gamesOnPage = page => sortedGames.slice(
     (page - 1) * ownedPageState.perPage, page * ownedPageState.perPage
   );
@@ -550,15 +562,18 @@ function renderOwnedGameList(){
   viewportRoot.stopPageNavigation = window.bindPlayDateNavigation(viewportRoot, {
     groups: [cards],
     labels: ['이전 페이지', '다음 페이지'],
+    keepScrollPosition: true,
     scrollOwner: document.scrollingElement,
-    viewport: () => ({
-      top: Math.max(0, document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0),
-      bottom: window.innerHeight,
-    }),
+    viewport: () => {
+      const rect = ownedGameList.getBoundingClientRect();
+      const headerBottom = document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0;
+      return {
+        top: Math.max(rect.top, headerBottom, 0),
+        bottom: Math.min(rect.bottom, window.innerHeight),
+      };
+    },
     reveal: card => {
-      ownedPageState.page = Number(card.dataset.page);
-      updateOwnedGames();
-      ownedGameList.scrollIntoView({ block: 'start', behavior: 'instant' });
+      goToOwnedPage(Number(card.dataset.page));
       return ownedGameList;
     },
   });
@@ -815,36 +830,21 @@ document
   );
 
       if(pageButton){
-        ownedPageState.page =
-          Number(pageButton.dataset.page);
-
-        updateOwnedGames();
+        goToOwnedPage(Number(pageButton.dataset.page));
         return;
       }
 
       if(
         actionButton?.dataset.pageAction === "prev"
       ){
-        ownedPageState.page =
-          Math.max(
-            1,
-            ownedPageState.page - 1
-          );
-
-        updateOwnedGames();
+        goToOwnedPage(Math.max(1, ownedPageState.page - 1));
         return;
       }
 
       if(
         actionButton?.dataset.pageAction === "next"
       ){
-        ownedPageState.page =
-          Math.min(
-            totalPages,
-            ownedPageState.page + 1
-          );
-
-        updateOwnedGames();
+        goToOwnedPage(Math.min(totalPages, ownedPageState.page + 1));
       }
     }
   );
