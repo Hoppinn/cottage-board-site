@@ -702,30 +702,32 @@ function _buildSheetRecordsHtml(gameKey) {
 `;
 }
 
-// 좋아요/궁금해요 버튼 + 사용자 패널. gameKey만 필요.
+const sheetReactions = {
+  liked: { name: '👍 좋아요', listLabel: '좋아요한 회원', buttonId: 'sheetLikeBtn', panelId: 'sheetLikerPanel', limit: 6 },
+  curious: { name: '🤔 궁금해요', listLabel: '궁금해요한 회원', buttonId: 'sheetCuriousBtn', panelId: 'sheetCuriousPanel', limit: 6 },
+  played: { name: '✓ 해봤어요', listLabel: '해본 회원', buttonId: 'sheetPlayedBtn', panelId: 'sheetPlayedPanel' },
+};
+
 function _buildSheetReactionsHtml(gameKey) {
+  const reactionHtml = reaction => {
+    const { name, listLabel, buttonId, panelId } = sheetReactions[reaction];
+    const description = reaction === 'played' ? ' aria-describedby="sheetPlayedReason"' : '';
+    return `
+      <div class="sheet-reaction-btn-wrap" id="${buttonId}Wrap" data-reaction="${reaction}">
+        <div class="sheet-reaction-btn-row">
+          <button class="sheet-reaction-btn" id="${buttonId}" type="button" aria-pressed="false"${description} disabled>${name}</button>
+          <button class="sheet-reaction-expand-btn" id="${buttonId.replace('Btn', 'ExpandBtn')}" type="button" aria-label="${listLabel} 보기" aria-controls="${panelId}" aria-expanded="false">▾</button>
+        </div>
+        ${reaction === 'played' ? '<p class="sheet-reaction-reason" id="sheetPlayedReason" hidden>플레이 기록이 있어요</p>' : ''}
+        <div class="sheet-reaction-users-panel" id="${panelId}"></div>
+      </div>`;
+  };
   return `
-    <div class="sheet-feedback-reactions">
-      <div class="sheet-reaction-group">
-        <div class="sheet-reaction-btn-wrap" id="sheetLikeBtnWrap">
-          <div class="sheet-reaction-btn-row">
-            <button class="sheet-reaction-btn" id="sheetLikeBtn" data-game-id="${gameKey}" onclick="onSheetLike(this)" aria-label="좋아요">👍 좋아요 0</button>
-            <button class="sheet-reaction-expand-btn" id="sheetLikeExpandBtn" type="button" aria-label="좋아요한 사람 보기">▾</button>
-          </div>
-          <div class="sheet-reaction-users-panel" id="sheetLikerPanel"></div>
-        </div>
-      </div>
-      <div class="sheet-reaction-group">
-        <div class="sheet-reaction-btn-wrap" id="sheetCuriousBtnWrap">
-          <div class="sheet-reaction-btn-row">
-            <button class="sheet-reaction-btn" id="sheetCuriousBtn" data-game-id="${gameKey}" onclick="onSheetCurious(this)" aria-label="궁금해요">🤔 궁금해요 0</button>
-            <button class="sheet-reaction-expand-btn" id="sheetCuriousExpandBtn" type="button" aria-label="궁금해요한 사람 보기">▾</button>
-          </div>
-          <div class="sheet-reaction-users-panel" id="sheetCuriousPanel"></div>
-        </div>
-      </div>
-    </div>
-`;
+    <div class="sheet-feedback-reactions" data-game-id="${window.escH(gameKey)}">
+      <div class="sheet-reaction-group">${reactionHtml('liked')}${reactionHtml('played')}</div>
+      <div class="sheet-reaction-group">${reactionHtml('curious')}</div>
+      <p class="sheet-reaction-error" role="status" hidden>게임 상태를 불러오지 못했어요. <button type="button">다시 불러오기</button></p>
+    </div>`;
 }
 
 // 메커니즘·테마·디자이너 블록.
@@ -1700,19 +1702,13 @@ function initStickyBar() {}
 
 function loginFromSheet() {
   if (typeof Kakao === 'undefined' || typeof kakaoLogin !== 'function') return;
-  // 바텀시트가 열려 있으면 ?open= 파라미터로 복원 위치 보존
-  if (_currentSheetGameKey) {
-    const url = new URL(window.location.href);
-    url.searchParams.set('open', _currentSheetGameKey);
-    sessionStorage.setItem('kakao_login_return', url.toString());
-    Kakao.Auth.authorize({
-      redirectUri: window.location.origin + '/auth-callback.html',
-      scope: 'profile_nickname,profile_image',
-      throughTalk: false,
-    });
-  } else {
-    kakaoLogin();
-  }
+  let loginWindow = window;
+  try {
+    if (window.top.location.origin === location.origin && window.top.kakaoLogin) loginWindow = window.top;
+  } catch { /* Use the current document when embedded on another origin. */ }
+  const returnUrl = new URL(loginWindow.location.href);
+  if (_currentSheetGameKey) returnUrl.searchParams.set('open', _currentSheetGameKey);
+  loginWindow.kakaoLogin({ returnUrl: returnUrl.href });
 }
 
 function showLoginToast() {
@@ -1764,75 +1760,113 @@ function requireLogin(action) {
   showLoginToast();
 }
 
-function _reactionUserChip(u) {
-  const uid = u.user_id ? ` data-user-id="${u.user_id}"` : '';
-  const name = String(u.nickname || '(알 수 없음)').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  return `<span class="sheet-liker-chip"${uid}><span class="sheet-liker-name">${name}</span></span>`;
-}
-
-function _updateReactionSection(likers, curiousUsers) {
-  function setupGroup(users, wrapId, expandBtnId, panelId) {
-    const wrap = document.getElementById(wrapId);
-    const expandBtn = document.getElementById(expandBtnId);
-    const panel = document.getElementById(panelId);
-    if (!wrap || !expandBtn || !panel) return;
-
-    panel.innerHTML = users.map(_reactionUserChip).join('');
-    panel.querySelectorAll('[data-user-id]').forEach(chip => {
-      chip.addEventListener('click', () => { const _b = _sheetBackTo(_currentSheetGameKey); closeGameSheet(); window.openOtherProfileSheet?.(chip.dataset.userId, { backTo: _b }); });
-    });
-
-    if (users.length) {
-      wrap.classList.add('has-users');
-      expandBtn.onclick = () => {
-        const isOpen = panel.classList.contains('is-open');
-        panel.classList.toggle('is-open', !isOpen);
-        expandBtn.textContent = isOpen ? '▾' : '▴';
-      };
-    } else {
-      wrap.classList.remove('has-users');
-      panel.classList.remove('is-open');
-    }
-  }
-
-  setupGroup(likers, 'sheetLikeBtnWrap', 'sheetLikeExpandBtn', 'sheetLikerPanel');
-  setupGroup(curiousUsers, 'sheetCuriousBtnWrap', 'sheetCuriousExpandBtn', 'sheetCuriousPanel');
-}
-
 async function initSheetLikes(gameKey) {
-  if (!window.CottageDB) return;
-  const user = window.getKakaoUser?.();
-  const userId = user ? String(user.id) : null;
-  const [likeCount, curiousCount, liked, curious, likers, curiousUsers] = await Promise.all([
-    window.CottageDB.getGameLikeCount(gameKey),
-    window.CottageDB.getGameCuriousCount(gameKey),
-    userId ? window.CottageDB.hasUserLiked(gameKey, userId) : false,
-    userId ? window.CottageDB.hasUserCurious(gameKey, userId) : false,
-    window.CottageDB.getGameLikers?.(gameKey) || Promise.resolve([]),
-    window.CottageDB.getGameCuriousUsers?.(gameKey) || Promise.resolve([]),
-  ]);
-  const likeBtn = document.getElementById('sheetLikeBtn');
-  if (likeBtn) {
-    likeBtn.textContent = `👍 좋아요 ${likeCount}`;
-    likeBtn.classList.toggle('is-active', liked);
-    document.getElementById('sheetLikeBtnWrap')?.classList.toggle('is-active', liked);
+  const root = gameSheetContent?.querySelector('.sheet-feedback-reactions');
+  if (!root || root.dataset.gameId !== String(gameKey) || !window.CottageDB?.getGameStatuses) return;
+  const request = (root._reactionRequest || 0) + 1;
+  root._reactionRequest = request;
+  const errorMessage = root.querySelector('.sheet-reaction-error');
+  errorMessage.querySelector('button').onclick = () => initSheetLikes(gameKey);
+  const isCurrent = () => root.isConnected && request === root._reactionRequest
+    && String(_currentSheetGameKey) === String(gameKey);
+  const userId = String(window.getKakaoUser?.()?.id || '');
+
+  try {
+    const members = await window.CottageDB.getGameStatuses(gameKey);
+    if (!isCurrent()) return;
+    errorMessage.hidden = true;
+    const myStatus = members.find(member => member.user_id === userId);
+    for (const [reaction, config] of Object.entries(sheetReactions)) {
+      const wrap = root.querySelector(`[data-reaction="${reaction}"]`);
+      const button = wrap.querySelector('.sheet-reaction-btn');
+      const expand = wrap.querySelector('.sheet-reaction-expand-btn');
+      const panel = wrap.querySelector('.sheet-reaction-users-panel');
+      const matches = members.filter(member => member[reaction]).sort((a, b) =>
+        (a.nickname || '').localeCompare(b.nickname || '', 'ko'));
+      const active = !!myStatus?.[reaction];
+      const locked = reaction === 'played' && !!myStatus?.has_record;
+      button.textContent = `${config.name} ${matches.length}`;
+      button.setAttribute('aria-pressed', String(active));
+      button.disabled = locked || !!root._savingReaction;
+      button.onclick = () => onSheetReaction(root, gameKey, reaction, active, userId);
+      wrap.classList.toggle('is-active', active);
+      wrap.classList.toggle('has-users', matches.length > 0);
+      const reason = wrap.querySelector('.sheet-reaction-reason');
+      if (reason) reason.hidden = !locked;
+
+      const setExpanded = open => {
+        panel.classList.toggle('is-open', open);
+        expand.setAttribute('aria-expanded', String(open));
+        expand.textContent = open ? '▴' : '▾';
+        if (!open || panel.childElementCount) return;
+        for (const member of matches.slice(0, config.limit)) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'sheet-liker-chip';
+          const name = document.createElement('span');
+          name.className = 'sheet-liker-name';
+          name.textContent = member.nickname || '이름 없는 회원';
+          chip.appendChild(name);
+          chip.onclick = () => {
+            const backTo = _sheetBackTo(gameKey);
+            closeGameSheet();
+            window.openOtherProfileSheet?.(member.user_id, { backTo });
+          };
+          panel.appendChild(chip);
+        }
+      };
+      panel.replaceChildren();
+      setExpanded(matches.length > 0 && expand.getAttribute('aria-expanded') === 'true');
+      expand.onclick = () => setExpanded(expand.getAttribute('aria-expanded') !== 'true');
+    }
+  } catch (error) {
+    if (!isCurrent()) return;
+    errorMessage.hidden = false;
+    console.error('[initSheetLikes]', error);
   }
-  const curiousBtn = document.getElementById('sheetCuriousBtn');
-  if (curiousBtn) {
-    curiousBtn.textContent = `🤔 궁금해요 ${curiousCount}`;
-    curiousBtn.classList.toggle('is-active', curious);
-    document.getElementById('sheetCuriousBtnWrap')?.classList.toggle('is-active', curious);
-  }
-  _updateReactionSection(likers, curiousUsers);
 }
 
-// 좋아요/궁금해요 변경 전역 통보 (취향보드·모임보드 즉시 동기화)
-function emitLikesChanged(table, gameId, added) {
-  if (!gameId) return;
-  // customName은 직접입력 게임용 — 게임시트에는 실제 게임만 있어 항상 null (payload 형태 통일)
-  // CustomEvent 생성·dispatch는 정상 브라우저 환경에서 실패하지 않는다 — 방어적 삼킴, 로그 불필요
-  try { window.dispatchEvent(new CustomEvent('cottage-likes-changed', { detail: { table, gameId: String(gameId), customName: null, added: !!added } })); } catch (_) {}
+async function onSheetReaction(root, gameKey, reaction, active, loadedUserId) {
+  const user = window.getKakaoUser?.();
+  if (!user) { showLoginToast(); return; }
+  if (String(user.id) !== loadedUserId) { await initSheetLikes(gameKey); return; }
+  if (root._savingReaction) return;
+  root._savingReaction = true;
+  const buttons = [...root.querySelectorAll('.sheet-reaction-btn')];
+  const disabled = buttons.map(button => button.disabled);
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    const result = await window.CottageDB.setMyGameStatus(user.id, gameKey, null, reaction, !active);
+    if (result.error) {
+      window.CottageDB.showGameStatusError(result.error, showActionToast, loginFromSheet);
+      return;
+    }
+    if (!root.isConnected || String(gameKey) !== String(_currentSheetGameKey)) return;
+    const messages = {
+      liked: ['좋아요를 취소했어요', '❤️ 좋아하는 게임에 추가됐어요'],
+      curious: ['관심을 취소했어요', '👀 해보고 싶은 게임에 추가됐어요'],
+      played: ['해봤어요를 해제했어요', '✓ 해봤어요에 추가됐어요'],
+    };
+    const enabled = !!result.state?.[reaction];
+    showActionToast(messages[reaction][Number(enabled)], enabled ? '프로필 보드 →' : null, enabled ? () => {
+      closeGameSheet();
+      window.openProfilePanel?.('taste', { backTo: _sheetBackTo(gameKey) });
+    } : null);
+  } finally {
+    root._savingReaction = false;
+    buttons.forEach((button, index) => { button.disabled = disabled[index]; });
+    if (root.isConnected && String(_currentSheetGameKey) === String(gameKey)) await initSheetLikes(gameKey);
+  }
 }
+
+function refreshOpenGameReactions() {
+  if (_currentSheetGameKey && !gameSheetContent?.querySelector('.sheet-feedback-reactions')?._savingReaction) {
+    void initSheetLikes(_currentSheetGameKey);
+  }
+}
+window.addEventListener('cottage-game-status-changed', refreshOpenGameReactions);
+window.addEventListener('cottage-auth-changed', refreshOpenGameReactions);
+window.addEventListener('kakao-auth-ready', refreshOpenGameReactions);
 
 // 게임시트에서 보드로 갈 때, 원래 게임시트로 돌아오기 위한 경로 (R10c).
 // 보드 패널(--z-profile:9100)은 게임시트(--z-sheet:9500)보다 아래라 시트를 연 채 열면 뒤에 깔린다.
@@ -1845,83 +1879,6 @@ function _sheetBackTo(gameKey) {
   return { type: 'gameSheet', gameKey, label: g?.title?.display || g?.title?.owned || gameKey };
 }
 
-async function onSheetLike(btn) {
-  requireLogin(async () => {
-    const user = window.getKakaoUser?.();
-    if (!user || !window.CottageDB) return;
-    const gameKey = btn?.dataset.gameId;
-    if (!gameKey) return;
-    const likeBtn = document.getElementById('sheetLikeBtn');
-    const result = await window.CottageDB.toggleGameLike(gameKey, String(user.id));
-    if (result.liked !== undefined) {
-      emitLikesChanged('game_likes', gameKey, result.liked);
-      const likeCount = await window.CottageDB.getGameLikeCount(gameKey);
-      if (likeBtn) {
-        likeBtn.textContent = `👍 좋아요 ${likeCount}`;
-        likeBtn.classList.toggle('is-active', result.liked);
-        document.getElementById('sheetLikeBtnWrap')?.classList.toggle('is-active', result.liked);
-      }
-      showActionToast(result.liked ? '❤️ 좋아하는 게임에 추가됐어요' : '좋아요를 취소했어요', result.liked ? '취향 보드 →' : null, result.liked ? () => { closeGameSheet(); window.openProfilePanel?.('taste', { backTo: _sheetBackTo(gameKey) }); } : null);
-      if (result.liked) {
-        const wasCurious = await window.CottageDB.hasUserCurious(gameKey, String(user.id));
-        if (wasCurious) {
-          await window.CottageDB.toggleGameCurious(gameKey, String(user.id));
-          emitLikesChanged('game_curious', gameKey, false);
-          showActionToast('😊 궁금해요가 취소됐어요');
-        }
-        const curiousCount = await window.CottageDB.getGameCuriousCount(gameKey);
-        const curiousBtn = document.getElementById('sheetCuriousBtn');
-        if (curiousBtn) {
-          curiousBtn.textContent = `🤔 궁금해요 ${curiousCount}`;
-          curiousBtn.classList.remove('is-active');
-          document.getElementById('sheetCuriousBtnWrap')?.classList.remove('is-active');
-        }
-      }
-      const [likers, curiousUsers] = await Promise.all([
-        window.CottageDB.getGameLikers?.(gameKey) || Promise.resolve([]),
-        window.CottageDB.getGameCuriousUsers?.(gameKey) || Promise.resolve([]),
-      ]);
-      _updateReactionSection(likers, curiousUsers);
-    }
-  });
-}
-
-async function onSheetCurious(btn) {
-  requireLogin(async () => {
-    const user = window.getKakaoUser?.();
-    if (!user || !window.CottageDB) return;
-    const gameKey = btn?.dataset.gameId;
-    if (!gameKey) return;
-    const result = await window.CottageDB.toggleGameCurious(gameKey, String(user.id));
-    if (result.curious !== undefined) {
-      emitLikesChanged('game_curious', gameKey, result.curious);
-      const curiousCount = await window.CottageDB.getGameCuriousCount(gameKey);
-      const curiousBtn = document.getElementById('sheetCuriousBtn');
-      if (curiousBtn) {
-        curiousBtn.textContent = `🤔 궁금해요 ${curiousCount}`;
-        curiousBtn.classList.toggle('is-active', result.curious);
-        document.getElementById('sheetCuriousBtnWrap')?.classList.toggle('is-active', result.curious);
-      }
-      showActionToast(result.curious ? '👀 해보고 싶은 게임에 추가됐어요' : '관심을 취소했어요', result.curious ? '취향 보드 →' : null, result.curious ? () => { closeGameSheet(); window.openProfilePanel?.('taste', { backTo: _sheetBackTo(gameKey) }); } : null);
-      if (result.curious) {
-        const wasLiked = await window.CottageDB.hasUserLiked(gameKey, String(user.id));
-        if (wasLiked) { await window.CottageDB.toggleGameLike(gameKey, String(user.id)); emitLikesChanged('game_likes', gameKey, false); }
-        const likeCount = await window.CottageDB.getGameLikeCount(gameKey);
-        const likeBtn = document.getElementById('sheetLikeBtn');
-        if (likeBtn) {
-          likeBtn.textContent = `👍 좋아요 ${likeCount}`;
-          likeBtn.classList.remove('is-active');
-          document.getElementById('sheetLikeBtnWrap')?.classList.remove('is-active');
-        }
-      }
-      const [likers, curiousUsers] = await Promise.all([
-        window.CottageDB.getGameLikers?.(gameKey) || Promise.resolve([]),
-        window.CottageDB.getGameCuriousUsers?.(gameKey) || Promise.resolve([]),
-      ]);
-      _updateReactionSection(likers, curiousUsers);
-    }
-  });
-}
 function onSheetComment() { requireLogin(() => {}); }
 
 async function onCancelPlayRecord(gameKey, id) {
@@ -3447,7 +3404,7 @@ Object.assign(window, {
   onCancelPlayRecord, onCloseCommentModal, onClosePhotoModal, onClosePlayModal,
   onDeleteComment, onDeleteCommentPreview, onDeletePlayReview, onEditComment,
   onChooseReviewRecord, onEditPlayReview, onLinkCommentToPlay, onOpenCommentInput, onOpenPhotoInput, onOpenRecordReview,
-  onSheetCurious, onSheetLike, onSubmitCommentModal, onSubmitPhotoModal, onSubmitPlayModal,
+  onSubmitCommentModal, onSubmitPhotoModal, onSubmitPlayModal,
   openGameRecordSheet, openGameSheet, openShelfSheet, requireLogin,
   toggleSheetDesc, toggleSheetMechs,
   DEFAULT_GAME_IMAGE, GameView,

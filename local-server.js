@@ -4,6 +4,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
 const { parseArgs } = require('node:util');
+const gameStatus = require('./api/game-status');
 const { createPreviewSync } = require('./scripts/sync-cloud-preview');
 
 const siteFiles = new Set(['index.html', 'auth-callback.html', 'favicon.ico', 'robots.txt', 'sitemap.xml']);
@@ -36,6 +37,7 @@ function isSiteFile(relative) {
 }
 
 async function serve(root, req, res, syncPreview) {
+  if (req.url.split('?')[0] === '/api/game-status') return gameStatus(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD' }).end();
     return;

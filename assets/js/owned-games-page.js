@@ -695,7 +695,7 @@ function setOwnedPlayFilter(mode){
   ownedPlayFilter.textContent = mode.label;
   ownedPlayFilter.classList.toggle("is-on", mode.value !== "all");
   ownedPlayFilter.setAttribute("aria-label",
-    `플레이 기록 필터: ${mode.label.replace("\n", " ")}. 누르면 ${next.label.replace("\n", " ")} 보기`);
+    `플레이 여부 필터: ${mode.label.replace("\n", " ")}. 누르면 ${next.label.replace("\n", " ")} 보기`);
 }
 
 async function refreshOwnedPlayHistory(force = false){
@@ -718,11 +718,13 @@ async function refreshOwnedPlayHistory(force = false){
   }
   if(!account || !window.CottageDB) return;
 
-  const records = await window.CottageDB.getUserPlayedGames(account, user.nickname);
-  if(request !== ownedPlayRequest) return;
-  ownedPageState.playedGameIds = new Set(records.map(record => String(record.game_id)));
-  ownedPlayFilter.disabled = false;
-  if(ownedPageState.playFilter !== "all") updateOwnedGames();
+  try {
+    const games = await window.CottageDB.getUserGameStatuses(account);
+    if(request !== ownedPlayRequest) return;
+    ownedPageState.playedGameIds = new Set(games.filter(game => game.played && game.game_id).map(game => game.game_id));
+    ownedPlayFilter.disabled = false;
+    if(ownedPageState.playFilter !== "all") updateOwnedGames();
+  } catch(error) { console.error('[refreshOwnedPlayHistory]', error); }
 }
 
 ownedPlayFilter.addEventListener("click", () => {
@@ -733,7 +735,9 @@ ownedPlayFilter.addEventListener("click", () => {
 });
 window.addEventListener("kakao-auth-ready", () => refreshOwnedPlayHistory());
 window.addEventListener("cottage-auth-changed", () => refreshOwnedPlayHistory(true));
-window.addEventListener("cottage-record-changed", () => refreshOwnedPlayHistory(true));
+window.addEventListener("cottage-game-status-changed", ({ detail }) => {
+  if(detail.reason === "record" || detail.userId === ownedPlayAccount) refreshOwnedPlayHistory(true);
+});
 window.addEventListener("storage", event => {
   if(event.key === "kakao_user" || event.key === null) refreshOwnedPlayHistory();
 });

@@ -190,19 +190,27 @@ function initKakaoAuth() {
   window.dispatchEvent(new CustomEvent('kakao-auth-ready'));
 }
 
-function kakaoLogin() {
-  sessionStorage.setItem('kakao_login_return', window.location.href);
+function kakaoLogin({ returnUrl = window.location.href } = {}) {
+  const stateBytes = crypto.getRandomValues(new Uint8Array(24));
+  const state = Array.from(stateBytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  sessionStorage.setItem('kakao_login_state', state);
+  sessionStorage.setItem('kakao_login_return', returnUrl);
   Kakao.Auth.authorize({
     redirectUri: window.location.origin + '/auth-callback.html',
+    state,
     scope: 'profile_nickname,profile_image',
     throughTalk: false,
   });
 }
 
-function kakaoLogout() {
+async function kakaoLogout() {
   if (!confirm('로그아웃 하시겠습니까?')) return;
   localStorage.removeItem(KAKAO_USER_KEY);
   updateLoginUI(null);
+  try {
+    await fetch('/api/game-status', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'logout' }) });
+  } catch (error) { console.warn('[game-status] logout request failed', error.name); }
 }
 
 
@@ -883,7 +891,7 @@ function _bindRecordSubsheet(subBody, ctx) {
 
 // ── 프로필 보드 서브시트 afterRender (레거시 내부 이름 taste 유지) ──
 function _bindProfileBoardSubsheet(subBody, ctx) {
-  const { user, readOnly, _emitLikesChanged, allBioSuggestions, _BIO_PREDEFINED, _ruleSet, onBioSaved, onProfileDataSaved, resolveGameName } = ctx;
+  const { user, readOnly, allBioSuggestions, _BIO_PREDEFINED, onBioSaved, onProfileDataSaved, resolveGameName } = ctx;
           subBody.querySelectorAll('[data-board-frame-src]').forEach(button => {
             button.addEventListener('click', e => {
               e.preventDefault();
@@ -899,163 +907,66 @@ function _bindProfileBoardSubsheet(subBody, ctx) {
           });
           const userId = String(user.id);
 
-          // ── 게임 목록 (좋아요·관심) — 원천 관리(game_likes/curious) ──
-          // 칩 1개 추가 (검색 모달 공용)
-          const _appendTasteChip = (listEl, countEl, gameId, customName) => {
-            const _gd = gameId ? window.gameData?.[gameId] : null;
-            const name = _gd ? (_gd.title?.display || _gd.title?.owned || _gd.title?.bgg || String(gameId)) : (customName || '');
-            const thumb = _gd?.images?.thumbnail
-              ? `<img class="taste-game-thumb" src="${escH(_gd.images.thumbnail)}" alt="">`
-              : `<span class="taste-game-thumb-empty"></span>`;
-            listEl.querySelector('.taste-game-empty')?.remove();
-            const newItem = document.createElement('div');
-            newItem.className = `taste-game-item${gameId ? ' taste-game-item--clickable' : ''}`;
-            if (gameId) newItem.dataset.gameId = gameId;
-            if (customName) newItem.dataset.customName = customName;
-            const ruleKey = gameId ? `id:${gameId}` : `cn:${customName || ''}`;
-            const ruleOn = _ruleSet?.has(ruleKey) ? ' is-on' : '';
-            newItem.innerHTML = `${thumb}<span class="taste-game-name">${escH(name)}</span><button class="mb-rule-btn${ruleOn}" type="button" title="룰 설명 가능">📖</button><button class="taste-game-del" type="button" title="삭제">✕</button>`;
-            if (gameId) {
-              newItem.querySelector('.taste-game-thumb, .taste-game-thumb-empty')?.addEventListener('click', () => {
-                window.ensureGameSheet?.();
-                window.openGameSheet?.(String(gameId));
-              });
+          const gamesRoot = subBody.querySelector('.profile-status-games');
+          async function savePreference(gameId, customName, reaction, enabled) {
+            const result = await window.CottageDB.setMyGameStatus(userId, gameId, customName, reaction, enabled);
+            if (!result.error) return true;
+            window.CottageDB.showGameStatusError(result.error);
+            return false;
+          }
+
+          gamesRoot?.addEventListener('click', async event => {
+            const openGame = event.target.closest('[data-open-profile-game]');
+            if (openGame) {
+              window.ensureGameSheet?.();
+              window.openGameSheet?.(openGame.dataset.openProfileGame);
+              return;
             }
-            const insertBefore = listEl.querySelector('.taste-game-more-wrap') || listEl.querySelector('.taste-more-btn');
-            if (insertBefore) listEl.insertBefore(newItem, insertBefore);
-            else listEl.appendChild(newItem);
-            if (countEl) countEl.textContent = `${listEl.querySelectorAll('.taste-game-item').length}개`;
-          };
-
-          // _appendTasteChip의 역 — DOM 칩 제거 + 빈 상태·카운트 갱신. DB 삭제·전역 통보는 호출부 책임.
-          const _removeTasteChip = (listEl, countEl, gameId, customName) => {
-            const item = gameId
-              ? listEl.querySelector(`.taste-game-item[data-game-id="${CSS.escape(String(gameId))}"]`)
-              : [...listEl.querySelectorAll('.taste-game-item[data-custom-name]')].find(el => el.dataset.customName === customName);
-            item?.remove();
-            if (!listEl.querySelector('.taste-game-item')) {
-              listEl.innerHTML = '<p class="taste-game-empty">아직 추가된 게임이 없어요</p>';
+            const more = event.target.closest('[data-taste-list]');
+            if (more) {
+              const content = document.getElementById(more.getAttribute('aria-controls'));
+              content.hidden = !content.hidden;
+              more.setAttribute('aria-expanded', String(!content.hidden));
+              more.textContent = content.hidden ? '전체보기 ▼' : '접기 ▲';
+              return;
             }
-            if (countEl) countEl.textContent = `${listEl.querySelectorAll('.taste-game-item').length}개`;
-          };
+            if (readOnly) return;
 
-          // 취향보드 게임 추가 센터모달 (검색 초성 + 직접입력 — 원천 등록, 날짜·퀵픽 없음)
-          const _openTasteAddModal = ({ listKey, table, listEl, countEl }) => {
-            const isLiked = listKey === 'liked';
-            _openGameAddSearchModal({
-              overlayId: 'mbAddModal',
-              activeViewKey: 'taste-game-add',
-              title: `${isLiked ? '❤️ 좋아하는 게임' : '👀 해보고 싶은 게임'} 추가`,
-              inList: (gameId, customName) => {
-                if (gameId) return !!listEl.querySelector(`[data-game-id="${gameId}"]`);
-                if (customName) return [...listEl.querySelectorAll('[data-custom-name]')].some(el => el.dataset.customName === customName);
-                return false;
-              },
-              onAdd: async (gameId, customName) => {
-                await window.CottageDB?.addGamePref?.(userId, gameId, customName, table);
-                _appendTasteChip(listEl, countEl, gameId, customName);
-                _emitLikesChanged(table, gameId, customName, true);
-              },
-              onRemove: async (gameId, customName) => {
-                await window.CottageDB?.removeGamePref?.(userId, gameId, customName, table);
-                _removeTasteChip(listEl, countEl, gameId, customName);
-                _emitLikesChanged(table, gameId, customName, false);
-              },
-            });
-          };
-
-          for (const listType of ['liked', 'curious']) {
-            const table = listType === 'liked' ? 'game_likes' : 'game_curious';
-            const listEl = subBody.querySelector(`#taste${listType}List`);
-            const addBtn = subBody.querySelector(`#taste${listType}AddBtn`);
-            const countEl = subBody.querySelector(`#taste${listType}Count`);
-
-            // 썸네일만 클릭 → 게임 시트
-            listEl?.querySelectorAll('.taste-game-item--clickable').forEach(item => {
-              item.querySelector('.taste-game-thumb, .taste-game-thumb-empty')?.addEventListener('click', () => {
-                window.ensureGameSheet?.();
-                window.openGameSheet?.(item.dataset.gameId);
+            const section = event.target.closest('[data-profile-reaction]');
+            const reaction = section?.dataset.profileReaction;
+            if (!reaction) return;
+            const item = event.target.closest('.taste-game-item');
+            const button = event.target.closest('button');
+            if (button?.classList.contains('taste-add-btn')) {
+              _openGameAddSearchModal({
+                overlayId: 'mbAddModal', activeViewKey: 'taste-game-add',
+                title: reaction === 'liked' ? '❤️ 좋아하는 게임 추가' : '👀 해보고 싶은 게임 추가',
+                inList: (gameId, customName) => [...gamesRoot.querySelectorAll(`[data-profile-reaction="${reaction}"] .taste-game-item`)]
+                  .some(row => gameId ? row.dataset.gameId === String(gameId) : row.dataset.customName === customName),
+                onAdd: (gameId, customName) => savePreference(gameId, customName, reaction, true),
+                onRemove: (gameId, customName) => savePreference(gameId, customName, reaction, false),
               });
-            });
-
-            const moreBtn = subBody.querySelector(`.taste-more-btn[data-taste-list="${listEl?.id}"]`);
-            moreBtn?.addEventListener('click', () => {
-              const wrap = listEl?.querySelector('.taste-game-more-wrap');
-              if (!wrap) return;
-              wrap.hidden = !wrap.hidden;
-              moreBtn.textContent = wrap.hidden ? '전체보기 ▼' : '접기 ▲';
-            });
-
-            // 위임: 📖 룰토글(양방향 공유) / ✕ 삭제(확인)
-            listEl?.addEventListener('click', async e => {
-              const moreBtn = e.target.closest('.taste-more-btn');
-              if (moreBtn) {
-                const wrap = moreBtn.previousElementSibling;
-                if (wrap?.classList.contains('taste-game-more-wrap')) {
-                  const hidden = wrap.hidden;
-                  wrap.hidden = !hidden;
-                  const restCount = wrap.querySelectorAll('.taste-game-item').length;
-                  moreBtn.textContent = hidden ? '접기 ▲' : '전체보기 ▼';
-                }
-                return;
-              }
-              const ruleBtn = e.target.closest('.mb-rule-btn');
-              if (ruleBtn) {
-                const item = ruleBtn.closest('.taste-game-item');
-                const gameId = item?.dataset.gameId || null;
-                const customName = item?.dataset.customName || null;
-                const gameName = item?.querySelector('.taste-game-name')?.textContent || '이 게임';
-                const isOn = ruleBtn.classList.toggle('is-on');
-                if (isOn) {
-                  await window.CottageDB?.addMeetingGamePref?.(userId, 'can_explain_rules', gameId, customName);
-                  window.showToast?.(`📖 '${gameName}' 룰 설명해줄 수 있어요로 표시했어요`);
-                } else {
-                  await window.CottageDB?.removeMeetingGamePref?.(userId, 'can_explain_rules', gameId, customName);
-                  window.showToast?.(`'${gameName}' 룰 설명 표시를 해제했어요`);
-                }
-                return;
-              }
-              const delBtn = e.target.closest('.taste-game-del');
-              if (!delBtn) return;
-              const item = delBtn.closest('.taste-game-item');
-              const gameName = item?.querySelector('.taste-game-name')?.textContent || '이 게임';
+              return;
+            }
+            if (!item || !button || button.disabled) return;
+            const gameId = item.dataset.gameId || null;
+            const customName = item.dataset.customName || null;
+            const gameName = item.querySelector('.taste-game-name')?.textContent || '이 게임';
+            if (button.classList.contains('taste-game-del')) {
               if (!confirm(`'${gameName}'을(를) 목록에서 뺄까요?`)) return;
-              const gameId = item?.dataset.gameId || null;
-              const customName = item?.dataset.customName || null;
-              await window.CottageDB?.removeGamePref?.(userId, gameId, customName, table);
-              _removeTasteChip(listEl, countEl, gameId, customName);
-              _emitLikesChanged(table, gameId, customName, false);
-            });
-
-            addBtn?.addEventListener('click', () => _openTasteAddModal({ listKey: listType, table, listEl, countEl }));
-          }
-
-          // 다른 화면(게임시트 등)에서 좋아요/궁금해요가 바뀌면 이 목록도 즉시 반영
-          // 읽기전용: 뷰어 본인의 좋아요 변경이 남의 목록에 반영되면 안 되므로 등록 스킵
-          if (!readOnly) {
-          if (window.__tasteLikesHandler) window.removeEventListener('cottage-likes-changed', window.__tasteLikesHandler);
-          const _onTasteLikesChanged = (e) => {
-            const anchorList = subBody.querySelector('#tastelikedList');
-            if (!anchorList || !document.body.contains(anchorList)) { window.removeEventListener('cottage-likes-changed', _onTasteLikesChanged); return; }
-            const { table, gameId, added } = e.detail || {};
-            if (!gameId) return;
-            const lk = table === 'game_likes' ? 'liked' : (table === 'game_curious' ? 'curious' : null);
-            if (!lk) return;
-            const listEl = subBody.querySelector(`#taste${lk}List`);
-            const countEl = subBody.querySelector(`#taste${lk}Count`);
-            if (!listEl) return;
-            const existing = listEl.querySelector(`[data-game-id="${CSS.escape(String(gameId))}"]`);
-            if (added && !existing) {
-              _appendTasteChip(listEl, countEl, String(gameId), null);
-            } else if (!added && existing) {
-              existing.remove();
-              if (!listEl.querySelector('.taste-game-item')) listEl.innerHTML = '<p class="taste-game-empty">아직 추가된 게임이 없어요</p>';
-              if (countEl) countEl.textContent = `${listEl.querySelectorAll('.taste-game-item').length}개`;
+              button.disabled = true;
+              const saved = await savePreference(gameId, customName, reaction, false);
+              if (!saved) button.disabled = false;
+            } else if (button.classList.contains('mb-rule-btn')) {
+              const enabled = !button.classList.contains('is-on');
+              const db = window.CottageDB;
+              const save = enabled ? db.addMeetingGamePref : db.removeMeetingGamePref;
+              const result = await save(userId, 'can_explain_rules', gameId, customName);
+              if (result?.error) { window.showToast?.('룰 설명 상태를 저장하지 못했어요'); return; }
+              button.classList.toggle('is-on', enabled);
+              window.showToast?.(enabled ? `📖 '${gameName}' 룰 설명해줄 수 있어요로 표시했어요` : "'룰 설명' 표시를 해제했어요");
             }
-          };
-          window.__tasteLikesHandler = _onTasteLikesChanged;
-          window.addEventListener('cottage-likes-changed', _onTasteLikesChanged);
-          }
+          });
 
           // ── 커뮤니티 bio 칩 동적 추가 ──
           const _communityBioChips = (allBioSuggestions || []).filter(t => !_BIO_PREDEFINED.includes(t));
@@ -1097,7 +1008,7 @@ function _bindProfileBoardSubsheet(subBody, ctx) {
 
 // ── '모임 보드' 서브시트 afterRender (R10a: openProfilePanel에서 추출) ──
 function _bindMeetingSubsheet(subBody, ctx) {
-  const { user, readOnly, body, _ro, _emitLikesChanged, _getGameKeyById, _ruleSet, _meeting,
+  const { user, readOnly, body, _ro, _getGameKeyById, _ruleSet, _meeting,
           getPendingScroll, setPendingScroll, setTasteScrollTo, backTo, focusDate } = ctx;
           const userId = String(user.id);
 
@@ -1333,10 +1244,8 @@ function _bindMeetingSubsheet(subBody, ctx) {
                 renderQuick();
                 if (finalDates.length && slug && !srcSet.has(slug)) {
                   if (confirm(`'${name}'을(를) 내 ${srcLabel}에도 추가할까요?`)) {
-                    await window.CottageDB?.addGamePref?.(userId, slug, null, srcTable);
-                    srcSet.add(slug);
-                    _emitLikesChanged(srcTable, slug, null, true);
-                    _renderWeekList(listType);
+                    const result = await window.CottageDB.addGamePref(userId, slug, null, srcTable);
+                    if (result.error) window.CottageDB.showGameStatusError(result.error);
                   }
                 }
               });
@@ -1384,7 +1293,7 @@ function _bindMeetingSubsheet(subBody, ctx) {
           };
 
           // 원천(game_likes/curious) 게임 검색·추가 모달 — 검색 UI는 _openGameAddSearchModal 공유(R2 DRY), 목록추적 방식만 다름(배열 vs DOM)
-          const _openBoxAddSearch = (listType, table, games, refresh, removeGame) => {
+          const _openBoxAddSearch = (listType, table, games, removeGame) => {
             const isWant = listType === 'want';
             _openGameAddSearchModal({
               overlayId: 'mbBoxAddSearch',
@@ -1396,17 +1305,16 @@ function _bindMeetingSubsheet(subBody, ctx) {
                 return false;
               },
               onAdd: async (gameId, customName) => {
-                await window.CottageDB?.addGamePref?.(userId, gameId, customName, table);
-                games.push({ game_id: gameId || null, custom_name: customName || null });
-                if (gameId) (isWant ? _likedSlugSet : _curiousSlugSet).add(String(gameId));
-                _emitLikesChanged(table, gameId, customName, true); // 모임보드 ❤️/👀 마커·취향보드 즉시 동기화(Phase A)
-                refresh();
+                const result = await window.CottageDB.addGamePref(userId, gameId, customName, table);
+                if (result.error) { window.CottageDB.showGameStatusError(result.error); return false; }
+                return true;
               },
               onRemove: removeGame,
             });
           };
 
           // 프로필 원천(game_likes/curious) 박스 — 가까운 일정 목록과 별개인 평소 취향 전체
+          let refreshOpenTasteBox;
           const _openTasteBoxModal = (listType) => {
             const isWant = listType === 'want';
             const table = isWant ? 'game_likes' : 'game_curious';
@@ -1448,16 +1356,10 @@ function _bindMeetingSubsheet(subBody, ctx) {
               const ruleBadge = _ruleSet.has(ruleKey) ? '<span class="mb-rule-badge">📖</span>' : '';
               return `<div class="taste-game-item${clickable}"${gidAttr}${cnAttr}>${thumb}<span class="taste-game-name">${escH(name)}</span>${ruleBadge}${_ro('<button class="taste-game-del" type="button" title="삭제">✕</button>')}</div>`;
             };
-            // 원천에서 삭제 — _openBoxAddSearch onAdd의 역순(DB → 로컬 배열 → srcSet → 전역 통보 → 재렌더).
-            // srcSet.delete를 빼면 가까운 일정 목록의 ❤️/👀 마커가 남는다(_emitLikesChanged는 이 Set을 안 고침).
             const _removeBoxGame = async (gameId, customName) => {
-              await window.CottageDB?.removeGamePref?.(userId, gameId, customName, table);
-              const idx = games.findIndex(g => (gameId ? String(g.game_id) === String(gameId) : (!g.game_id && g.custom_name === customName)));
-              if (idx >= 0) games.splice(idx, 1);
-              if (gameId) (isWant ? _likedSlugSet : _curiousSlugSet).delete(String(gameId));
-              _emitLikesChanged(table, gameId, customName, false);
-              renderList();
-              _renderWeekList(listType);
+              const result = await window.CottageDB.removeGamePref(userId, gameId, customName, table);
+              if (result.error) { window.CottageDB.showGameStatusError(result.error); return false; }
+              return true;
             };
             const renderList = () => {
               listEl.innerHTML = games.length ? games.map(_boxItemHtml).join('') : '<p class="taste-game-empty">아직 없어요</p>';
@@ -1477,7 +1379,8 @@ function _bindMeetingSubsheet(subBody, ctx) {
               }));
             };
             renderList();
-            overlay.querySelector('.mb-box-add-btn')?.addEventListener('click', () => _openBoxAddSearch(listType, table, games, renderList, _removeBoxGame));
+            refreshOpenTasteBox = () => { if (overlay.isConnected) renderList(); };
+            overlay.querySelector('.mb-box-add-btn')?.addEventListener('click', () => _openBoxAddSearch(listType, table, games, _removeBoxGame));
           };
 
           // 리스트 위임 핸들러 (📖 토글 / ⋯ 케밥 / 썸네일) — 리스트 내용은 _renderWeekList가 렌더
@@ -1680,23 +1583,33 @@ function _bindMeetingSubsheet(subBody, ctx) {
               setPendingScroll(null);
             }
           };
-          // 다른 화면(게임시트·취향보드)에서 좋아요/궁금해요가 바뀌면 ❤️/👀 마커 즉시 반영
-          // 읽기전용: 뷰어 본인의 좋아요 변경이 남의 주간 마커에 반영되면 안 되므로 등록 스킵
           if (!readOnly) {
-          if (window.__mbLikesHandler) window.removeEventListener('cottage-likes-changed', window.__mbLikesHandler);
-          const _onMbLikesChanged = (e) => {
-            const anchorList = subBody.querySelector('#mbWeekSection');
-            if (!anchorList || !document.body.contains(anchorList)) { window.removeEventListener('cottage-likes-changed', _onMbLikesChanged); return; }
-            const { table, gameId, added } = e.detail || {};
-            const slug = _mbSlug(gameId);
-            if (!slug) return;
-            const set = table === 'game_likes' ? _likedSlugSet : (table === 'game_curious' ? _curiousSlugSet : null);
-            if (!set) return;
-            if (added) set.add(slug); else set.delete(slug);
-            _renderWeekList(table === 'game_likes' ? 'want' : 'learn');
-          };
-          window.__mbLikesHandler = _onMbLikesChanged;
-          window.addEventListener('cottage-likes-changed', _onMbLikesChanged);
+            const reactionEvent = 'cottage-game-status-changed';
+            if (window.__mbLikesHandler) window.removeEventListener(reactionEvent, window.__mbLikesHandler);
+            let changeRequest = 0;
+            const onMeetingStatusChange = async ({ detail }) => {
+              if (!subBody.querySelector('#mbWeekSection')?.isConnected) {
+                window.removeEventListener(reactionEvent, onMeetingStatusChange);
+                return;
+              }
+              if (detail?.reason === 'reaction' && detail.userId !== userId) return;
+              const request = ++changeRequest;
+              try {
+                const rows = await window.CottageDB.getUserGameStatuses(userId);
+                if (request !== changeRequest || !subBody.querySelector('#mbWeekSection')?.isConnected) return;
+                const sync = (reaction, games, slugs, listType) => {
+                  games.splice(0, games.length, ...rows.filter(row => row[reaction]));
+                  slugs.clear();
+                  for (const game of games) if (game.game_id) slugs.add(String(game.game_id));
+                  _renderWeekList(listType);
+                };
+                sync('liked', _meeting.likedGames, _likedSlugSet, 'want');
+                sync('curious', _meeting.curiousGames, _curiousSlugSet, 'learn');
+                refreshOpenTasteBox?.();
+              } catch (error) { console.error('[meeting game status]', error); }
+            };
+            window.__mbLikesHandler = onMeetingStatusChange;
+            window.addEventListener(reactionEvent, onMeetingStatusChange);
           }
 
           _loadMeetingWeek();
@@ -2068,11 +1981,7 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
   // 좋아요/궁금해요 변경 전역 통보 (취향보드·모임보드·게임시트 간 즉시 동기화)
   // customName은 직접입력 게임(game_id 없음)용 — 개수 집계는 이것도 세야 맞다.
   // 목록 DOM을 고치는 기존 수신부들은 gameId가 없으면 그냥 무시한다.
-  const _emitLikesChanged = (table, gameId, customName, added) => {
-    if (!gameId && !customName) return;
-    // CustomEvent 생성·dispatch는 정상 브라우저 환경에서 실패하지 않는다 — 방어적 삼킴, 로그 불필요
-    try { window.dispatchEvent(new CustomEvent('cottage-likes-changed', { detail: { table, gameId: gameId ? String(gameId) : null, customName: customName || null, added: !!added } })); } catch (_) {}
-  };
+
 
   const existing = document.getElementById('profilePanel');
   // 자기 보드는 버튼 재클릭 시 토글로 닫힘. 읽기전용은 항상 새로 열기(닉네임 클릭 등 진입).
@@ -2138,6 +2047,7 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
     panel._identityObserver?.disconnect();
     window.removeEventListener('cottage-meeting-changed', panel._meetingPreviewRefresh);
     window.removeEventListener('cottage-profile-intro-saved', panel._profileIntroRefresh);
+    window.removeEventListener('cottage-game-status-changed', panel._onGameStatusChange);
     const activeSub = document.getElementById('profileSubSheet');
     if (activeSub?._closeStackChild) activeSub._closeStackChild();
     else activeSub?.remove();
@@ -2178,9 +2088,6 @@ async function openProfilePanel(autoSubsheet = null, opts = {}) {
   const _sessForNotif = window._cottageSess?.get(String(user.id)) || {};
   const [_upcomingStart, _upcomingEnd] = _upcomingRange();
   const _emptyCodex = { html: '', playedCount: 0, totalGames: 0 };
-  // likedGames/curiousGames를 따로 조회하지 않는다 — getMeetingProfile이 내부에서 같은
-  // getUserLikedGamesAll/getUserCuriousGamesAll를 부르므로 예전엔 같은 쿼리를 한 Promise.all에서
-  // 두 번 쏘고 결과를 별도 배열로 들고 있었다. 그 중복이 크로스보드 stale의 실체였다(R10b).
   const [stats, notifs, _codexResult, userStats, voucherBalance, voucherProducts, voucherHistory, allBioSuggestions, _upcomingCardVotes, _upcomingCardGames, _noticeAckKeys] = await Promise.all([
     window.CottageDB.getMyStats(String(user.id), user.nickname || null),
     // 알림·교환권은 비공개 → 읽기전용에서는 조회하지 않음(개인정보)
@@ -2776,7 +2683,7 @@ const introVoucherCardHtml = _introVoucher
   // 두 보드는 좋아요·궁금해요·한줄소개·피하는유형·룰설명을 똑같이 보여준다. 예전엔 각자
   // 사본을 들고 있어 한쪽 편집이 반대편에 새로고침 전까지 안 보였다(크로스보드 stale).
   // 이제 서브시트에 들어갈 때마다 getMeetingProfile 하나를 다시 읽어 양쪽에 넘긴다.
-  const _emptyBoardData = { bio: '', nickname: '', location: '', joinSources: [], gameTypeRange: [], avoidGameTypes: [], gameDepthRange: [], avoidGameDepths: [], available: '', travelRange: '', meetingStyle: [], companionTypes: [], averagePlayFrequency: null, possibleFrequencyMin: null, possibleFrequencyMax: null, desiredFrequencyMin: null, desiredFrequencyMax: null, availableDays: [], availableTimes: [], preferredGameTypes: [], preferredGameDepths: [], hardestGames: [], clocktowerPreference: '', expectation: '', questionnaireCompletedAt: null, likedGames: [], curiousGames: [], ruleGames: [] };
+  const _emptyBoardData = { bio: '', nickname: '', location: '', joinSources: [], gameTypeRange: [], avoidGameTypes: [], gameDepthRange: [], avoidGameDepths: [], available: '', travelRange: '', meetingStyle: [], companionTypes: [], averagePlayFrequency: null, possibleFrequencyMin: null, possibleFrequencyMax: null, desiredFrequencyMin: null, desiredFrequencyMax: null, availableDays: [], availableTimes: [], preferredGameTypes: [], preferredGameDepths: [], hardestGames: [], clocktowerPreference: '', expectation: '', questionnaireCompletedAt: null, likedGames: [], curiousGames: [], playedGames: [], ruleGames: [] };
   // 재조회하는 동안 잠깐 보이는 자리(모임보드가 이미 쓰던 클래스 재사용 — 신규 CSS 없음)
   const _SUBSHEET_LOADING_HTML = '<p class="taste-game-empty">불러오는 중…</p>';
   let _boardData = meetingProfile || _emptyBoardData; // 패널 오픈 시 값이 최초의 '직전 값'
@@ -2800,26 +2707,71 @@ const introVoucherCardHtml = _introVoucher
   // 취향보드에서 '비선호 유형 수정 →'으로 들어왔을 때 렌더 후 스크롤할 섹션(모임보드가 세팅)
   let _pendingTasteScrollTo = null;
 
-  // 취향보드 게임 칩 — 📖 룰설명 토글 + ✕ 삭제(모임보드와 동일 패턴, 단 원천 game_likes/curious)
-  function _buildTasteGameItems(games, ruleSet, maxInitial = 5) {
+  function _buildTasteGameItems(games, ruleSet, limit, listId, played) {
     if (!games.length) return '<p class="taste-game-empty">아직 추가된 게임이 없어요</p>';
     const renderItem = g => {
-      const _gd = g.game_id ? window.gameData?.[g.game_id] : null;
-      const name = _gd
-        ? (_gd.title?.display || _gd.title?.owned || _gd.title?.bgg || String(g.game_id))
-        : (g.custom_name || String(g.game_id || ''));
-      const thumb = _gd?.images?.thumbnail
-        ? `<img class="taste-game-thumb" src="${escH(_gd.images.thumbnail)}" alt="">`
-        : `<span class="taste-game-thumb-empty"></span>`;
-      const gidAttr = g.game_id ? ` data-game-id="${g.game_id}"` : '';
-      const cnAttr = g.custom_name ? ` data-custom-name="${escH(g.custom_name)}"` : '';
-      const clickable = g.game_id ? ' taste-game-item--clickable' : '';
+      const gd = g.game_id ? window.gameData?.[g.game_id] : null;
+      const name = gd?.title?.display || gd?.title?.owned || gd?.title?.bgg || g.custom_name || g.game_id;
+      const thumb = gd?.images?.thumbnail
+        ? `<img class="taste-game-thumb" src="${escH(gd.images.thumbnail)}" alt="">`
+        : '<span class="taste-game-thumb-empty"></span>';
+      const image = gd ? `<button type="button" class="taste-game-open" data-open-profile-game="${escH(g.game_id)}"
+        aria-label="${escH(name)} 게임 정보 보기">${thumb}</button>` : thumb;
       const ruleKey = g.game_id ? `id:${g.game_id}` : `cn:${g.custom_name || ''}`;
-      const ruleOn = ruleSet?.has(ruleKey) ? ' is-on' : '';
-      return `<div class="taste-game-item${clickable}"${gidAttr}${cnAttr}>${thumb}<span class="taste-game-name">${escH(name)}</span>${_ro(`<button class="mb-rule-btn${ruleOn}" type="button" title="룰 설명 가능">📖</button>`)}${_ro('<button class="taste-game-del" type="button" title="삭제">✕</button>')}</div>`;
+      const ruleOn = ruleSet.has(ruleKey) ? ' is-on' : '';
+      const gameId = g.game_id || (g.game_key?.startsWith('raw:') ? g.game_key.slice(4) : null);
+      const gidAttr = gameId ? ` data-game-id="${escH(gameId)}"` : '';
+      const cnAttr = g.custom_name ? ` data-custom-name="${escH(g.custom_name)}"` : '';
+      const remove = '<button class="taste-game-del" type="button" title="삭제">✕</button>';
+      const actions = played
+        ? (!gd && !g.has_record ? _ro(remove) : '')
+        : _ro(`<button class="mb-rule-btn${ruleOn}" type="button" title="룰 설명 가능">📖</button>${remove}`);
+      return `<div class="taste-game-item"${gidAttr}${cnAttr}>${image}<span class="taste-game-name">${escH(name)}</span>${actions}</div>`;
     };
-    if (games.length <= maxInitial) return games.map(renderItem).join('');
-    return `${games.slice(0, maxInitial).map(renderItem).join('')}<div class="taste-game-more-wrap" hidden>${games.slice(maxInitial).map(renderItem).join('')}</div>`;
+    if (games.length <= limit) return games.map(renderItem).join('');
+    return `${games.slice(0, limit).map(renderItem).join('')}<div id="${listId}More" class="taste-game-more-wrap" hidden>${games.slice(limit).map(renderItem).join('')}</div>`;
+  }
+
+  function _buildProfileGameLists(d) {
+    const ruleSet = _makeRuleSet(d);
+    const playedGames = [...(d.playedGames || [])].sort((a, b) =>
+      String(b.played_at || '').localeCompare(String(a.played_at || '')) || _profileGameName(a).localeCompare(_profileGameName(b), 'ko'));
+    const lists = [
+      ['liked', '❤️ 좋아하는 게임', d.likedGames || [], 4],
+      ['curious', '👀 해보고 싶은 게임', d.curiousGames || [], 4],
+      ['played', '✓ 해봤어요', playedGames, 2],
+    ];
+    return lists.map(([reaction, label, games, limit]) => {
+      const listId = `taste${reaction}List`;
+      const add = reaction === 'played' ? '' : _ro(`<button class="taste-add-btn taste-add-btn--inline" id="taste${reaction}AddBtn" type="button">+ 게임 추가</button>`);
+      const more = games.length > limit ? `<button class="taste-more-btn" data-taste-list="${listId}" type="button"
+        aria-controls="${listId}More" aria-expanded="false">전체보기 ▼</button>` : '';
+      return `<div class="taste-game-section${reaction === 'liked' ? ' profile-taste-games-section' : ''}" data-profile-reaction="${reaction}">
+        <div class="profile-taste-subtitle profile-taste-games-header"><span>${label} <span class="taste-count" id="taste${reaction}Count">${games.length}개</span></span> ${add}${more}</div>
+        <div class="taste-game-list" id="${listId}">${_buildTasteGameItems(games, ruleSet, limit, listId, reaction === 'played')}</div>
+      </div>`;
+    }).join('');
+  }
+
+  let profileGameStatusRequest = 0;
+  async function _refreshProfileGameLists() {
+    const request = ++profileGameStatusRequest;
+    try {
+      const games = await window.CottageDB.getUserGameStatuses(String(user.id));
+      if (!panel.isConnected || request !== profileGameStatusRequest) return;
+      _boardData.likedGames = games.filter(game => game.liked);
+      _boardData.curiousGames = games.filter(game => game.curious);
+      _boardData.playedGames = games.filter(game => game.played);
+      _syncTasteCard();
+      const gamesRoot = document.querySelector('#profileSubSheet .profile-status-games');
+      if (!gamesRoot) return;
+      const expanded = [...gamesRoot.querySelectorAll('[data-taste-list][aria-expanded="true"]')].map(button => button.dataset.tasteList);
+      const active = document.activeElement;
+      const activeList = active?.dataset.tasteList || active?.closest('.taste-game-list')?.id;
+      gamesRoot.innerHTML = _buildProfileGameLists(_boardData);
+      for (const id of expanded) gamesRoot.querySelector(`[data-taste-list="${id}"]`)?.click();
+      if (activeList) gamesRoot.querySelector(`[data-taste-list="${activeList}"]`)?.focus({ preventScroll: true });
+    } catch (error) { console.error('[profile game status]', error); }
   }
 
   const _profileGameName = game => {
@@ -2845,9 +2797,6 @@ const introVoucherCardHtml = _introVoucher
 
   // 내 프로필 보드 정본: 최신 데이터 전체를 3단 게임 취향까지 읽기 전용으로 보여준다.
   function _buildProfileBoardInnerHtml(d) {
-    const _ruleSet = _makeRuleSet(d);
-    const likedGames = d.likedGames || [];
-    const curiousGames = d.curiousGames || [];
     const _gameRangeNames = values => (values || []).includes('any')
       ? _INTRO_GAME_TYPE_LABELS.any
       : _introLabels(values, _INTRO_GAME_TYPE_LABELS);
@@ -2918,14 +2867,7 @@ const introVoucherCardHtml = _introVoucher
         <p class="profile-experience-hint">실제로 플레이해본 범위를 보여줘요.</p>
       </div>
       </div>
-    <div class="taste-game-section profile-taste-games-section">
-      <div class="profile-taste-subtitle profile-taste-games-header"><span>❤️ 좋아하는 게임 <span class="taste-count" id="tastelikedCount">${likedGames.length}개</span></span> ${_ro('<button class="taste-add-btn taste-add-btn--inline" id="tastelikedAddBtn" type="button">+ 게임 추가</button>')}${likedGames.length > 5 ? '<button class="taste-more-btn" data-taste-list="tastelikedList" type="button">전체보기 ▼</button>' : ''}</div>
-      <div class="taste-game-list" id="tastelikedList">${_buildTasteGameItems(likedGames, _ruleSet)}</div>
-    </div>
-    <div class="taste-game-section">
-      <div class="profile-taste-subtitle profile-taste-games-header"><span>👀 해보고 싶은 게임 <span class="taste-count" id="tastecuriousCount">${curiousGames.length}개</span></span> ${_ro('<button class="taste-add-btn taste-add-btn--inline" id="tastecuriousAddBtn" type="button">+ 게임 추가</button>')}${curiousGames.length > 5 ? '<button class="taste-more-btn" data-taste-list="tastecuriousList" type="button">전체보기 ▼</button>' : ''}</div>
-      <div class="taste-game-list" id="tastecuriousList">${_buildTasteGameItems(curiousGames, _ruleSet)}</div>
-    </div>
+    <div class="profile-status-games">${_buildProfileGameLists(d)}</div>
     </section>
     <div class="profile-board-action-row">
       ${_ro(`<button class="profile-board-edit-link" data-board-frame-src="/pages/club/club-intro.html?embed=1&wizard=1#embed=1&wizard=1" data-board-frame-title="${d.questionnaireCompletedAt ? '프로필 수정' : '프로필 작성'}" data-board-frame-wizard="true" data-board-frame-wizard-presentation="parent-surface" type="button">${d.questionnaireCompletedAt ? '프로필 수정' : '프로필 작성'}</button>`)}
@@ -3515,7 +3457,7 @@ const introVoucherCardHtml = _introVoucher
           _syncTasteCard(); // 다른 기기·탭에서 바뀐 값도 카드에 반영(재조회한 값이 곧 진실)
           subBody.innerHTML = _buildProfileBoardInnerHtml(d);
           _bindProfileBoardSubsheet(subBody, {
-            user, readOnly, panel, _emitLikesChanged, allBioSuggestions, _BIO_PREDEFINED, _ruleSet: _makeRuleSet(d),
+            user, readOnly, panel, allBioSuggestions, _BIO_PREDEFINED,
             onBioSaved: (newBio) => { _boardData.bio = newBio; _syncTasteCard(); },
             hardestGames: d.hardestGames || [],
             resolveGameName: _profileGameName,
@@ -3556,7 +3498,7 @@ const introVoucherCardHtml = _introVoucher
           _syncTasteCard(); // 모임보드도 같은 소스(_boardData)를 쓴다 → 취향 카드 함께 최신화
           subBody.innerHTML = _buildMeetingInnerHtml(d);
           _bindMeetingSubsheet(subBody, {
-              user, readOnly, body, _ro, _emitLikesChanged, _getGameKeyById, _ruleSet: _makeRuleSet(d), _meeting: d,
+              user, readOnly, body, _ro, _getGameKeyById, _ruleSet: _makeRuleSet(d), _meeting: d,
               getPendingScroll: () => _pendingMeetingScrollTop, setPendingScroll: v => { _pendingMeetingScrollTop = v; },
             setTasteScrollTo: v => { _pendingTasteScrollTo = v; }, focusDate,
             backTo, // 상세팝업 뒤로가기 체인용(2026-08-09) — 이 패널 자신이 들어온 backTo를 그대로 물려준다
@@ -3573,27 +3515,16 @@ const introVoucherCardHtml = _introVoucher
   body.querySelector('.profile-panel-title-name')?.addEventListener('click', () => { _trackPvOnce('my-board-growth'); _openSubSheet('수집 보드', _collectionBoardInnerHtml, subBody => _afterCollectionBoardRender(subBody, false, true, readOnly)); });
   body.querySelector('.profile-growth-link')?.addEventListener('click', () => { _trackPvOnce('my-board-growth'); _openSubSheet('수집 보드', _collectionBoardInnerHtml, subBody => _afterCollectionBoardRender(subBody, false, false, readOnly)); });
 
-  // ── 취향 카드 요약 동기화 (좋아요/궁금해요가 어디서 바뀌든 한 곳에서 받는다) ──
-  // 게임시트·취향보드·모임보드가 모두 'cottage-likes-changed'를 쏘므로, 발생 지점마다
-  // 카드를 고치지 않고 여기서 _boardData를 갱신하고 카드를 다시 그린다.
-  // 읽기전용(남의 보드)에서는 내 좋아요 변경이 남의 카드에 반영되면 안 되므로 등록하지 않는다.
-  if (!readOnly) {
-    if (window.__panelLikesHandler) window.removeEventListener('cottage-likes-changed', window.__panelLikesHandler);
-    const _onPanelLikesChanged = (e) => {
-      if (!body.isConnected) { window.removeEventListener('cottage-likes-changed', _onPanelLikesChanged); return; }
-      const { table, gameId, customName, added } = e.detail || {};
-      const list = table === 'game_likes' ? _boardData.likedGames
-        : table === 'game_curious' ? _boardData.curiousGames : null;
-      if (!list) return;
-      const idx = list.findIndex(g => (gameId ? String(g.game_id) === String(gameId) : (!g.game_id && g.custom_name === customName)));
-      // 모임보드 박스모달은 자기 배열(=_boardData)을 이미 고친 뒤 쏜다 → 중복 반영되지 않게 멱등으로
-      if (added) { if (idx < 0) list.push({ game_id: gameId || null, custom_name: customName || null }); }
-      else if (idx >= 0) list.splice(idx, 1);
-      _syncTasteCard();
-    };
-    window.__panelLikesHandler = _onPanelLikesChanged;
-    window.addEventListener('cottage-likes-changed', _onPanelLikesChanged);
-  }
+  const profileStatusEvent = 'cottage-game-status-changed';
+  panel._onGameStatusChange = ({ detail }) => {
+    if (!panel.isConnected) {
+      window.removeEventListener(profileStatusEvent, panel._onGameStatusChange);
+      return;
+    }
+    if (detail.reason === 'reaction' && detail.userId !== String(user.id)) return;
+    void _refreshProfileGameLists();
+  };
+  window.addEventListener(profileStatusEvent, panel._onGameStatusChange);
 
   if (autoSubsheet) {
     body.querySelector(`[data-subsheet="${autoSubsheet}"]`)?.click();

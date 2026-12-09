@@ -16,12 +16,19 @@
   <script>
     (async function () {
       const queryParams = new URLSearchParams(window.location.search);
-      const returnUrl = sessionStorage.getItem('kakao_login_return') || '/index.html';
+      const returnTarget = new URL(sessionStorage.getItem('kakao_login_return') || '/index.html', location.origin);
+      const returnUrl = returnTarget.origin === location.origin ? returnTarget.href : '/index.html';
+      const expectedState = sessionStorage.getItem('kakao_login_state');
+      sessionStorage.removeItem('kakao_login_state');
       sessionStorage.removeItem('kakao_login_return');
 
       const code = queryParams.get('code');
 
       if (code) {
+        if (!expectedState || queryParams.get('state') !== expectedState) {
+          document.querySelector('p').textContent = '로그인 요청이 만료됐어요. 이전 화면에서 다시 로그인해주세요.';
+          return;
+        }
         // Kakao SDK v2: authorize()로 받은 code를 REST API로 교환
         try {
           const res = await fetch('https://kauth.kakao.com/oauth/token', {
@@ -38,13 +45,14 @@
           const accessToken = tokenData.access_token;
 
           if (!accessToken) {
-            console.error('kakao token error', tokenData);
+            console.error('kakao token error', res.status);
             document.querySelector('p').textContent = '로그인 오류: ' + (tokenData.error_description || tokenData.error || '알 수 없음');
             return;
           }
           const userRes = await fetch('https://kapi.kakao.com/v2/user/me', {
             headers: { 'Authorization': 'Bearer ' + accessToken },
           });
+          if (!userRes.ok) throw new Error('kakao_user_request');
           const data = await userRes.json();
           const profile = data.kakao_account?.profile || {};
           const userId = String(data.id);
@@ -83,6 +91,14 @@
             profileImage: customPhoto || dbPhoto || kakaoImg,
             kakaoProfileImage: kakaoImg,
           };
+          try {
+            const session = await fetch('/api/game-status', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'session', token: accessToken }),
+              signal: AbortSignal.timeout(9000),
+            });
+            if (!session.ok) console.warn('[game-status] session unavailable', session.status);
+          } catch (error) { console.warn('[game-status] session unavailable', error.name); }
           localStorage.setItem('kakao_user', JSON.stringify(user));
         } catch (e) {
           console.error('kakao auth error', e);

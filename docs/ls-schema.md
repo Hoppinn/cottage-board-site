@@ -68,3 +68,8 @@
 `cottage_sess_{uid}` 키가 없으면 `_migrate(uid)` 자동 실행:
 - 레거시 키 6개(`cottage_last_visit_date_*`, `cottage_prev_visit_date_*`, `cottage_last_seen_dt_*`, `cottage_prev_seen_dt_*`, `cottage_time_sec_*`, `cottage_visit_count_*`) 읽어 새 형식으로 통합 후 원본 삭제
 - `cottage_profile_visited_{uid}_*` 키도 읽어 lastVisitDate 설정 후 삭제
+
+
+### 게임 상태 저장 세션
+
+카카오 로그인 왕복에 `sessionStorage.kakao_login_state`를 일회성으로 사용하고 콜백에서 제거한다. `__Host-cottage_game_session`은 서버에서만 읽는 서명 쿠키다. 카카오 앱과 회원 ID를 확인한 뒤 발급하며 30일 만료 또는 사이트 로그아웃 때 삭제된다. 기존 카카오 표시 정보는 `kakao_user`를 사용한다.
