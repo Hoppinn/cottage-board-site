@@ -251,10 +251,12 @@
     if (!embedded && !document.body.classList.contains('embed-mode')) window.renderCrossBackLink?.();
     const hashParams = new URLSearchParams(location.hash.slice(1));
     const recordParam = params.get('record') ?? hashParams.get('record');
+    const meetingDate = params.get('meetingDate');
+    focusedMeetingDate = recordParam === null && /^\d{4}-\d{2}-\d{2}$/.test(meetingDate || '') ? meetingDate : '';
     recordTargetRequested = recordParam !== null;
     alignHomeRecord = embedded && hashParams.get('align') === 'home';
     focusedRecordId = /^\d+$/.test(recordParam || '') ? recordParam : '';
-    const startInput = !recordTargetRequested && (params.get('tab') === 'input' || hashParams.get('tab') === 'input');
+    const startInput = !recordTargetRequested && !focusedMeetingDate && (params.get('tab') === 'input' || hashParams.get('tab') === 'input');
     if (startInput && params.get('from') === 'club-history') inputGroupName = window.clubPlayGroup;
     // ① embed는 홈의 프리로드(사용자가 연 적 없음)라 제외 — 열릴 땐 ③으로 잡힌다
     if (startInput && !embedded) trackRecordStart();
@@ -595,6 +597,8 @@
   let recordsData = null;
   let currentView = 'date';
   let focusedRecordId = '';
+  let focusedMeetingDate = '';
+  let linkedMeetingRecordIds = new Set();
   let recordTargetRequested = false;
   let recordTargetShown = false;
   let alignHomeRecord = false;
@@ -670,6 +674,7 @@
       ]);
       if (load !== latestRecordsLoad) return;
       // 기록과 게임평을 함께 반영해 겹친 새로고침에서 댓글이 섞이지 않게 한다.
+      const meetingRecords = loadLinkedMeetingRecordIds(_recs, focusedMeetingDate);
       const commentsByRecord = new Map();
       try {
         const _recIds = (_recs || []).map(r => r.id).filter(id => id != null);
@@ -680,8 +685,10 @@
           commentsByRecord.get(k).push(c);
         }
       } catch (e) { console.error('[loadRecords:recordComments]', e); }
+      const meetingRecordIds = await meetingRecords;
       if (load !== latestRecordsLoad) return;
       recordsData = _recs;
+      linkedMeetingRecordIds = meetingRecordIds;
       _profileNickMap = buildPlayParticipantNickMap(_profiles);
       _recordCommentsMap = commentsByRecord;
     } catch (err) {
@@ -690,6 +697,34 @@
       recordsData = null;
       panel.innerHTML = '<p class="pr-empty">불러오기 실패</p>';
     }
+  }
+
+  async function loadLinkedMeetingRecordIds(records, meetingDate) {
+    const ids = new Set();
+    const db = window._cottageSupabaseDb;
+    if (!meetingDate || !db) return ids;
+    // Only undated plays can take their date from a confirmed meeting link.
+    const candidates = records.filter(record => !record.played_at).map(record => record.id);
+    try {
+      for (let offset = 0; offset < candidates.length; offset += 100) {
+        const { data, error } = await db.from('play_meeting_records')
+          .select('record_id, session:play_meeting_sessions(meeting_date)')
+          .in('record_id', candidates.slice(offset, offset + 100));
+        if (error) {
+          if (!['42P01', 'PGRST205'].includes(error.code)) console.error('[loadRecords:meetingDate]', error);
+          break;
+        }
+        for (const link of data || []) {
+          if (link.session?.meeting_date === meetingDate) ids.add(String(link.record_id));
+        }
+      }
+    } catch (error) { console.error('[loadRecords:meetingDate]', error); }
+    return ids;
+  }
+
+  function dateForRecordBoard(record) {
+    if (focusedMeetingDate && linkedMeetingRecordIds.has(String(record.id))) return focusedMeetingDate;
+    return window.CottageDB.playRecordSortDate(record);
   }
 
   // 게임(기록)시트 ⋯메뉴(사진/게임평/세션참여)로 기록이 바뀌면 game-sheet.js가 이 훅을 호출 →
@@ -1079,10 +1114,14 @@
     </div>`;
 
     const targetRecord = recordTargetRequested && data?.find(record => String(record.id) === focusedRecordId);
+    const targetDate = currentView === 'date' && focusedMeetingDate &&
+      data?.some(record => dateForRecordBoard(record) === focusedMeetingDate) ? focusedMeetingDate : '';
     const missingTarget = recordTargetRequested && !targetRecord
-      ? '<p class="pr-empty">해당 플레이 기록을 찾을 수 없어요.</p>' : '';
-    const initialDate = targetRecord && !recordTargetShown
-      ? window.CottageDB.playRecordSortDate(targetRecord) || '?' : '';
+      ? '<p class="pr-empty">해당 플레이 기록을 찾을 수 없어요.</p>'
+      : focusedMeetingDate && currentView === 'date' && !targetDate
+        ? '<p class="pr-empty">해당 날짜의 플레이 기록을 찾을 수 없어요.</p>' : '';
+    const initialDate = recordTargetShown ? '' : targetDate ||
+      (targetRecord ? window.CottageDB.playRecordSortDate(targetRecord) || '?' : '');
     const contentHtml = currentView === 'date'
       ? renderDateView(data, user, initialDate)
       : currentView === 'group' ? renderGroupView(data, user) : renderGameView(data, user);
@@ -1098,11 +1137,20 @@
       if (!onlyMyRecords && !window.getKakaoUser?.()) { window.requireLogin?.(() => {}); return; }
       onlyMyRecords = !onlyMyRecords;
       recordTargetRequested = false;
+      focusedMeetingDate = '';
       alignHomeRecord = false;
       renderRecords(recordsData);
       panel.querySelector('.pr-my-records')?.focus({ preventScroll: true });
     });
-    let homeAnchor;
+    let initialAnchor;
+    if (targetDate) {
+      const dateCard = panel.querySelector('.pr-sub-session[data-date="' + targetDate + '"]');
+      dateCard?.classList.add('is-record-target-date');
+      if (dateCard && !recordTargetShown) {
+        recordTargetShown = true;
+        initialAnchor = dateCard.querySelector('.pr-sub-hd');
+      }
+    }
     if (targetRecord) {
       const target = panel.querySelector(`.pr-rec-row[data-id="${focusedRecordId}"]`);
       if (target) {
@@ -1127,7 +1175,7 @@
           recordTargetShown = true;
           if (alignHomeRecord) {
             const date = target.closest('.pr-sub-session');
-            homeAnchor = date.querySelector('.pr-rec-row') === target
+            initialAnchor = date.querySelector('.pr-rec-row') === target
               ? date.querySelector('.pr-sub-hd') : highlightedStart || target;
           } else {
             const scrollTarget = firstInMeeting ? card : target;
@@ -1476,10 +1524,10 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     // 전체 리로드(refreshPlayRecordsBoard) 경로: 지웠던 펼침·스크롤을 복원(동기 편집 경로와 같은 헬퍼)
     if (_restoreState) _restoreViewState(panel, _restoreState._openSess, _restoreState._openSub, _restoreState._sy, _restoreState._openMonth);
     if (currentView === 'game') bindRecordedGameNavigation(panel);
-    else if (homeAnchor) {
+    else if (initialAnchor) {
       return Promise.allSettled([identityReady, document.fonts?.ready]).then(() => {
-        if (!homeAnchor.isConnected) return;
-        panel._stopDateNavigation = bindBoardDateNavigation(panel, currentView, homeAnchor);
+        if (!initialAnchor.isConnected) return;
+        panel._stopDateNavigation = bindBoardDateNavigation(panel, currentView, initialAnchor);
       });
     } else panel._stopDateNavigation = bindBoardDateNavigation(panel, currentView);
   }
@@ -1696,7 +1744,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     // year/month → date → group_name → records[]
     const months = new Map();
     for (const r of data) {
-      const d = r.played_at || r.created_at?.slice(0, 10) || '?';
+      const d = dateForRecordBoard(r) || '?';
       const ym = d.length >= 7 ? d.slice(0, 7) : '?';
       const g = r.group_name || '';
       if (!months.has(ym)) months.set(ym, new Map());

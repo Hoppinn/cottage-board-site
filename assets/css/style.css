@@ -5143,13 +5143,20 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   border-color: #e6c7bd;
   background: #faf0ec;
 }
+.meeting-date-open {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.meeting-date-open:hover { background: #f7e7e1; }
+.meeting-date-open:focus-visible { outline: 2px solid var(--mb-past-text); outline-offset: 2px; }
+.meeting-date-open .mb-past-play-count::after { content: '›'; margin-inline-start: 6px; }
 .mb-date-card--past :is(.mb-date-card-main strong, .mb-past-play-count) { color: var(--mb-past-text); }
 .mb-date-card--past .mb-past-group { background: #f1dfd7; color: var(--mb-past-text); overflow-wrap: anywhere; }
 .mb-date-card--past .mb-date-games { margin-top: 5px; }
 .mb-past-games { margin: 0; padding: 0; }
-.profile-activity-list .mb-past-games > li { display: block; }
+.profile-activity-list .mb-past-games > li { align-items: center; gap: 8px; }
 .mb-past-games .taste-game-item { box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; }
-.mb-past-games .taste-game-item::after { content: '›'; margin-left: auto; color: var(--mb-past-text); }
 .mb-past-games .mb-past-game-copy { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .mb-past-games .taste-game-name { color: var(--text); font-size: 13px; font-weight: 600; }
 .mb-past-games .mb-past-game-meta { color: var(--muted); font-size: 11px; line-height: 1.4; }
@@ -10359,6 +10366,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .notif-inline-link.notif-record-link { display: inline-block; white-space: normal; }
 .notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
 .pr-group-card.is-record-target-card,
+.pr-sub-session.is-open.is-record-target-date,
 .pr-record-target-start,
 .pr-rec-row.is-record-target {
   outline: 2px solid #b48161;

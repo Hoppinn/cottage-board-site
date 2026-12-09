@@ -154,7 +154,7 @@
       return;
     }
     const link = event.target.closest('a[href]');
-    if (!link) return;
+    if (!link || link.matches('.meeting-date-open')) return;
     const href = link.getAttribute('href');
     if (href.startsWith('?')) {
       event.preventDefault();

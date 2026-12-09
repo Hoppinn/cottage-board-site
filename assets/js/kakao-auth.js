@@ -1390,6 +1390,19 @@ function _bindMeetingSubsheet(subBody, ctx) {
             });
           }
 
+          subBody.querySelectorAll('.meeting-date-open').forEach(link => {
+            link.addEventListener('click', event => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              const url = new URL(link.href);
+              url.searchParams.set('embed', '1');
+              _openBoardFrameModal({
+                src: url.pathname + url.search,
+                title: '플레이 기록',
+                source: link,
+              });
+            });
+          });
           subBody.querySelectorAll('.meeting-record-open').forEach(button => {
             button.addEventListener('click', () => {
               const params = new URLSearchParams({ embed: '1', record: button.dataset.recordId });
@@ -2705,8 +2718,10 @@ const introVoucherCardHtml = _introVoucher
     const dateLabel = `${date.getMonth() + 1}/${date.getDate()}(${'일월화수목금토'[date.getDay()]})`;
     const sessionLabel = [meeting.starts_at?.slice(0, 5), meeting.session_label].filter(Boolean).join(' · ');
     const context = [meeting.group_name, sessionLabel].filter(Boolean).join(' · ');
+    const href = `/pages/game/game-reviews.html?meetingDate=${encodeURIComponent(meeting.meeting_date)}`;
     return `<li class="meeting-play-session">
-      <article class="mb-date-card mb-date-card--past">
+      <a class="mb-date-card mb-date-card--past meeting-date-open" href="${href}" aria-haspopup="dialog"
+        aria-label="${escH(`${dateLabel} ${context} 날짜 전체 기록 보기`)}">
         <div class="mb-date-card-head">
           <span class="mb-date-card-main"><strong><time datetime="${escH(meeting.meeting_date)}" title="${escH(fmt(date))}">${escH(dateLabel)}</time></strong></span>
           <span class="mb-past-play-count">${meeting.plays.length}판</span>
@@ -2718,17 +2733,17 @@ const introVoucherCardHtml = _introVoucher
             const people = (play.player_names || '').split(',').map(name => name.trim()).filter(Boolean);
             const participants = [play.player_count ? `${play.player_count}명` : '', people.join(' ')].filter(Boolean).join(' · ');
             const usedRegistrationDate = !play.played_at && !_confirmedMeetingFor(play);
-            return `<li><button class="taste-game-item taste-game-item--clickable meeting-record-open" type="button" data-record-id="${escH(play.id)}" aria-haspopup="dialog">
+            return `<li class="taste-game-item">
               <img class="taste-game-thumb" src="${escH(thumbnail || '/assets/images/main/hero.png')}" width="24" height="24" loading="lazy" alt="">
               <span class="mb-past-game-copy">
                 <span class="taste-game-name">${escH(getGameName(play.game_id) || '플레이 기록')}</span>
                 ${participants ? `<span class="mb-past-game-meta">${escH(participants)}</span>` : ''}
                 ${usedRegistrationDate ? '<span class="mb-past-game-meta">등록일 기준</span>' : ''}
               </span>
-            </button></li>`;
+            </li>`;
           }).join('')}</ul>
         </div>
-      </article>
+      </a>
     </li>`;
   };
   const _recentPlayItemHtml = r => {
@@ -2754,7 +2769,7 @@ const introVoucherCardHtml = _introVoucher
     <section class="meeting-board-section meeting-recent-section">
       <div class="profile-activity-group meeting-recent-cards">
         <div class="taste-section-label meeting-recent-header">최근 참여${_recentMeetingRows.length ? ` · ${_recentMeetingRows.length}회` : ''}</div>
-        ${_recentMeetingRows.length ? CottageProfilePanel.openActivityList(CottageProfilePanel.buildActivityList(_recentMeetingRows, _recentMeetingHtml)) : ''}
+        ${_recentMeetingRows.length ? CottageProfilePanel.openActivityList(CottageProfilePanel.buildActivityList(_recentMeetingRows, _recentMeetingHtml, 3)) : ''}
         ${!_recentMeetingRows.length ? CottageProfilePanel.emptyActivityList('아직 모임 참여 기록이 없어요') : ''}
       </div>
       ${_playsWithoutMeetingInfo.length ? `<div class="profile-activity-group">
