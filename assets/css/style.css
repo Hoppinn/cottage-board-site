@@ -1664,12 +1664,6 @@ body.recommend-page main{
   display:none;
 }
 
-#recTabFilter .recommend-start,
-#recTabFilter .recommend-results-title{
-  max-width:684px;
-  margin:0 auto 10px;
-  text-align:center;
-}
 #recTabFilter .recommend-start h3,
 #recTabFilter .recommend-results-title{
   color:#5a3418;
@@ -1696,6 +1690,7 @@ body.recommend-page main{
   color:#655543;
   box-shadow:none;
 }
+#recTabFilter [data-toggle-filter="players"],
 #recTabFilter [data-toggle-filter="level"]{
   flex-direction:column;
   gap:2px;
@@ -1712,6 +1707,11 @@ body.recommend-page main{
   color:#57371f;
   font-weight:750;
 }
+#recTabFilter .recommend-player-value{
+  min-block-size:1lh;
+  font-size:11px;
+  font-weight:600;
+}
 #recTabFilter .recommend-results{
   display:flow-root;
   min-block-size:320px;
@@ -1719,7 +1719,12 @@ body.recommend-page main{
 @media(min-width:720px){
   #recTabFilter .recommend-results{ min-block-size:420px; }
 }
-#recTabFilter .recommend-results-title{ margin:14px auto 0; }
+#recTabFilter .recommend-start,
+#recTabFilter .recommend-results-title{
+  max-width:684px;
+  margin:14px auto 0;
+  text-align:center;
+}
 #recTabFilter #gameScroll[hidden]{ display:none; }
 #recTabFilter #recommendDifficultyTools{
   margin:8px 0 0;

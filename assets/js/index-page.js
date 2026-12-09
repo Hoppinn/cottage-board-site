@@ -812,7 +812,8 @@ function updateRecommendFilterText(openGroups = new Set()){
       <div class="recommend-steps-row">
         <div class="recommend-step" data-filter-group="players">
           <button class="recommend-step-head${playerValue ? ' is-selected' : ''}" type="button" data-toggle-filter="players" aria-controls="recommendPlayers">
-            ${playerValue ? playerTextMap[playerValue] : '인원'} ▾
+            인원 ▾
+            <small class="recommend-player-value">${playerTextMap[playerValue] || ''}</small>
           </button>
         </div>
         <div class="recommend-step" data-filter-group="level">

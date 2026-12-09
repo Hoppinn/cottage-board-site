@@ -565,7 +565,16 @@ async function verifyRecommendationSheets(context) {
   const recommendStart = page.getByRole('heading', { name: '몇 명이서 플레이하나요?' });
   const resultsTitle = page.locator('#recommendResultsTitle');
   const results = page.locator('#recTabFilter .recommend-results');
+  const filterButtons = page.locator('#recommendFilter [data-toggle-filter]');
+  const filterPositions = () => filterButtons.evaluateAll(buttons => buttons.map(button => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return { x, y: y + window.scrollY, width, height };
+  }));
   await recommendStart.waitFor();
+  const initialFilterPositions = await filterPositions();
+  assert.ok(await recommendStart.evaluate(heading =>
+    heading.getBoundingClientRect().top > document.querySelector('#recommendFilter').getBoundingClientRect().bottom));
+  assert.equal((await playerPicker.innerText()).trim(), '인원 ▾');
   assert.ok(!(await page.locator('#gameScroll').isVisible()));
   const reservedHeight = (await results.boundingBox()).height;
   assert.equal(await playerPicker.getAttribute('aria-expanded'), 'false');
@@ -606,6 +615,8 @@ async function verifyRecommendationSheets(context) {
   await recommendStart.waitFor({ state: 'hidden' });
   assert.equal(await playerPicker.getAttribute('aria-expanded'), 'false');
   assert.equal(await resultsTitle.innerText(), '2인 추천 게임');
+  assert.equal((await playerPicker.innerText()).trim(), '인원 ▾\n2인');
+  assert.deepEqual(await filterPositions(), initialFilterPositions);
   assert.ok(Math.abs((await results.boundingBox()).height - reservedHeight) <= 8);
   const cards = page.locator('#gameScroll .game-card');
   const resultKeys = await keysOf(cards);
