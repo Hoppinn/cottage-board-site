@@ -545,7 +545,7 @@ async function verifyRecommendationSheets(context) {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
 
-  const catalogLink = page.getByRole('link', { name: /전체 게임에서 필터로 보기/ });
+  const catalogLink = page.getByRole('link', { name: '전체 게임 보기', exact: true });
   const catalogUrl = new URL(await catalogLink.getAttribute('href'), origin);
   assert.equal(catalogUrl.pathname, '/pages/game/owned-games.html');
   assert.equal(catalogUrl.searchParams.get('filters'), '1');
@@ -557,10 +557,10 @@ async function verifyRecommendationSheets(context) {
   const defaultViewport = page.viewportSize();
   for (const width of [320, 360, 390, 1280]) {
     await page.setViewportSize({ width, height: defaultViewport.height });
-    const bannerCopy = await page.locator('.recommend-header-sub').boundingBox();
+    const bannerTitle = await page.locator('#recommendTitle').boundingBox();
     const cta = await catalogLink.boundingBox();
     const banner = await page.locator('#recommend .recommend-header').boundingBox();
-    assert.ok(cta.y >= bannerCopy.y + bannerCopy.height, `banner copy overlaps at ${width}px`);
+    assert.ok(cta.y + cta.height <= bannerTitle.y, `banner title overlaps at ${width}px`);
     assert.ok(cta.height >= 44 && cta.x + cta.width < banner.x + banner.width);
   }
   await page.setViewportSize(defaultViewport);
@@ -841,11 +841,11 @@ async function main() {
     const types = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png' };
     await context.route('**/*', async request => {
       const url = new URL(request.request().url());
-      const focusedRecordFrame = url.pathname === '/pages/game/game-reviews.html' &&
-        url.searchParams.get('embed') === '1' && url.searchParams.has('record');
+      const recordFrame = url.pathname === '/pages/game/game-reviews.html' &&
+        url.searchParams.get('embed') === '1';
       const recommendationFrame = url.pathname === '/index.html' &&
         url.searchParams.get('stackKind') === 'recommend-all';
-      if (url.origin === origin && (url.pathname === '/_record-test' || focusedRecordFrame || recommendationFrame)) {
+      if (url.origin === origin && (url.pathname === '/_record-test' || recordFrame || recommendationFrame)) {
         if (recommendationFrame) url.searchParams.set('view', 'home');
         const response = await render('/_record-test' + url.search);
         if (url.searchParams.get('view') === 'home') {
@@ -855,7 +855,7 @@ async function main() {
         if (url.searchParams.get('asset') === 'record-demo-client.js') {
           response.body = response.body.replace('location.pathname !== route',
             "location.pathname !== route && location.pathname !== '/pages/game/game-reviews.html' && location.pathname !== '/index.html'");
-          if (testHomeIframe) response.body = response.body.replace(', #openRecordModalBtn', '');
+          if (testHomeIframe) response.body = response.body.replace(', #openRecordViewBtn, #openRecordModalBtn', '');
         }
         return request.fulfill(response);
       }
@@ -866,10 +866,7 @@ async function main() {
       if (url.origin === origin && /^\/(assets|game-system)\//.test(url.pathname)) {
         try {
           const file = process.cwd() + decodeURIComponent(url.pathname);
-          let body = await fs.readFile(file);
-          if (testHomeIframe && url.pathname === '/assets/js/index-page.js') {
-            body = body.toString().replaceAll('./pages/game/game-reviews.html?embed=1&tab=input', '/_record-test?embed=1&tab=input');
-          }
+          const body = await fs.readFile(file);
           return request.fulfill({ contentType: types[path.extname(file)] || 'application/octet-stream', body });
         } catch {
           return request.fulfill({ status: 404, body: '' });
@@ -888,7 +885,26 @@ async function main() {
     const page = await context.newPage();
     page.setDefaultTimeout(7000);
     page.on('dialog', dialog => dialog.accept());
+    let hubNavigations = 0;
+    page.on('framenavigated', frame => {
+      if (frame.parentFrame() && new URL(frame.url()).pathname === '/pages/game/game-reviews.html') ++hubNavigations;
+    });
+    testHomeIframe = true;
     await page.goto(route + '?view=home#recent-play');
+    const homeHub = page.frameLocator('#recordIframeFrame');
+    await homeHub.locator('#prPanelRecords .pr-rec-row').first().waitFor({ state: 'attached' });
+    const firstHubDocument = await homeHub.locator('body').evaluate(() => {
+      window.extraHubReads = 0;
+      const db = window.CottageDB;
+      for (const name of ['getAllPlayRecordsForHub', 'getRecordComments']) {
+        const original = db[name];
+        db[name] = (...args) => {
+          ++window.extraHubReads;
+          return original(...args);
+        };
+      }
+      return performance.timeOrigin;
+    });
     for (const [recordId, firstOfDate] of [[801, true], [802, false]]) {
       const preview = page.locator(`.rp-rich-card[data-record-id="${recordId}"]`);
       const dateLabel = preview.locator('.rp-rich-date');
@@ -928,8 +944,20 @@ async function main() {
       });
       assert.equal(position.first, firstOfDate, `record ${recordId}`);
       assert.ok(Math.abs(position.distance) <= 2, `record ${recordId} is ${position.distance}px below the tabs`);
+      assert.equal(await hub.locator('body').evaluate(() => performance.timeOrigin), firstHubDocument);
       await recordModal.locator('#recordIframeClose').click();
     }
+    assert.equal(hubNavigations, 1, 'record cards reuse the preloaded iframe');
+    await page.locator('#openRecordViewBtn').click();
+    await page.locator('#recordIframeModal.is-open #recordIframeFrame.is-ready').waitFor();
+    await homeHub.locator('#prPanelRecords.is-active .pr-rec-row:visible').first().waitFor();
+    assert.equal(await homeHub.locator('.is-record-target').count(), 0);
+    assert.equal(await homeHub.locator('body').evaluate(() => window.extraHubReads), 0, 'opening cached records does not repeat the hub queries');
+    await page.locator('#recordIframeClose').click();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('cottage-record-changed')));
+    await page.waitForFunction(() => document.getElementById('recordIframeFrame').contentWindow.extraHubReads >= 2);
+    assert.equal(hubNavigations, 1, 'record changes refresh the cache in the same document');
+    testHomeIframe = false;
 
     const card = page.locator('#recentPlayBody .pr-rec-row').first();
     await card.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));

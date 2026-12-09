@@ -177,20 +177,53 @@
   });
   setTimeout(tryInit, 1200);
 
-  // embedded modal: switch tab on demand from parent
-  window.addEventListener('message', e => {
-    if (e.data?.type === 'cottage-switch-tab' && e.data.tab && root) {
-      const tab = root.querySelector(`.pr-tab[data-tab="${e.data.tab}"]`);
-      if (tab && !tab.classList.contains('is-active')) tab.click();
-      else if (e.data.tab === 'input') {
-        trackRecordStart();  // ③ 이미 활성이라 click이 안 일어남
-        if (window.getKakaoUser?.()) refreshRecordedGames();
+  // 홈 모달은 미리 로드한 문서에 탭과 대상 판을 전달한다.
+  window.addEventListener('message', async e => {
+    if (window.parent === window || e.source !== window.parent || e.origin !== location.origin) return;
+    if (e.data?.type === 'cottage-hub-records-changed') {
+      window.refreshPlayRecordsBoard?.();
+    } else if (e.data?.type === 'cottage-switch-tab' && root) {
+      const { tab: view, recordId, requestId } = e.data;
+      if (view !== 'records' && view !== 'input') return;
+      const tab = root.querySelector(`.pr-tab[data-tab="${view}"]`);
+      if (!tab) return;
+      const specificRecord = view === 'records' && /^\d+$/.test(recordId || '');
+      const resetHomeTarget = alignHomeRecord;
+      if (specificRecord || resetHomeTarget) {
+        focusedRecordId = specificRecord ? recordId : '';
+        recordTargetRequested = specificRecord;
+        alignHomeRecord = specificRecord;
+        recordTargetShown = false;
+        currentView = 'date';
+        _pendingBoardState = null;
+        if (specificRecord && recordsData && !recordsData.some(row => String(row.id) === recordId)) {
+          invalidateRecordsCache();
+        }
+        if (!specificRecord) document.scrollingElement?.scrollTo({ top: 0, behavior: 'instant' });
       }
-      if (window.parent !== window) window.parent.postMessage({ type: 'cottage-hub-tab-ready', tab: e.data.tab }, '*');
+      const changedTab = activateHubTab(tab);
+      if (view === 'input') {
+        trackRecordStart();
+        if (window.getKakaoUser?.()) refreshRecordedGames();
+      } else if (specificRecord) {
+        await loadRecords();
+      } else if (changedTab || resetHomeTarget) {
+        void loadRecords();
+      }
+      window.parent.postMessage({ type: 'cottage-hub-tab-ready', tab: view, requestId }, location.origin);
     } else if (e.data?.type === 'cottage-close-lightbox') {
       document.querySelectorAll('.pr-lightbox').forEach(el => el.remove());
     }
   });
+
+  function activateHubTab(tab) {
+    if (tab.classList.contains('is-active')) return false;
+    root.querySelector('.pr-tab.is-active')?.classList.remove('is-active');
+    root.querySelector('.pr-panel.is-active')?.classList.remove('is-active');
+    tab.classList.add('is-active');
+    document.getElementById('prPanel' + cap(tab.dataset.tab)).classList.add('is-active');
+    return true;
+  }
 
   // ══════════════════════════════════════════════════════════════
   // HUB MODE (메인 플레이 기록 허브)
@@ -226,15 +259,11 @@
 
     root.querySelectorAll('.pr-tab').forEach(tab => {
       tab.addEventListener('click', () => {
-        if (tab.classList.contains('is-active')) {
+        if (!activateHubTab(tab)) {
           // iframe 자신의 스크롤 컨테이너만 처음으로 되돌린다. 입력값이나 탭 상태는 건드리지 않는다.
           if (embedded) document.scrollingElement?.scrollTo({ top: 0, behavior: 'smooth' });
           return;
         }
-        root.querySelectorAll('.pr-tab').forEach(t => t.classList.remove('is-active'));
-        root.querySelectorAll('.pr-panel').forEach(p => p.classList.remove('is-active'));
-        tab.classList.add('is-active');
-        document.getElementById('prPanel' + cap(tab.dataset.tab)).classList.add('is-active');
         if (tab.dataset.tab === 'records') loadRecords();
         if (tab.dataset.tab === 'input') {
           trackRecordStart();  // ②
@@ -246,9 +275,7 @@
     renderInputPanel();
     const loading = loadRecords();
     if (window.parent !== window) {
-      const notifyReady = () => window.parent.postMessage({
-        type: 'cottage-hub-ready', homeRecordId: alignHomeRecord ? focusedRecordId : '',
-      }, '*');
+      const notifyReady = () => window.parent.postMessage({ type: 'cottage-hub-ready' }, location.origin);
       if (alignHomeRecord) void loading.then(() => requestAnimationFrame(notifyReady));
       else notifyReady();
     }
@@ -518,7 +545,7 @@
       addRow();
       group.reset(inputGroupName);
       if (groupVal && !_prGroups.includes(groupVal)) _prGroups.push(groupVal);
-      recordsLoaded = false;
+      invalidateRecordsCache();
       const recTab = root.querySelector('[data-tab="records"]');
       if (recTab) recTab.click();
 
@@ -551,7 +578,7 @@
 
     // ── 기록 보기 탭 ─────────────────────────────────────────────
 
-  let recordsLoaded = false;
+  let recordsLoading = null;
   let recordsData = null;
   let currentView = 'date';
   let focusedRecordId = '';
@@ -576,6 +603,7 @@
   // 재렌더가 끝나는 renderRecords 끝에서 _restoreViewState로 되살린다(동기 편집 경로가 쓰는 것과 같은 헬퍼).
   let _pendingBoardState = null;
   let latestRecordsLoad = 0;
+  let latestRecordsRender = 0;
 
   async function loadHubRecords() {
     const db = window.CottageDB;
@@ -591,17 +619,37 @@
     }
   }
 
-  async function loadRecords() {
-    if (recordsLoaded && recordsData !== null) {
-      renderRecords(recordsData);
-      return;
-    }
-    recordsLoaded = true;
-    const load = ++latestRecordsLoad;
-    const panel = document.getElementById('prPanelRecords');
-    panel._stopDateNavigation?.();
-    panel.innerHTML = '<p class="pr-empty">불러오는 중...</p>';
+  function invalidateRecordsCache() {
+    ++latestRecordsLoad;
+    ++latestRecordsRender;
+    recordsLoading = null;
+    recordsData = null;
+  }
 
+  async function loadRecords() {
+    const render = ++latestRecordsRender;
+    if (recordsData === null && !recordsLoading) {
+      const load = ++latestRecordsLoad;
+      const panel = document.getElementById('prPanelRecords');
+      panel._stopDateNavigation?.();
+      panel.innerHTML = '<p class="pr-empty">불러오는 중...</p>';
+      recordsLoading = fetchRecords(load, panel).finally(() => {
+        if (load === latestRecordsLoad) recordsLoading = null;
+      });
+    }
+    await recordsLoading;
+    if (render !== latestRecordsRender || recordsData === null) return;
+    try {
+      await renderRecords(recordsData);
+    } catch (error) {
+      if (render !== latestRecordsRender) return;
+      console.error('[loadRecords:render]', error);
+      invalidateRecordsCache();
+      document.getElementById('prPanelRecords').innerHTML = '<p class="pr-empty">불러오기 실패</p>';
+    }
+  }
+
+  async function fetchRecords(load, panel) {
     try {
       const [_recs, _profiles] = await Promise.all([
         loadHubRecords(),
@@ -623,11 +671,9 @@
       recordsData = _recs;
       _profileNickMap = buildPlayParticipantNickMap(_profiles);
       _recordCommentsMap = commentsByRecord;
-      await renderRecords(recordsData);
     } catch (err) {
       if (load !== latestRecordsLoad) return;
       console.error(err);
-      recordsLoaded = false;
       recordsData = null;
       panel.innerHTML = '<p class="pr-empty">불러오기 실패</p>';
     }
@@ -640,8 +686,7 @@
     const active = panel?.classList.contains('is-active');
     // DOM을 "불러오는 중"으로 지우기 전에 펼침·스크롤을 캡처 → 재렌더 끝에서 복원(사진 추가 등 리로드 경로)
     if (active && recordsData !== null && !_pendingBoardState) _pendingBoardState = _saveViewState(panel);
-    recordsLoaded = false;
-    recordsData = null;
+    invalidateRecordsCache();
     if (active) loadRecords();
   };
 

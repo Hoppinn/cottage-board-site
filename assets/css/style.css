@@ -847,15 +847,14 @@ body.recommend-page main{
 .recommend-header--photo .recommend-catalog-link{
   position:absolute;
   inset-inline-end:12px;
-  bottom:10px;
-  display:grid;
-  grid-template-columns:minmax(0,1fr) auto;
+  top:10px;
+  display:inline-flex;
   align-items:center;
-  column-gap:10px;
+  gap:6px;
   min-height:44px;
   padding:6px 10px;
   border:1px solid var(--line);
-  border-radius:10px;
+  border-radius:8px;
   background:var(--paper);
   color:var(--green);
   text-align:start;
@@ -863,12 +862,11 @@ body.recommend-page main{
   text-decoration:none;
 }
 .recommend-catalog-link strong{font-size:13px;}
-.recommend-catalog-filters{grid-column:1;font-size:11px;color:var(--text-info);}
-.recommend-catalog-arrow{grid-area:1 / 2 / span 2;font-size:21px;line-height:1;}
+.recommend-catalog-arrow{font-size:18px;line-height:1;}
 .recommend-catalog-link:is(:hover,:active){background:var(--selected-pill-bg);}
 .recommend-catalog-link:focus-visible{outline:2px solid var(--paper);outline-offset:2px;}
 #recommend .recommend-header:has(.recommend-catalog-link){min-height:168px;}
-#recommend .recommend-header:has(.recommend-catalog-link) .recommend-title-group{margin-bottom:33px;}
+#recommend .recommend-header:has(.recommend-catalog-link) .recommend-title-group{margin-top:42px;}
 
 .recommend-header.recommend-header--photo{
   align-items:center;

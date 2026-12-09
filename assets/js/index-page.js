@@ -1607,8 +1607,9 @@ window.addEventListener('cottage-auth-changed', () => {
   if (!modal || (!openBtn && !openViewBtn)) return;
 
   let preloaded = false;
-  let pendingTab = null;
-  let pendingRecordId = '';
+  let pendingOpen = null;
+  let nextRequestId = 0;
+  let hubReady = false;
   let iframeLightboxOpen = false;
   // 활성 뷰 체류시간 추적(PLAN_active_view_tracking.md 3차) — 이 모달은 game-reviews.html을
   // embed=1 iframe으로 보여준다. localhost extensionless redirect가 query를 버릴 때도
@@ -1620,67 +1621,71 @@ window.addEventListener('cottage-auth-changed', () => {
   let _recordModalViewToken = null;
   let _recordModalViewActive = false;
 
-  function preloadIfLoggedIn() {
-  if (preloaded) return;
+  function isHubDocument() {
+    try {
+      return /\/game-reviews(?:\.html)?$/.test(frame.contentWindow?.location.pathname ?? '');
+    } catch {
+      return false;
+    }
+  }
+
+  function loadHub() {
     preloaded = true;
+    hubReady = false;
+    frame.classList.remove('is-ready');
     frame.src = './pages/game/game-reviews.html?embed=1&tab=input#embed=1&tab=input';
   }
-  window.addEventListener('kakao-auth-ready', preloadIfLoggedIn);
-  window.addEventListener('cottage-auth-changed', preloadIfLoggedIn);
+  function preloadHub() {
+    if (!preloaded) loadHub();
+  }
+  window.addEventListener('kakao-auth-ready', preloadHub);
+  window.addEventListener('cottage-auth-changed', preloadHub);
+  window.addEventListener('cottage-record-changed', () => {
+    if (isHubDocument()) frame.contentWindow?.postMessage({ type: 'cottage-hub-records-changed' }, '*');
+  });
+
+  function sendPendingOpen() {
+    frame.contentWindow?.postMessage({ type: 'cottage-switch-tab', ...pendingOpen }, '*');
+  }
+
+  function revealHub() {
+    frame.classList.add('is-ready');
+    if (loader) loader.style.display = 'none';
+  }
 
   function openModal(tab, recordId = '') {
-    pendingTab = tab;
-    pendingRecordId = recordId;
+    pendingOpen = { tab, recordId, requestId: ++nextRequestId };
     modal.setAttribute('aria-hidden', 'false');
     modal.classList.add('is-open');
     document.body.style.overflow = 'hidden';
     if (!_recordModalViewActive) { _recordModalViewActive = true; _recordModalViewToken = window.pushActiveView?.('game-reviews') ?? null; }
 
-    // 프리로드 iframe은 기본값이 input이다. records로 열 때 iframe을 먼저 노출하면
-    // input이 한 프레임 보인 뒤 탭이 바뀐다. 탭 전환 완료 신호 전까지 loader가 내용을 가린다.
+    // 로딩 중에는 직전에 본 탭이나 판이 비치지 않도록 가린다.
     if (loader) loader.style.display = 'flex';
-    if (recordId) {
-      frame.classList.remove('is-ready');
-      preloaded = true;
-      frame.src = `./pages/game/game-reviews.html?embed=1&record=${recordId}#embed=1&record=${recordId}&align=home`;
-    } else if (frame.classList.contains('is-ready')) {
-      frame.contentWindow?.postMessage({ type: 'cottage-switch-tab', tab }, '*');
-    } else {
-      if (!preloaded) preloadIfLoggedIn();
-    }
+    if (!preloaded || (hubReady && !isHubDocument())) loadHub();
+    else if (hubReady) sendPendingOpen();
   }
   function closeModal() {
+    if (!modal.classList.contains('is-open')) return;
     frame.contentWindow?.postMessage({ type: 'cottage-close-lightbox' }, '*');
     iframeLightboxOpen = false;
     modal.setAttribute('aria-hidden', 'true');
     modal.classList.remove('is-open');
     document.body.style.overflow = '';
-    pendingTab = null;
+    pendingOpen = null;
     if (_recordModalViewActive) { window.popActiveView?.(_recordModalViewToken); _recordModalViewActive = false; _recordModalViewToken = null; }
-    // 특정 판을 닫거나 iframe이 다른 페이지로 이동했으면 공통 프리로드 상태로 돌아간다.
-    const curPath = frame.contentWindow?.location?.pathname ?? '';
-    if (pendingRecordId || !/\/game-reviews(?:\.html)?$/.test(curPath)) {
-      pendingRecordId = '';
-      frame.classList.remove('is-ready');
-      frame.src = './pages/game/game-reviews.html?embed=1&tab=input#embed=1&tab=input';
-    }
+    if (hubReady && !isHubDocument()) loadHub();
   }
 
   window.addEventListener('message', e => {
-    if (e.source !== frame.contentWindow) return;
+    if (e.source !== frame.contentWindow || e.origin !== location.origin) return;
     if (e.data?.type === 'cottage-hub-ready') {
-      if ((e.data.homeRecordId || '') !== pendingRecordId) return;
-      if (pendingTab && !pendingRecordId) {
-        frame.contentWindow?.postMessage({ type: 'cottage-switch-tab', tab: pendingTab }, '*');
-      } else {
-        pendingTab = null;
-        frame.classList.add('is-ready');
-        if (loader) loader.style.display = 'none';
-      }
-    } else if (e.data?.type === 'cottage-hub-tab-ready' && e.data.tab === pendingTab) {
-      pendingTab = null;
-      frame.classList.add('is-ready');
-      if (loader) loader.style.display = 'none';
+      hubReady = true;
+      if (pendingOpen) sendPendingOpen();
+      else revealHub();
+    } else if (e.data?.type === 'cottage-hub-tab-ready' && pendingOpen && pendingOpen.requestId === e.data.requestId) {
+      pendingOpen = null;
+      revealHub();
     } else if (e.data?.type === 'cottage-lightbox-open') {
       iframeLightboxOpen = true;
       if (!modal._iframeLightboxViewToken) modal._iframeLightboxViewToken = window.pushActiveView?.(window.COTTAGE_ACTIVE_VIEWS?.['photo-lightbox']?.key);
