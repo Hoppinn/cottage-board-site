@@ -225,6 +225,8 @@ async function verifyNavigation(context) {
 
   const nextRecordedTitle = await datePanel.locator('.pr-game-card-name').nth(1).innerText();
   const recordedTop = await sheetPanel.locator('.game-sheet-scroll').evaluate(el => el.scrollTop);
+  const galleryPhotoWidth = await social.locator('.sheet-photo-grid .pr-rec-photo').first()
+    .evaluate(photo => photo.getBoundingClientRect().width);
   await nextGame.click();
   await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
   assert.equal(await sheetPanel.locator('.game-sheet-scroll').evaluate(el => el.scrollTop), 0);
@@ -237,6 +239,8 @@ async function verifyNavigation(context) {
   await incomingGame.waitFor({ state: 'attached' });
   assert.match(await incomingGame.textContent(), /페야의늪 기록/);
   assert.equal(await incomingGame.evaluate(panel => panel.scrollTop), recordedTop);
+  assert.equal(await incomingGame.locator('.sheet-photo-grid .pr-rec-photo').first()
+    .evaluate(photo => photo.getBoundingClientRect().width), galleryPhotoWidth);
   await touchEvent('touchMove', { ...gameContact, x: gameContact.x + 116 });
   await touchEvent('touchEnd');
   await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();

@@ -1331,7 +1331,7 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false, fromI
             <button class="sheet-comment-write-btn" data-game-id="${gameKey}" onclick="onOpenPhotoInput(this)" type="button" aria-expanded="false" aria-controls="sheetPhotoRecordPicker">📷 남기기</button>
           </div>
           <div id="sheetPhotoRecordPicker" class="sheet-review-record-picker" role="group" aria-label="사진을 남길 기록 선택" hidden></div>
-          <div id="sheetPhotosArea-${gameKey}"><span class="sheet-comments-empty">불러오는 중...</span></div>
+          <div class="sheet-record-photo-gallery" id="sheetPhotosArea-${gameKey}"><span class="sheet-comments-empty">불러오는 중...</span></div>
         </div>
       </div>
       <div class="sheet-comments-area">

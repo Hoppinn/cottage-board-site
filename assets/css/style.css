@@ -8089,7 +8089,7 @@ body.embed-mode #recommend{display:block !important;}
   justify-content:center;
   overflow:hidden;
 }
-.sheet-comments-area > [id^="sheetPhotosArea-"]{ padding:0 12px 12px; }
+.sheet-record-photo-gallery{ padding:0 12px 12px; }
 .guide-iframe-shell{
   position:relative;
   width:calc(100% - 20px);
@@ -8933,7 +8933,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 #prPanelRecords .pr-rec-photo-wrap .pr-rec-photo { height: 88px; }
 .sheet-play-record-photos .pr-rec-photo { height: 96px; }
 @media (max-width: 360px) {
-  .sheet-comments-area > [id^="sheetPhotosArea-"] { padding-inline: 6px; }
+  .sheet-record-photo-gallery { padding-inline: 6px; }
 }
 .pr-rec-photo.is-photo-unavailable { width: 106px; background: var(--bg); color: transparent; }
 .pr-rec-photo-item:has(> .is-photo-unavailable)::after {
