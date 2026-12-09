@@ -5049,6 +5049,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .taste-game-list{display:flex;flex-direction:column;gap:2px;margin-bottom:8px;}
 .taste-game-open { display: flex; flex: none; padding: 0; border: 0; border-radius: 5px; background: none; cursor: pointer; }
 .taste-game-open:hover { opacity: .75; }
+.profile-status-preview { margin: 20px 0 0; color: var(--muted); font-size: 12px; }
 .taste-game-item{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);}
 .taste-game-item:last-child{border-bottom:none;}
 .taste-game-item--clickable{cursor:pointer;}
@@ -10622,3 +10623,42 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .sheet-my-record-item > .pr-rec-review{margin:0 14px 10px;width:calc(100% - 28px);flex-basis:calc(100% - 28px);overflow-wrap:anywhere;}
 .sheet-my-record-item > .sheet-play-record-photos{padding:0 14px 12px;box-sizing:border-box;}
 .sheet-my-record-item > .sheet-rec-more-actions{margin:0 14px 8px;}
+
+/* Personal game status in browse and record lists */
+.game-card.game-card--played,
+.course-item-card.game-card--played,
+.owned-game-item.game-card--played,
+.pr-game-card.game-card--played,
+.pr-rec-row.game-card--played {
+  background: #e8eff2;
+}
+.pr-rec-row.game-card--played { border-radius: 8px; }
+.personal-game-badges {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-inline-start: 5px;
+  vertical-align: middle;
+}
+.personal-game-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.personal-game-badge--played {
+  padding: 1px 4px;
+  color: #2c4853;
+  background: #d9e6eb;
+}
+
+.guide-usage h2 { margin: 0 0 14px; font-size: clamp(20px, 3vw, 26px); }
+.guide-usage-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.guide-usage-grid section { padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--cream); }
+.guide-usage-grid h3 { margin: 0 0 8px; font-size: 16px; }
+.guide-usage-grid p { margin: 0 0 10px; line-height: 1.65; }
+.guide-usage-grid a { display: inline-block; margin: 3px 10px 0 0; color: var(--green); font-weight: 600; text-decoration: underline; }

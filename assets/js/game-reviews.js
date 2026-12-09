@@ -1899,7 +1899,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         const _gameCaption = window.escAttr(window.buildRecordCaption?.([r], getGameName) || '');
         const captionItem = _gameCaption ? `<button class="pr-rec-caption-action" data-caption="${_gameCaption}" type="button">📋 캡션 복사</button>` : '';
         const moreMenu = (likeItems || addItems || editItems || captionItem) ? `<div class="pr-rec-more"><button class="pr-rec-more-btn" type="button" title="더보기">···</button><div class="pr-rec-more-menu">${likeItems}${addItems}${editItems}${captionItem}</div></div>` : '';
-        return `<div class="pr-rec-row pr-rec-row--game" data-id="${r.id}" data-record='${JSON.stringify({gameId: r.game_id||'', nick: r.nickname||'', names: r.player_names||'', count: r.player_count||'', time: r.play_time_min||'', score: r.score_note||'', review: r.review_text||'', group: r.group_name||'', date: r.played_at||'', photo: r.photo_url||'', mine: !!showEdit})}'>
+        return `<div class="pr-rec-row pr-rec-row--game" data-personal-game="${escH(gameKey)}" data-id="${r.id}" data-record='${JSON.stringify({gameId: r.game_id||'', nick: r.nickname||'', names: r.player_names||'', count: r.player_count||'', time: r.play_time_min||'', score: r.score_note||'', review: r.review_text||'', group: r.group_name||'', date: r.played_at||'', photo: r.photo_url||'', mine: !!showEdit})}'>
           <div class="pr-rec-row-top">
             ${thumbHtml}
             <div class="pr-rec-main">

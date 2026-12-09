@@ -165,6 +165,7 @@ const CottageProfileBoard = (() => {
         <p class="profile-experience-hint">실제로 플레이해본 범위를 보여줘요.</p>
       </div>
       </div>
+    ${!readOnly && window.CottageDB?.isPreviewGameStatus?.() ? '<p class="profile-status-preview">미리보기에서 바꾼 상태는 이 브라우저에만 저장돼요.</p>' : ''}
     <div class="profile-status-games">${_buildProfileGameLists(d, readOnly)}</div>
     </section>
     <div class="profile-board-action-row">
