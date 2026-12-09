@@ -3428,9 +3428,9 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 }
 
 .sheet-en-title{
-  margin:0 0 10px;
+  margin:10px 0 8px;
   font-size:13px;
-  color:#4a4038;
+  color:var(--muted);
   font-weight:500;
   overflow:hidden;
   text-overflow:ellipsis;

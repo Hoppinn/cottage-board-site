@@ -805,6 +805,7 @@ async function verifyRecommendationSheets(context) {
   ['sheetPreviewCommentLabel', 'sheetPreviewPlayLabel']);
   const photoPreview = sheet.locator('.sheet-info-photos');
   await photoPreview.waitFor();
+  assert.equal(await sheet.locator('.sheet-en-title').innerText(), "Feya's Swamp");
   assert.equal((await photoPreview.innerText()).trim(), '');
   assert.ok(await photoPreview.evaluate(el => {
     const strip = el.firstElementChild;
@@ -812,7 +813,9 @@ async function verifyRecommendationSheets(context) {
     const nextPhoto = strip.children[1]?.getBoundingClientRect();
     const stripBounds = strip.getBoundingClientRect();
     const summary = el.nextElementSibling?.querySelector('.sheet-summary');
-    return el.previousElementSibling?.classList.contains('sheet-sticky-bar') &&
+    const englishTitle = el.previousElementSibling;
+    return englishTitle?.classList.contains('sheet-en-title') &&
+      englishTitle.previousElementSibling?.classList.contains('sheet-sticky-bar') &&
       summary && Math.abs(firstPhoto.left - summary.getBoundingClientRect().left) < 1 &&
       Math.abs(firstPhoto.width - Math.min(stripBounds.width * 0.64, 230)) < 1 &&
       nextPhoto && nextPhoto.left < stripBounds.right && nextPhoto.right > stripBounds.right;

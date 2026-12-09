@@ -910,12 +910,12 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
       ? '<button class="sheet-back-btn sheet-back-btn--hist" type="button" data-game-location-return>← 게임 위치</button>'
       : _prevHistKey ? `<button class="sheet-back-btn sheet-back-btn--hist" type="button" onclick="goBackGameSheet()">← ${_prevHistTitle ? window.escH(_prevHistTitle) : '이전 게임'}</button>` : ''}
 
+    ${detail.bggTitle && detail.bggTitle !== detail.title ? `<p class="sheet-en-title">${window.escH(detail.bggTitle)}</p>` : ''}
     <div class="sheet-info-photos" id="sheetPhotoPreview-${gameKey}" hidden></div>
 
     <!-- 설명 + 버튼 -->
     <div class="sheet-header">
       <div class="sheet-title-block">
-        ${detail.bggTitle && detail.bggTitle !== detail.title ? `<p class="sheet-en-title">${detail.bggTitle}</p>` : ""}
         ${getAvailNoticHtml(game)}
         ${detail.summaryKo ? `<p class="sheet-summary">${detail.summaryKo}</p>` : ""}
         <div class="sheet-links-block">
