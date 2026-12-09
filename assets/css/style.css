@@ -3428,9 +3428,9 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 }
 
 .sheet-en-title{
-  margin:0 0 10px;
+  margin:10px 0 8px;
   font-size:13px;
-  color:#4a4038;
+  color:var(--muted);
   font-weight:500;
   overflow:hidden;
   text-overflow:ellipsis;
@@ -3827,19 +3827,18 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   border-bottom:1px solid #e8dfd0;
 }
 .sheet-play-box .sheet-my-records-list{
-  padding:8px 0 4px;
+  margin:0;
   display:flex;
   flex-direction:column;
-  gap:8px;
 }
 .sheet-play-box .sheet-my-record-item{
-  padding:10px 12px;
-  background:var(--paper,#faf7f2);
-  border:1px solid #ede8df;
-  border-radius:10px;
+  padding:0;
+  gap:0;
+  background:var(--paper);
+  border:0;
   flex-wrap:wrap;   /* ⋯ 열었을 때 추가 행(.sheet-rec-more-actions)을 전체폭으로 */
 }
-.sheet-play-box .sheet-my-record-item--mine{ padding-right:12px; }
+.sheet-play-box .sheet-list-rest > .sheet-my-record-item{ border-top:1px solid var(--line); }
 .sheet-list-more-btn{display:block;width:100%;padding:8px;background:none;border:none;border-top:1px solid #f0e8d8;font-size:12px;color:var(--muted);cursor:pointer;text-align:center;}
 /* 기록별 ⋯ 햄버거(우상단, .sheet-play-record-actions 클러스터 내) — 클릭 시 추가 행이 아래로 인라인 확장 */
 .sheet-rec-more-btn{background:none;border:none;cursor:pointer;padding:0 4px;font-size:13px;line-height:1;letter-spacing:1px;color:var(--muted);border-radius:6px;font-family:inherit;}
@@ -5143,13 +5142,20 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   border-color: #e6c7bd;
   background: #faf0ec;
 }
+.meeting-date-open {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.meeting-date-open:hover { background: #f7e7e1; }
+.meeting-date-open:focus-visible { outline: 2px solid var(--mb-past-text); outline-offset: 2px; }
+.meeting-date-open .mb-past-play-count::after { content: '›'; margin-inline-start: 6px; }
 .mb-date-card--past :is(.mb-date-card-main strong, .mb-past-play-count) { color: var(--mb-past-text); }
 .mb-date-card--past .mb-past-group { background: #f1dfd7; color: var(--mb-past-text); overflow-wrap: anywhere; }
 .mb-date-card--past .mb-date-games { margin-top: 5px; }
 .mb-past-games { margin: 0; padding: 0; }
-.profile-activity-list .mb-past-games > li { display: block; }
+.profile-activity-list .mb-past-games > li { align-items: center; gap: 8px; }
 .mb-past-games .taste-game-item { box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; }
-.mb-past-games .taste-game-item::after { content: '›'; margin-left: auto; color: var(--mb-past-text); }
 .mb-past-games .mb-past-game-copy { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .mb-past-games .taste-game-name { color: var(--text); font-size: 13px; font-weight: 600; }
 .mb-past-games .mb-past-game-meta { color: var(--muted); font-size: 11px; line-height: 1.4; }
@@ -8083,7 +8089,7 @@ body.embed-mode #recommend{display:block !important;}
   justify-content:center;
   overflow:hidden;
 }
-.sheet-comments-area > [id^="sheetPhotosArea-"]{ padding:0 12px 12px; }
+.sheet-record-photo-gallery{ padding:0 12px 12px; }
 .guide-iframe-shell{
   position:relative;
   width:calc(100% - 20px);
@@ -8909,7 +8915,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
 /* photo thumbnails in record row */
 .pr-rec-photo-wrap { display: flex; flex-wrap: nowrap; gap: 8px; margin-top: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; min-width: 0; max-width: 100%; }
-.sheet-info-photos { margin: 10px 0 12px; }
+.sheet-info-photos { margin: 12px 0 8px; }
 .sheet-info-photos .pr-rec-photo-wrap { margin: 0; scrollbar-width: thin; }
 .sheet-info-photo-button {
   flex: 0 0 min(76%, 260px);
@@ -8924,6 +8930,11 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .sheet-info-photo-button .pr-rec-photo { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
 .pr-rec-photo-item { position: relative; flex-shrink: 0; }
 .pr-rec-photo { height: 80px; width: auto; border-radius: 6px; display: block; cursor: pointer; }
+#prPanelRecords .pr-rec-photo-wrap .pr-rec-photo { height: 88px; }
+.sheet-play-record-photos .pr-rec-photo { height: 96px; }
+@media (max-width: 360px) {
+  .sheet-record-photo-gallery { padding-inline: 6px; }
+}
 .pr-rec-photo.is-photo-unavailable { width: 106px; background: var(--bg); color: transparent; }
 .pr-rec-photo-item:has(> .is-photo-unavailable)::after {
   content: "사진 열기";
@@ -10361,8 +10372,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-group-card.is-record-target-card,
 .pr-record-target-start,
 .pr-rec-row.is-record-target {
-  outline: 2px solid #b48161;
-  outline-offset: -2px;
+  outline: 1px solid #b48161;
+  outline-offset: -1px;
   scroll-margin-block: 36px;
 }
 .pr-rec-row.is-record-target {
@@ -10581,7 +10592,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .sheet-my-record-item > .sheet-play-record-photos{flex-basis:100%;width:100%;}
 .sheet-social-group > .sheet-comments-area{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:12px;}
 
-.sheet-play-box .sheet-my-record-item{background:var(--paper);border-color:var(--line);border-radius:12px;padding:0;gap:0;}
 .sheet-my-record-item .sheet-record-info{padding:10px 14px 8px;min-width:0;}
 .sheet-my-record-item .sheet-record-nickname{font-weight:700;color:var(--green);}
 .sheet-my-record-item .sheet-play-record-actions{padding:10px 12px 0;}

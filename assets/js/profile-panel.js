@@ -147,11 +147,12 @@ const CottageProfilePanel = (() => {
       incoming.className = 'profile-member-slide-panel';
       incoming.style.left = `${step * 100}%`;
       incoming.append(header.cloneNode(true), body.cloneNode(false));
-      renderPreview(incoming, step);
+      const restorePreview = renderPreview(incoming, step);
       track.append(outgoing, incoming);
       layer.append(track);
       box.append(layer);
       outgoingBody.scrollTop = body.scrollTop;
+      restorePreview?.();
       slide = { layer, track, step, offset: 0 };
       return slide;
     }
@@ -223,7 +224,7 @@ const CottageProfilePanel = (() => {
     }, true);
   }
 
-  function bindMemberNavigation({ sub, userId, members, focusStep, loadingHtml, openMember }) {
+  function bindMemberNavigation({ sub, userId, members, focusStep, loadingHtml, openMember, visits, getData }) {
     if (!members || members.length < 2) return;
     const index = members.findIndex(member => member.userId === userId);
     if (index < 0) return;
@@ -238,7 +239,13 @@ const CottageProfilePanel = (() => {
       const enabled = [...nav.querySelectorAll('button:enabled')];
       enabled.forEach(item => { item.disabled = true; });
       try {
-        await openMember(member, focusProfileStep, previews.get(step));
+        const body = box.querySelector('.profile-subsheet-body');
+        const data = getData();
+        if (data) visits.set(userId, {
+          data, scrollTop: body.scrollTop, body: body.cloneNode(true),
+          header: box.querySelector('.profile-subsheet-header').cloneNode(true),
+        });
+        await openMember(member, focusProfileStep, visits.get(member.userId) || previews.get(step));
       } catch (error) {
         console.error('[모임원 프로필 이동]', error);
       } finally {
@@ -257,7 +264,8 @@ const CottageProfilePanel = (() => {
       if (member) {
         button.title = member.nickname;
         const preview = { data: null };
-        preview.request = (window.CottageDB?.getProfileBoardData?.(member.userId)
+        preview.request = visits.has(member.userId) ? Promise.resolve(visits.get(member.userId).data) :
+          (window.CottageDB?.getProfileBoardData?.(member.userId)
           || window.CottageDB?.getMeetingProfile?.(member.userId)
           || Promise.resolve(null)).catch(() => null).then(data => {
           preview.data = data;
@@ -269,8 +277,15 @@ const CottageProfilePanel = (() => {
       nav.append(button);
     }
     box.append(nav);
-    bindMemberProfileSwipe(box, nav, async (incoming, step) => {
+    bindMemberProfileSwipe(box, nav, (incoming, step) => {
       const member = members[index + step];
+      const saved = visits.get(member.userId);
+      if (saved) {
+        const previewBody = saved.body.cloneNode(true);
+        incoming.replaceChildren(saved.header.cloneNode(true), previewBody);
+        incoming.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+        return () => { previewBody.scrollTop = saved.scrollTop; };
+      }
       const name = incoming.querySelector('.profile-subsheet-back-name');
       const previewBody = incoming.querySelector('.profile-subsheet-body');
       name.textContent = member.nickname;
@@ -278,13 +293,14 @@ const CottageProfilePanel = (() => {
         ? `<img class="profile-panel-avatar" src="${escH(member.avatarPath)}" alt="">`
         : '<span class="profile-panel-avatar profile-panel-avatar--empty">🐾</span>';
       previewBody.innerHTML = loadingHtml;
-      const data = await previews.get(step).request;
-      if (!incoming.isConnected) return;
-      name.textContent = data?.nickname || member.nickname;
-      previewBody.innerHTML = data
-        ? CottageProfileBoard.renderBoard(data, true)
-        : '<p class="taste-game-empty">프로필을 불러오지 못했어요.</p>';
-      previewBody.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      void previews.get(step).request.then(data => {
+        if (!incoming.isConnected) return;
+        name.textContent = data?.nickname || member.nickname;
+        previewBody.innerHTML = data
+          ? CottageProfileBoard.renderBoard(data, true)
+          : '<p class="taste-game-empty">프로필을 불러오지 못했어요.</p>';
+        previewBody.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      });
     }, navigate);
     if (focusStep) {
       (nav.querySelector(`[data-step="${focusStep}"]:enabled`) || nav.querySelector('button:enabled'))

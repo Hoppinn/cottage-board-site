@@ -1390,6 +1390,19 @@ function _bindMeetingSubsheet(subBody, ctx) {
             });
           }
 
+          subBody.querySelectorAll('.meeting-date-open').forEach(link => {
+            link.addEventListener('click', event => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              const url = new URL(link.href);
+              url.searchParams.set('embed', '1');
+              _openBoardFrameModal({
+                src: url.pathname + url.search,
+                title: '플레이 기록',
+                source: link,
+              });
+            });
+          });
           subBody.querySelectorAll('.meeting-record-open').forEach(button => {
             button.addEventListener('click', () => {
               const params = new URLSearchParams({ embed: '1', record: button.dataset.recordId });
@@ -2059,6 +2072,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   const _SUBSHEET_LOADING_HTML = '<p class="taste-game-empty">불러오는 중…</p>';
   let _boardData = canonicalProfile || _emptyBoardData; // 패널 오픈 시 값이 최초의 '직전 값'
   let incomingProfile = prefetchedProfile;
+  const profileVisits = opts.profileVisits || new Map();
   async function _refreshBoardData() {
     const mp = await (window.CottageDB?.getProfileBoardData?.(String(user.id)) || window.CottageDB?.getMeetingProfile?.(String(user.id)) || Promise.resolve(null))
       .catch(e => { console.error('[openProfilePanel:_refreshBoardData]', e); return null; });
@@ -2089,10 +2103,11 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     if (title === '프로필 보드') {
       CottageProfilePanel.bindMemberNavigation({
         sub, userId: String(user.id), members: opts.profileMembers,
+        visits: profileVisits, getData: () => _boardData === _emptyBoardData ? null : _boardData,
         focusStep: opts.focusProfileStep, loadingHtml: _SUBSHEET_LOADING_HTML,
         openMember: (member, focusProfileStep, prefetchedProfile) => openProfilePanel('taste', {
           ...opts, ...member, readOnly: String(getKakaoUser()?.id) !== member.userId,
-          focusProfileStep, profileNavigationFrom: sub, prefetchedProfile,
+          focusProfileStep, profileNavigationFrom: sub, prefetchedProfile, profileVisits,
         }),
       });
     }
@@ -2102,7 +2117,8 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   function _openTasteSubsheet() {
     _trackPvOnce('my-board-taste');
     // 진입 시 DB 재조회 → 모임보드에서 뭘 바꿨든 항상 최신(R10b). 스냅샷 임시방편 제거.
-    _openSubSheet('프로필 보드', _SUBSHEET_LOADING_HTML, async subBody => {
+    const saved = incomingProfile?.body;
+    _openSubSheet('프로필 보드', saved ? saved.innerHTML : _SUBSHEET_LOADING_HTML, async subBody => {
       const preview = incomingProfile;
       incomingProfile = null;
       const freshData = preview && (preview.data || await preview.request);
@@ -2110,7 +2126,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
       const d = freshData ? (_boardData = freshData) : await _refreshBoardData();
       if (!subBody.isConnected) return; // 재조회를 기다리는 사이 다른 서브시트로 떠남
       _syncTasteCard(); // 다른 기기·탭에서 바뀐 값도 카드에 반영(재조회한 값이 곧 진실)
-      subBody.innerHTML = CottageProfileBoard.renderBoard(d, readOnly);
+      if (!saved) subBody.innerHTML = CottageProfileBoard.renderBoard(d, readOnly);
       _bindProfileBoardSubsheet(subBody, {
         user, readOnly, panel, _emitLikesChanged, allBioSuggestions, _BIO_PREDEFINED, _ruleSet: CottageProfileBoard.makeRuleSet(d),
         onBioSaved: (newBio) => { _boardData.bio = newBio; _syncTasteCard(); },
@@ -2118,6 +2134,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
         resolveGameName: CottageProfileBoard.resolveGameName,
         onProfileDataSaved: patch => { Object.assign(_boardData, patch); _syncTasteCard(); },
       });
+      if (saved) subBody.scrollTop = preview.scrollTop;
       // 모임보드 '비선호 유형 수정 →'으로 들어왔으면 해당 섹션으로 스크롤(렌더 후여야 좌표가 나옴)
       if (_pendingTasteScrollTo === 'avoid') {
         const avoidSec = subBody.querySelector('.taste-avoid-section');
@@ -2705,8 +2722,11 @@ const introVoucherCardHtml = _introVoucher
     const dateLabel = `${date.getMonth() + 1}/${date.getDate()}(${'일월화수목금토'[date.getDay()]})`;
     const sessionLabel = [meeting.starts_at?.slice(0, 5), meeting.session_label].filter(Boolean).join(' · ');
     const context = [meeting.group_name, sessionLabel].filter(Boolean).join(' · ');
+    const params = new URLSearchParams({ meetingDate: meeting.meeting_date, meetingGroup: meeting.group_name.trim() });
+    const href = `/pages/game/game-reviews.html?${escH(params)}`;
     return `<li class="meeting-play-session">
-      <article class="mb-date-card mb-date-card--past">
+      <a class="mb-date-card mb-date-card--past meeting-date-open" href="${href}" aria-haspopup="dialog"
+        aria-label="${escH(`${dateLabel} ${context} 모임 기록 보기`)}">
         <div class="mb-date-card-head">
           <span class="mb-date-card-main"><strong><time datetime="${escH(meeting.meeting_date)}" title="${escH(fmt(date))}">${escH(dateLabel)}</time></strong></span>
           <span class="mb-past-play-count">${meeting.plays.length}판</span>
@@ -2718,17 +2738,17 @@ const introVoucherCardHtml = _introVoucher
             const people = (play.player_names || '').split(',').map(name => name.trim()).filter(Boolean);
             const participants = [play.player_count ? `${play.player_count}명` : '', people.join(' ')].filter(Boolean).join(' · ');
             const usedRegistrationDate = !play.played_at && !_confirmedMeetingFor(play);
-            return `<li><button class="taste-game-item taste-game-item--clickable meeting-record-open" type="button" data-record-id="${escH(play.id)}" aria-haspopup="dialog">
+            return `<li class="taste-game-item">
               <img class="taste-game-thumb" src="${escH(thumbnail || '/assets/images/main/hero.png')}" width="24" height="24" loading="lazy" alt="">
               <span class="mb-past-game-copy">
                 <span class="taste-game-name">${escH(getGameName(play.game_id) || '플레이 기록')}</span>
                 ${participants ? `<span class="mb-past-game-meta">${escH(participants)}</span>` : ''}
                 ${usedRegistrationDate ? '<span class="mb-past-game-meta">등록일 기준</span>' : ''}
               </span>
-            </button></li>`;
+            </li>`;
           }).join('')}</ul>
         </div>
-      </article>
+      </a>
     </li>`;
   };
   const _recentPlayItemHtml = r => {
@@ -2754,7 +2774,7 @@ const introVoucherCardHtml = _introVoucher
     <section class="meeting-board-section meeting-recent-section">
       <div class="profile-activity-group meeting-recent-cards">
         <div class="taste-section-label meeting-recent-header">최근 참여${_recentMeetingRows.length ? ` · ${_recentMeetingRows.length}회` : ''}</div>
-        ${_recentMeetingRows.length ? CottageProfilePanel.openActivityList(CottageProfilePanel.buildActivityList(_recentMeetingRows, _recentMeetingHtml)) : ''}
+        ${_recentMeetingRows.length ? CottageProfilePanel.openActivityList(CottageProfilePanel.buildActivityList(_recentMeetingRows, _recentMeetingHtml, 3)) : ''}
         ${!_recentMeetingRows.length ? CottageProfilePanel.emptyActivityList('아직 모임 참여 기록이 없어요') : ''}
       </div>
       ${_playsWithoutMeetingInfo.length ? `<div class="profile-activity-group">

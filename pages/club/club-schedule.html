@@ -2776,7 +2776,7 @@
       panel.innerHTML = buildWeekCards(monday, targetDate);
     }
 
-    function showWeekPanel(panel, offset, monday) {
+    function showWeekPanel(panel, offset, monday, resumed = false) {
       weekOffset = offset;
       panel.inert = false;
       delete panel.dataset.side;
@@ -2793,7 +2793,7 @@
       if (regBtn) {
         regBtn.onclick = () => _openMultiSheet?.({ startStep: 1 });
       }
-      bindWeekCards(panel);
+      if (!resumed) bindWeekCards(panel);
       weekNeighbors.clear();
       prepareWeekNeighbor(-1);
       prepareWeekNeighbor(1);
@@ -3191,6 +3191,7 @@
     const weekList = document.getElementById('weekDayList');
     const weekTrack = weekList.querySelector('.sched-week-track');
     const weekNeighbors = new Map();
+    const visitedWeekPanels = new Map();
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let neighbor = null;
     let settling = false;
@@ -3209,16 +3210,17 @@
       if (weekNeighbors.has(step)) return weekNeighbors.get(step);
       const offset = weekOffset + step;
       const monday = getWeekMonday(offset);
-      const panel = createWeekPanel();
+      const saved = visitedWeekPanels.get(offset);
+      const panel = saved?.panel || createWeekPanel();
       panel.inert = true;
       panel.dataset.side = step < 0 ? 'previous' : 'next';
-      panel.innerHTML = '<div class="sched-loading">불러오는 중...</div>';
-      const ready = loadWeekPanel(panel, monday).then(() => true, error => {
+      if (!saved) panel.innerHTML = '<div class="sched-loading">불러오는 중...</div>';
+      const ready = saved ? Promise.resolve(true) : loadWeekPanel(panel, monday).then(() => true, error => {
         console.error('[meeting planner: neighboring week]', error);
         if (weekNeighbors.get(step)?.panel === panel) weekNeighbors.delete(step);
         return false;
       });
-      const next = { step, offset, monday, panel, ready };
+      const next = { step, offset, monday, panel, ready, saved };
       weekNeighbors.set(step, next);
       return next;
     }
@@ -3228,6 +3230,7 @@
       neighbor?.panel.remove();
       neighbor = prepareWeekNeighbor(step);
       weekTrack.append(neighbor.panel);
+      if (neighbor.saved) neighbor.panel.style.translate = `0 ${window.scrollY - neighbor.saved.scrollY}px`;
       return neighbor;
     }
 
@@ -3238,6 +3241,7 @@
       neighbor = null;
       weekTrack.style.transform = '';
       weekNeighbors.clear();
+      visitedWeekPanels.clear();
       settling = false;
       queuedSteps = 0;
       if (swipe?.horizontal) swipeHandled = true;
@@ -3269,8 +3273,13 @@
         weekAnimation = null;
       }
 
-      if (advance) showWeekPanel(destination.panel, destination.offset, destination.monday);
-      else destination.panel.remove();
+      destination.panel.style.removeProperty('translate');
+      if (advance) {
+        visitedWeekPanels.set(weekOffset, { panel: weekTrack.firstElementChild, scrollY: window.scrollY });
+        visitedWeekPanels.delete(destination.offset);
+        showWeekPanel(destination.panel, destination.offset, destination.monday, Boolean(destination.saved));
+        if (destination.saved) window.scrollTo({ top: destination.saved.scrollY, behavior: 'instant' });
+      } else destination.panel.remove();
       weekTrack.style.transform = '';
       neighbor = null;
       settling = false;
@@ -3278,7 +3287,7 @@
         const next = Math.sign(queuedSteps);
         queuedSteps -= next;
         void settleWeekSlide(next);
-      } else if (advance) {
+      } else if (advance && !destination.saved) {
         revealWeekDate(destination.panel, destination.offset);
       }
     }

@@ -940,7 +940,7 @@
   }
 
   function bindPlayDateNavigation(root, {
-    groups, scrollOwner, viewport, reveal, sheetControls = null, labels, keepScrollPosition = false, autoAdvanceToggle = null, initialAnchor = null,
+    groups, scrollOwner, viewport, reveal, sheetControls = null, labels, keepScrollPosition = false, autoAdvanceToggle = null, initialAnchor = null, getIncomingPreview,
   }) {
     const controls = new Map();
     const events = new AbortController();
@@ -968,6 +968,7 @@
       const [leftLabel, rightLabel] = labels || (sheetControls
         ? ['이전 게임', '다음 게임'] : ['다음 기록 날짜', '이전 기록 날짜']);
       for (const [step, icon, label] of [[-1, '‹', leftLabel], [1, '›', rightLabel]]) {
+        if (!label) continue;
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'play-date-arrow';
@@ -1044,8 +1045,7 @@
       slide = null;
     }
 
-    function previewCard(card, y) {
-      const clone = card.cloneNode(true);
+    function previewCard(card, y, clone = card.cloneNode(true)) {
       clone.hidden = false;
       clone.classList.add('is-open', 'play-date-preview');
       clone.classList.remove('play-date-in-motion');
@@ -1075,11 +1075,13 @@
       const track = document.createElement('div');
       track.className = 'play-date-slide-track';
       const outgoing = previewCard(card, rect.top - top);
-      const incoming = previewCard(next, keepScrollPosition ? rect.top - top : 0);
+      const savedPreview = getIncomingPreview?.(next);
+      const incoming = previewCard(next, keepScrollPosition ? rect.top - top : 0, savedPreview?.element);
       incoming.style.left = `${step * 100}%`;
       track.append(outgoing, incoming);
       layer.append(track);
       document.body.append(layer);
+      savedPreview?.restore(incoming);
       outgoing.scrollTop = card.scrollTop;
       const originalStrips = card.querySelectorAll(stripSelector);
       outgoing.querySelectorAll(stripSelector).forEach((strip, index) => {

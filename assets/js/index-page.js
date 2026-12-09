@@ -2222,6 +2222,7 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
   let refreshPending = false;
   let queuedSteps = 0;
   const weekCache = new Map();
+  const visitedWeekPanels = new Map();
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   async function fetchWeek(offset, { start, end, monDate }) {
@@ -2389,11 +2390,12 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     if (neighbor?.step === step) return neighbor;
     neighbor?.panel.remove();
     const offset = weekOffset + step;
-    const panel = panelTemplate.cloneNode(true);
+    const savedPanel = visitedWeekPanels.get(offset);
+    const panel = savedPanel || panelTemplate.cloneNode(true);
     panel.dataset.side = step > 0 ? 'next' : 'prev';
-    renderNav(panel, offset);
+    if (!savedPanel) renderNav(panel, offset);
     track.append(panel);
-    const ready = getWeekData(offset)
+    const ready = savedPanel ? Promise.resolve() : getWeekData(offset)
       .then(data => renderWeek(panel, offset, data))
       .catch(err => showWeekError(panel, err));
     neighbor = { step, panel, ready };
@@ -2452,12 +2454,15 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     try {
       await ready;
       await animateSlide(`translateX(${-step * 100}%)`, panel);
+      setPanelActive(activePanel, false);
+      visitedWeekPanels.set(weekOffset, activePanel);
       activePanel.remove();
       delete panel.dataset.side;
       activePanel = panel;
       setPanelActive(panel, true);
       neighbor = null;
       weekOffset += step;
+      visitedWeekPanels.delete(weekOffset);
       if (focusDirection) panel.querySelector(`[data-dir="${focusDirection}"]`)?.focus({ preventScroll: true });
       void window.CottageAchievements?.hydrateIdentityIcons?.(panel.querySelector('.meeting-week-preview'));
       window.CottageDB?.trackEvent('home_meeting_week_nav', {
@@ -2533,6 +2538,7 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     const panel = activePanel;
     const offset = weekOffset;
     weekCache.clear();
+    visitedWeekPanels.clear();
     try {
       const data = await getWeekData(offset);
       if (load !== weekLoad) return;
