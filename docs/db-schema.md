@@ -221,5 +221,5 @@ create policy "auth_select_page_events" on ... for select to authenticated -- �
 
 - `game_played_marks`는 정규화 게임 키와 회원 ID당 한 행을 둔다. 체크 시각과 직접 입력 표시 이름을 저장한다. `game_status_catalogue`와 내부 별칭 인덱스는 카탈로그 슬러그·BGG ID·유일한 정확 게임명을 연결한다. 신규 테이블은 RLS가 켜져 있다.
 - `get_game_status`는 게임 한 개 또는 회원 한 명으로 제한해 조회한다. 작성자·정확한 태그·직접 체크·좋아요를 합쳐 해봤어요를 계산한다. 기록 원문과 ID는 보존한다.
-- `set_game_status`는 확인된 카카오 회원 ID로 저장·취소와 배타 상태 정리를 한 트랜잭션에서 한다. 앱 서버의 서비스 역할만 호출한다. 기록 추가·수정은 확정된 참여자의 궁금해요를 지운다. 소급 정리한 원본은 `game_curious_status_archive`에 남긴다.
+- `set_game_status`는 확인된 카카오 회원 ID로 저장·취소와 배타 상태 정리를 한 트랜잭션에서 한다. 앱 서버의 서비스 역할만 호출한다. 기록 추가·수정은 확정된 참여자의 궁금해요를 표시에서 제외한다. 기존 행은 유지하고 제외 근거는 `game_curious_status_archive`에 남긴다.
 - 적용과 롤백 절차는 [게임 상태 및 해봤어요](plans/game-played-status-plan.md)를 따른다.

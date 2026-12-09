@@ -26,11 +26,12 @@ create table public.game_played_marks (
 create index game_played_marks_user_idx on public.game_played_marks (user_id);
 alter table public.game_played_marks enable row level security;
 
--- Keep the original reactions removed by automatic record and migration reconciliation.
+-- Retain imported reactions and keep a copy of those suppressed by records or backfill.
 create table public.game_curious_status_archive (
   like public.game_curious including defaults,
   removed_at timestamptz not null default now(),
-  record_id bigint
+  record_id bigint,
+  primary key (id)
 );
 alter table public.game_curious_status_archive enable row level security;
 
@@ -97,13 +98,12 @@ begin
     select game_key, user_id from public.game_played_marks
     union select game_key, user_id from public.game_status_record_members
     union select game_key, user_id from public.game_status_preferences where kind = 'liked'
-  ), removed as (
-    delete from public.game_curious c using played p
-    where c.user_id = p.user_id and public.game_status_key(c.game_id, c.custom_name) = p.game_key
-    returning c.id, c.game_id, c.user_id, c.created_at, c.custom_name
   )
   insert into public.game_curious_status_archive (id, game_id, user_id, created_at, custom_name)
-  select id, game_id, user_id, created_at, custom_name from removed;
+  select c.id, c.game_id, c.user_id, c.created_at, c.custom_name
+  from public.game_curious c join played p
+    on c.user_id = p.user_id and public.game_status_key(c.game_id, c.custom_name) = p.game_key
+  on conflict (id) do nothing;
 end;
 $$;
 
@@ -140,8 +140,9 @@ create view public.game_status_preferences with (security_invoker = true) as
   select id, public.game_status_key(game_id, custom_name) as game_key, user_id, created_at,
          coalesce(custom_name, game_id) as label, 'liked'::text as kind from public.game_likes
   union all
-  select id, public.game_status_key(game_id, custom_name), user_id, created_at,
-         coalesce(custom_name, game_id), 'curious' from public.game_curious;
+  select c.id, public.game_status_key(c.game_id, c.custom_name), c.user_id, c.created_at,
+         coalesce(c.custom_name, c.game_id), 'curious' from public.game_curious c
+  where not exists (select 1 from public.game_curious_status_archive a where a.id = c.id);
 
 -- Each public query is scoped to one member or one game and returns effective flags only.
 create function public.get_game_status(p_user_id text default null, p_game_key text default null, p_raw_game text default null)
@@ -207,14 +208,12 @@ create function public.clear_record_member_curiosity() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
-  with removed as (
-    delete from public.game_curious c using public.game_status_record_members r
-    where r.record_id = new.id and c.user_id = r.user_id
-      and public.game_status_key(c.game_id, c.custom_name) = r.game_key
-    returning c.id, c.game_id, c.user_id, c.created_at, c.custom_name
-  )
   insert into public.game_curious_status_archive (id, game_id, user_id, created_at, custom_name, record_id)
-  select id, game_id, user_id, created_at, custom_name, new.id from removed;
+  select c.id, c.game_id, c.user_id, c.created_at, c.custom_name, new.id
+  from public.game_curious c join public.game_status_record_members r
+    on r.record_id = new.id and c.user_id = r.user_id
+      and public.game_status_key(c.game_id, c.custom_name) = r.game_key
+  on conflict (id) do nothing;
   return null;
 end;
 $$;
@@ -271,6 +270,8 @@ begin
   if (p_enabled and p_reaction in ('liked', 'played')) or (not p_enabled and p_reaction = 'curious') then
     delete from public.game_curious c where c.user_id = p_user_id and public.game_status_key(c.game_id, c.custom_name) = key;
   elsif p_enabled and p_reaction = 'curious' and not coalesce((previous->>'curious')::boolean, false) then
+    -- Explicitly checking again replaces any earlier suppressed row and its timestamp.
+    delete from public.game_curious c where c.user_id = p_user_id and public.game_status_key(c.game_id, c.custom_name) = key;
     insert into public.game_curious (game_id, custom_name, user_id)
     values (preference_id, case when preference_id is null then label end, p_user_id)
     on conflict do nothing;

@@ -797,8 +797,9 @@ function _buildSheetReactionsHtml(gameKey) {
   };
   return `
     <div class="sheet-feedback-reactions" data-game-id="${window.escH(gameKey)}">
-      <div class="sheet-reaction-group">${reactionHtml('liked')}${reactionHtml('played')}</div>
+      <div class="sheet-reaction-group sheet-reaction-group--paired">${reactionHtml('liked')}${reactionHtml('played')}</div>
       <div class="sheet-reaction-group">${reactionHtml('curious')}</div>
+      <p class="sheet-reaction-preview" hidden>미리보기에서 바꾼 상태는 이 브라우저에만 저장돼요.</p>
       <p class="sheet-reaction-error" role="status" hidden>게임 상태를 불러오지 못했어요. <button type="button">다시 불러오기</button></p>
     </div>`;
 }
@@ -1933,6 +1934,7 @@ async function initSheetLikes(gameKey) {
     const members = await window.CottageDB.getGameStatuses(gameKey);
     if (!isCurrent()) return;
     errorMessage.hidden = true;
+    root.querySelector('.sheet-reaction-preview').hidden = !window.CottageDB.isPreviewGameStatus?.();
     const myStatus = members.find(member => member.user_id === userId);
     for (const [reaction, config] of Object.entries(sheetReactions)) {
       const wrap = root.querySelector(`[data-reaction="${reaction}"]`);

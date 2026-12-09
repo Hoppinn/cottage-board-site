@@ -4155,6 +4155,9 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 }
 .sheet-reaction-group{display:flex;flex-direction:column;flex:1;gap:6px;min-width:0;}
 .sheet-reaction-btn-wrap{border:1px solid var(--line-soft);border-radius:10px;overflow:hidden;background:var(--cream);}
+.sheet-reaction-group--paired{gap:0;border:1px solid var(--line-soft);border-radius:10px;overflow:hidden;background:var(--cream);align-self:flex-start;}
+.sheet-reaction-group--paired > .sheet-reaction-btn-wrap{border:0;border-radius:0;}
+.sheet-reaction-group--paired > .sheet-reaction-btn-wrap + .sheet-reaction-btn-wrap{border-top:1px solid var(--line-soft);}
 .sheet-reaction-btn-row{display:flex;align-items:stretch;}
 .sheet-reaction-btn-wrap .sheet-reaction-btn{border:none;border-radius:0;background:transparent;flex:1;}
 .sheet-reaction-btn-wrap .sheet-reaction-btn:hover{background:var(--line-soft);}
@@ -4172,8 +4175,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 #sheetPlayedBtnWrap.is-active .sheet-reaction-btn { color: #304c57; }
 #sheetPlayedBtn:disabled[aria-pressed="true"] { cursor: default; opacity: 1; }
 .sheet-reaction-reason { margin: 0 8px 6px; color: var(--muted); font-size: 11px; text-align: center; }
-.sheet-reaction-error { width: 100%; margin: 0; color: var(--muted); font-size: 12px; }
-.sheet-feedback-reactions:has(.sheet-reaction-error:not([hidden])) { flex-wrap: wrap; }
+.sheet-reaction-error, .sheet-reaction-preview { width: 100%; margin: 0; color: var(--muted); font-size: 12px; }
+.sheet-feedback-reactions:has(.sheet-reaction-error:not([hidden]), .sheet-reaction-preview:not([hidden])) { flex-wrap: wrap; }
 #sheetPlayedPanel.is-open { max-height: 180px; overflow: auto; }
 
 /* 게임 설명 + 더보기/접기 */
