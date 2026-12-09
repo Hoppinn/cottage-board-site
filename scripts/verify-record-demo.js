@@ -564,8 +564,10 @@ async function verifyRecommendationSheets(context) {
   const twoPlayers = page.locator('[data-inline-type="players"][data-inline-value="2"]');
   const recommendStart = page.getByRole('heading', { name: '몇 명이서 플레이하나요?' });
   const resultsTitle = page.locator('#recommendResultsTitle');
+  const results = page.locator('#recTabFilter .recommend-results');
   await recommendStart.waitFor();
   assert.ok(!(await page.locator('#gameScroll').isVisible()));
+  const reservedHeight = (await results.boundingBox()).height;
   assert.equal(await playerPicker.getAttribute('aria-expanded'), 'false');
   assert.ok(!(await twoPlayers.isVisible()));
   const difficulty = page.locator('[data-toggle-filter="level"]');
@@ -604,6 +606,7 @@ async function verifyRecommendationSheets(context) {
   await recommendStart.waitFor({ state: 'hidden' });
   assert.equal(await playerPicker.getAttribute('aria-expanded'), 'false');
   assert.equal(await resultsTitle.innerText(), '2인 추천 게임');
+  assert.ok(Math.abs((await results.boundingBox()).height - reservedHeight) <= 8);
   const cards = page.locator('#gameScroll .game-card');
   const resultKeys = await keysOf(cards);
   assert.ok(resultKeys.length > 1);

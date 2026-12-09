@@ -1712,6 +1712,13 @@ body.recommend-page main{
   color:#57371f;
   font-weight:750;
 }
+#recTabFilter .recommend-results{
+  display:flow-root;
+  min-block-size:320px;
+}
+@media(min-width:720px){
+  #recTabFilter .recommend-results{ min-block-size:420px; }
+}
 #recTabFilter .recommend-results-title{ margin:14px auto 0; }
 #recTabFilter #gameScroll[hidden]{ display:none; }
 #recTabFilter #recommendDifficultyTools{
