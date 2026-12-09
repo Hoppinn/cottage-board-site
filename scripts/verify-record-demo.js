@@ -501,11 +501,120 @@ async function verifyMemberProfiles(context) {
   await membersPage.close();
 }
 
+async function verifyRecommendationSheets(context) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(7000);
+  await page.goto(route + '?view=home#recommend');
+  const sheet = page.locator('#gameSheet.is-active');
+  const title = sheet.locator('.sheet-sticky-title');
+  const previous = sheet.getByRole('button', { name: '이전 게임' });
+  const next = sheet.getByRole('button', { name: '다음 게임' });
+  const close = async () => {
+    await sheet.locator('.sheet-sticky-close').click();
+    await sheet.waitFor({ state: 'hidden' });
+  };
+  const expectGame = async key => {
+    const expected = await page.evaluate(id => GameView.getGameDetailData(window.gameData[id]).title, key);
+    await title.getByText(expected, { exact: true }).waitFor();
+  };
+  const keysOf = cards => cards.evaluateAll(items => [...new Set(items.map(item => item.dataset.game))]);
+  const touch = await context.newCDPSession(page);
+  const swipeNext = async () => {
+    await sheet.locator('.game-sheet-panel').evaluate(panel =>
+      Promise.all(panel.getAnimations().map(animation => animation.finished.catch(() => {}))));
+    const bounds = await sheet.locator('.game-sheet-scroll').boundingBox();
+    const point = { x: bounds.x + bounds.width * 0.7, y: bounds.y + 30 };
+    assert.ok(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.game-sheet-scroll.play-date-card'), point));
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    for (const distance of [45, 135]) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x - distance, y: point.y }] });
+    }
+    await page.locator('.play-date-slide-layer').waitFor();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+
+  await page.locator('#courseChipGrid .course-chip').first().click();
+  const course = page.locator('#courseList [data-game]');
+  const courseKeys = await keysOf(course);
+  assert.ok(courseKeys.length > 1);
+  await course.first().click();
+  await expectGame(courseKeys[0]);
+  assert.ok(await previous.isDisabled());
+  await swipeNext();
+  await expectGame(courseKeys[1]);
+  await previous.click();
+  await expectGame(courseKeys[0]);
+  await close();
+  assert.deepEqual(await keysOf(course), courseKeys);
+
+  await page.getByRole('button', { name: '게임 더 찾기', exact: true }).click();
+  await page.locator('[data-toggle-filter="players"]').click();
+  await page.locator('[data-inline-type="players"][data-inline-value="2"]').click();
+  const cards = page.locator('#gameScroll .game-card');
+  const resultKeys = await keysOf(cards);
+  assert.ok(resultKeys.length > 1);
+  await cards.first().click();
+  await expectGame(resultKeys[0]);
+  await swipeNext();
+  await expectGame(resultKeys[1]);
+  await close();
+  await cards.last().click();
+  await expectGame(resultKeys.at(-1));
+  assert.ok(await next.isDisabled());
+  await close();
+
+  await page.locator('#gameScroll .game-card-more').click();
+  const overlay = page.locator('#recommendOverlay.is-open');
+  const allCards = overlay.locator('.game-card');
+  const allKeys = await keysOf(allCards);
+  assert.ok(allKeys.length > resultKeys.length);
+  assert.match(await overlay.locator('.recommend-overlay-title').innerText(), /2인/);
+  await allCards.first().click();
+  await expectGame(allKeys[0]);
+  await swipeNext();
+  await expectGame(allKeys[1]);
+  await close();
+  assert.deepEqual(await keysOf(allCards), allKeys);
+  await overlay.locator('.recommend-overlay-close').click();
+  await overlay.waitFor({ state: 'hidden' });
+
+  await page.evaluate(() => {
+    const container = document.createElement('div');
+    container.style.cssText = 'position:fixed;inset:0;z-index:9000';
+    const rootShell = document.createElement('div');
+    const rootFrame = document.createElement('iframe');
+    rootShell.append(rootFrame);
+    container.append(rootShell);
+    document.body.append(container);
+    window.CottageModalStackHost.create({ container, rootFrame, rootShell })
+      .push('recommend-all', { players: '2', weightCap: '1' });
+  });
+  const hostLayer = page.locator('.modal-stack-frame-layer[data-stack-kind="recommend-all"]');
+  const hostedOverlay = hostLayer.frameLocator('iframe').locator('#recommendOverlay.is-open');
+  await hostedOverlay.waitFor();
+  const hostedCards = hostedOverlay.locator('.game-card');
+  assert.deepEqual(await keysOf(hostedCards), allKeys);
+  await hostedCards.first().click();
+  await expectGame(allKeys[0]);
+  await next.click();
+  await expectGame(allKeys[1]);
+  await close();
+  assert.deepEqual(await keysOf(hostedCards), allKeys);
+  await hostLayer.locator('.modal-stack-frame-close').click();
+  await hostLayer.waitFor({ state: 'detached' });
+  await page.close();
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const scope = args[0] ?? '--scope=all';
-  if (args.length > 1 || !['--scope=all', '--scope=navigation', '--scope=profile'].includes(scope)) {
-    throw new Error('Usage: node scripts/verify-record-demo.js [--scope=all|navigation|profile]');
+  const scopedChecks = {
+    '--scope=navigation': verifyNavigation,
+    '--scope=profile': verifyMemberProfiles,
+    '--scope=recommendation': verifyRecommendationSheets,
+  };
+  if (args.length > 1 || (scope !== '--scope=all' && !Object.hasOwn(scopedChecks, scope))) {
+    throw new Error('Usage: node scripts/verify-record-demo.js [--scope=all|navigation|profile|recommendation]');
   }
   const demo = await render('/_record-test');
   assert.equal(demo.status, 200);
@@ -525,14 +634,18 @@ async function main() {
       const url = new URL(request.request().url());
       const focusedRecordFrame = url.pathname === '/pages/game/game-reviews.html' &&
         url.searchParams.get('embed') === '1' && url.searchParams.has('record');
-      if (url.origin === origin && (url.pathname === '/_record-test' || focusedRecordFrame)) {
+      const recommendationFrame = url.pathname === '/index.html' &&
+        url.searchParams.get('stackKind') === 'recommend-all';
+      if (url.origin === origin && (url.pathname === '/_record-test' || focusedRecordFrame || recommendationFrame)) {
+        if (recommendationFrame) url.searchParams.set('view', 'home');
         const response = await render('/_record-test' + url.search);
         if (url.searchParams.get('view') === 'home') {
           response.headers['Content-Security-Policy'] = response.headers['Content-Security-Policy']
             .replace("frame-src 'none'", "frame-src 'self'");
         }
         if (url.searchParams.get('asset') === 'record-demo-client.js') {
-          response.body = response.body.replace('location.pathname !== route', "location.pathname !== route && location.pathname !== '/pages/game/game-reviews.html'");
+          response.body = response.body.replace('location.pathname !== route',
+            "location.pathname !== route && location.pathname !== '/pages/game/game-reviews.html' && location.pathname !== '/index.html'");
           if (testHomeIframe) response.body = response.body.replace(', #openRecordModalBtn', '');
         }
         return request.fulfill(response);
@@ -558,8 +671,7 @@ async function main() {
       return request.abort();
     });
     if (scope !== '--scope=all') {
-      const verify = scope === '--scope=profile' ? verifyMemberProfiles : verifyNavigation;
-      await verify(context);
+      await scopedChecks[scope](context);
       assert.deepEqual(blocked, []);
       console.log(`PASS isolated browser checks ${scope}`);
       return;
@@ -1367,6 +1479,7 @@ async function main() {
 
     await verifyNavigation(context);
     await verifyMemberProfiles(context);
+    await verifyRecommendationSheets(context);
 
     assert.deepEqual(blocked, []);
     console.log('PASS isolated mobile review, photo and meeting flows, including home iframe and personal records');

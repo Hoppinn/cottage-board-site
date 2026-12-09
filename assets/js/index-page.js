@@ -75,7 +75,7 @@ const filteredGames = _getRecommendedGames(playerValue, levelValue, moodValue);
     : "";
 
   gameScroll.innerHTML = cardsHtml + moreHtml;
-bindGameCardEvents();
+  bindGameCardEvents(gameScroll, displayGames.map(game => game.id));
   // 더보기 → 전체 추천 오버레이 (매 렌더마다 재생성되는 버튼이라 여기서 재배선)
   gameScroll.querySelector('.game-card-more')?.addEventListener('click', openRecommendOverlay);
 
@@ -218,7 +218,10 @@ function _recommendCardHtml(game, index){
 }
 
 function openRecommendOverlay(){
-  if (window.CottageModalStack?.request('recommend-all', {}, { presentation: 'overlay' })) return;
+  const { players, level, mood, weightCap } = recommendState;
+  if (window.CottageModalStack?.request('recommend-all', {
+    players, level, mood, weightCap: weightCap ? '1' : '0',
+  }, { presentation: 'overlay' })) return;
   window.CottageDB?.trackEvent('home_recommend_all_click');
   const overlay = document.getElementById("recommendOverlay");
   const list    = document.getElementById("recommendOverlayList");
@@ -265,7 +268,7 @@ function openRecommendOverlay(){
   const titleEl = overlay.querySelector('.recommend-overlay-title');
   if(titleEl) {
     titleEl.innerHTML = filterChips.length
-      ? `${filterChips.join(' · ')} <span style="color:#888;font-weight:600;font-size:13px">${allFiltered.length}개</span>`
+      ? `${window.escH(filterChips.join(' · '))} <span style="color:#888;font-weight:600;font-size:13px">${allFiltered.length}개</span>`
       : `추천 게임 전체 <span style="color:#888;font-weight:600;font-size:13px">${allFiltered.length}개</span>`;
   }
 
@@ -285,9 +288,10 @@ function openRecommendOverlay(){
     </button>`;
   }).join("");
 
+  const gameKeys = allFiltered.map(game => game.id);
   list.querySelectorAll(".game-card").forEach(btn => {
     btn.addEventListener("click", () => {
-      openGameSheet(btn.dataset.game);
+      openGameSheet(btn.dataset.game, false, null, false, { gameKeys });
     });
   });
 
@@ -308,7 +312,12 @@ function closeRecommendOverlay(){
 
 const _recommendStackState = window.CottageModalStack?.state?.();
 if (_recommendStackState?.frame === 'child' && _recommendStackState.kind === 'recommend-all') {
-  requestAnimationFrame(() => window.CottageModalStack.runLocal(openRecommendOverlay));
+  requestAnimationFrame(() => {
+    const filters = _recommendStackState.query;
+    for (const key of ['players', 'level', 'mood']) recommendState[key] = filters.get(key) || '';
+    recommendState.weightCap = filters.get('weightCap') !== '0';
+    window.CottageModalStack.runLocal(openRecommendOverlay);
+  });
 }
 
 
@@ -639,7 +648,8 @@ if(courseListEl){
       game_id: gameKey,
       course: _selectedCourseId,
     });
-    openGameSheet(gameKey);
+    const gameKeys = [...new Set(Array.from(courseListEl.querySelectorAll('[data-game]'), item => item.dataset.game))];
+    openGameSheet(gameKey, false, null, false, { gameKeys });
   });
 }
 

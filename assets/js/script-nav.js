@@ -812,15 +812,15 @@ document.addEventListener("click", (event)=>{
    # CARD EVENTS
 ========================= */
 
-function bindGameCardEvents(){
-  document
+function bindGameCardEvents(root = document, gameKeys = []){
+  root
     .querySelectorAll('.game-card')
     .forEach(card=>{
       card.addEventListener('click', ()=>{
         const gameKey =
           card.dataset.game;
 
-        openGameSheet(gameKey);
+        openGameSheet(gameKey, false, null, false, { gameKeys });
 
         document
           .querySelectorAll('.game-card')

@@ -792,9 +792,26 @@ function _buildSameDesignerHtml(gameKey, detail) {
     </div>` : '';
 }
 
-function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = false){
+function buildGameInfoHeader(detail) {
+  return `
+    <div class="sheet-sticky-bar" id="sheetStickyBar" onclick="if(!event.target.closest('button,img')){const p=gameSheet?.querySelector('.game-sheet-scroll');if(p)p.scrollTo({top:0,behavior:'smooth'});}">
+      <img class="sheet-sticky-thumb"
+        src="${detail.image || DEFAULT_GAME_IMAGE}"
+        alt="${detail.title}"
+        onerror="this.onerror=null;this.src='${DEFAULT_GAME_IMAGE}';"
+        onclick="event.stopPropagation();_openCoverModal('${(detail.image || DEFAULT_GAME_IMAGE).replace(/'/g,"\\'")}');"
+        style="cursor:pointer;"
+      >
+      <span class="sheet-sticky-title">${detail.title}</span>
+      ${detail.rating ? `<span class="sheet-sticky-bgg">⭐ ${formatRating(detail.rating)}</span>` : ""}
+      <button aria-label="게임 정보 닫기" class="sheet-sticky-close" type="button" onclick="closeGameSheet()">✕</button>
+    </div>
+  `.trim();
+}
+
+function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = false, { gameKeys = [] } = {}) {
   const guideGame = window.gameData?.[gameKey];
-  if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'info', gameKey, restoreScroll, fromKey, noAnim })) return;
+  if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'info', gameKey, restoreScroll, fromKey, noAnim, gameKeys })) return;
   if (_requestModalStack(guideGame ? 'game-info' : 'game-record', { game: String(gameKey || '') }, { presentation: 'overlay' })) return;
   if (_gameSheetNavBack) {
     _gameSheetNavBack = false;
@@ -817,7 +834,7 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
   // 미보유 게임(gameData 없음): 정보시트가 없으므로 기록시트로 라우팅
   if (!game) {
     if (typeof gameKey === 'string' && gameKey) {
-      return openGameRecordSheet(gameKey);
+      return openGameRecordSheet(gameKey, { gameKeys, browseInfo: true });
     }
     return;
   }
@@ -892,18 +909,7 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
 
   gameSheetContent.innerHTML = `
     <!-- 고정 헤더 (진입 시부터 표시) -->
-    <div class="sheet-sticky-bar" id="sheetStickyBar" onclick="if(!event.target.closest('button,img')){const p=gameSheet?.querySelector('.game-sheet-scroll');if(p)p.scrollTo({top:0,behavior:'smooth'});}">
-      <img class="sheet-sticky-thumb"
-        src="${detail.image || DEFAULT_GAME_IMAGE}"
-        alt="${detail.title}"
-        onerror="this.onerror=null;this.src='${DEFAULT_GAME_IMAGE}';"
-        onclick="event.stopPropagation();_openCoverModal('${(detail.image || DEFAULT_GAME_IMAGE).replace(/'/g,"\\'")}');"
-        style="cursor:pointer;"
-      >
-      <span class="sheet-sticky-title">${detail.title}</span>
-      ${detail.rating ? `<span class="sheet-sticky-bgg">⭐ ${formatRating(detail.rating)}</span>` : ""}
-      <button aria-label="게임 정보 닫기" class="sheet-sticky-close" type="button" onclick="closeGameSheet()">✕</button>
-    </div>
+    ${buildGameInfoHeader(detail)}
 
     <!-- 위치에서 고른 게임은 location local navigation이 일반 게임 history보다 우선한다. -->
     ${_locationReturn
@@ -986,6 +992,9 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
   });
 
   _openAndInitSheet(gameKey, restoreScroll, noAnim);
+  if (gameKeys.includes(gameKey)) {
+    bindGameSheetNavigation(gameSheetContent.closest('.game-sheet-scroll'), gameKey, gameKeys, true);
+  }
 }
 
 function _gameIds(gameKey) {
@@ -1214,8 +1223,8 @@ function buildGameRecordHeader(gameKey) {
     </div>`;
 }
 
-function openGameRecordSheet(gameKey, { gameKeys = [] } = {}) {
-  if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'record', gameKey, gameKeys })) return;
+function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false } = {}) {
+  if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'record', gameKey, gameKeys, browseInfo })) return;
   if (_requestModalStack('game-record', { game: String(gameKey || ''), gameKeys }, { presentation: 'overlay' })) return;
   if (!gameSheet || !gameSheetContent) return;
   gameSheetContent._stopGameNavigation?.();
@@ -1273,7 +1282,7 @@ function openGameRecordSheet(gameKey, { gameKeys = [] } = {}) {
   gameSheet.classList.add('is-active');
   document.body.classList.add('sheet-open');
   _ensureGameSheetViewToken();
-  if (browsing && panel) bindRecordGameNavigation(panel, gameKey, gameKeys);
+  if (browsing && panel) bindGameSheetNavigation(panel, gameKey, gameKeys, browseInfo);
 
   // 래퍼가 쿼리 오류는 내부에서 로그함(2단계). 여기 catch는 init 함수 렌더 로직의 JS 예외를 삼키던 자리
   initSheetComments(gameKey).catch(err => console.error('[initSheetComments]', err));
@@ -1286,17 +1295,27 @@ function openGameRecordSheet(gameKey, { gameKeys = [] } = {}) {
   });
 }
 
-function bindRecordGameNavigation(scroller, gameKey, gameKeys) {
+function bindGameSheetNavigation(scroller, gameKey, gameKeys, browseInfo) {
+  if (!scroller || gameKeys.length < 2) return;
   const shell = scroller.closest('.game-sheet-panel');
   const index = gameKeys.indexOf(gameKey);
   const preview = key => {
     const card = document.createElement('div');
     card.className = 'game-sheet-scroll';
     card.dataset.gameKey = key;
-    card.innerHTML = `${buildGameRecordHeader(key)}
-      <div class="sheet-top-spacer"></div>
-      <div class="sheet-play-box"><div class="sheet-play-record">플레이 기록</div>
-      <p class="sheet-comments-empty">불러오는 중...</p></div>`;
+    const game = browseInfo && window.gameData?.[key];
+    if (game) {
+      const detail = GameView.getGameDetailData(game);
+      card.innerHTML = `${buildGameInfoHeader(detail)}
+        <div class="sheet-header"><div class="sheet-title-block">
+        ${detail.summaryKo ? `<p class="sheet-summary">${detail.summaryKo}</p>` : ''}
+        </div></div>`;
+    } else {
+      card.innerHTML = `${buildGameRecordHeader(key)}
+        <div class="sheet-top-spacer"></div>
+        <div class="sheet-play-box"><div class="sheet-play-record">플레이 기록</div>
+        <p class="sheet-comments-empty">불러오는 중...</p></div>`;
+    }
     return card;
   };
   const cards = [gameKeys[index - 1], gameKey, gameKeys[index + 1]].filter(Boolean)
@@ -1310,7 +1329,10 @@ function bindRecordGameNavigation(scroller, gameKey, gameKeys) {
       const { top, bottom } = shell.getBoundingClientRect();
       return { top, bottom };
     },
-    reveal: next => openGameRecordSheet(next.dataset.gameKey, { gameKeys }),
+    reveal: next => {
+      if (browseInfo) openGameSheet(next.dataset.gameKey, false, null, true, { gameKeys });
+      else openGameRecordSheet(next.dataset.gameKey, { gameKeys });
+    },
   });
 }
 
@@ -1835,6 +1857,8 @@ function _updateReactionSection(likers, curiousUsers) {
 
 async function initSheetLikes(gameKey) {
   if (!window.CottageDB) return;
+  const likeBtn = document.getElementById('sheetLikeBtn');
+  const curiousBtn = document.getElementById('sheetCuriousBtn');
   const user = window.getKakaoUser?.();
   const userId = user ? String(user.id) : null;
   const [likeCount, curiousCount, liked, curious, likers, curiousUsers] = await Promise.all([
@@ -1845,13 +1869,13 @@ async function initSheetLikes(gameKey) {
     window.CottageDB.getGameLikers?.(gameKey) || Promise.resolve([]),
     window.CottageDB.getGameCuriousUsers?.(gameKey) || Promise.resolve([]),
   ]);
-  const likeBtn = document.getElementById('sheetLikeBtn');
+  // 다른 게임으로 넘긴 뒤에는 이전 게임의 조회 결과를 새 버튼에 적용하지 않는다.
+  if (_currentSheetGameKey !== gameKey || !likeBtn?.isConnected || !curiousBtn?.isConnected) return;
   if (likeBtn) {
     likeBtn.textContent = `👍 좋아요 ${likeCount}`;
     likeBtn.classList.toggle('is-active', liked);
     document.getElementById('sheetLikeBtnWrap')?.classList.toggle('is-active', liked);
   }
-  const curiousBtn = document.getElementById('sheetCuriousBtn');
   if (curiousBtn) {
     curiousBtn.textContent = `🤔 궁금해요 ${curiousCount}`;
     curiousBtn.classList.toggle('is-active', curious);
@@ -3533,13 +3557,13 @@ window.addEventListener('cottage-auth-changed', () => {
 window.addEventListener('cottage-functional-surface-open', event => {
   const request = event.detail;
   if (request?.surface === 'game-sheet' && !request.handled) {
-    const { mode = 'info', gameKey, restoreScroll = false, fromKey = null, noAnim = false, gameKeys = [] } = request.payload || {};
+    const { mode = 'info', gameKey, restoreScroll = false, fromKey = null, noAnim = false, gameKeys = [], browseInfo = false } = request.payload || {};
     if (!gameKey) return;
     ensureGameSheet();
     _applyGamePresentationStack(request.presentationStack || null);
     request.handled = true;
-    if (mode === 'record') openGameRecordSheet(gameKey, { gameKeys });
-    else openGameSheet(gameKey, restoreScroll, fromKey, noAnim);
+    if (mode === 'record') openGameRecordSheet(gameKey, { gameKeys, browseInfo });
+    else openGameSheet(gameKey, restoreScroll, fromKey, noAnim, { gameKeys });
   }
   if (request?.surface === 'game-location' && !request.handled) {
     const { url } = request.payload || {};
