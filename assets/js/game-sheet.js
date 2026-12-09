@@ -1257,6 +1257,7 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false } = {}
     <div class="sheet-top-spacer"></div>
     ${_buildSheetReactionsHtml(gameKey)}
     <div class="sheet-social-group">
+      ${playWidget}
       <div class="sheet-comments-area">
         <div class="sheet-comments-header">
           <span class="sheet-comments-count-label" id="sheetCommentsCount-${gameKey}">게임평</span>
@@ -1279,7 +1280,6 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false } = {}
           <div id="sheetPhotosArea-${gameKey}"><span class="sheet-comments-empty">불러오는 중...</span></div>
         </div>
       </div>
-      ${playWidget}
     </div>
   `;
 
@@ -3119,6 +3119,7 @@ async function initPlayWidget(gameKey) {
     window.CottageDB.getAllProfiles?.() || [],
   ]);
 
+  const comments = await window.CottageDB.getRecordComments(allRecords.map(record => record.id));
   const myRecordIds = new Set(
     getMyPlayRecords(gameKey).map(r => String(r.id)).filter(Boolean)
   );
@@ -3150,7 +3151,13 @@ async function initPlayWidget(gameKey) {
   if (allRecords.length) {
     const items = allRecords.map(record => {
       const photos = window.buildPhotoHtml(window.parsePhotoUrls(record.photo_url), String(record.id), false);
-      return renderRecord(record, photos ? `<div class="sheet-play-record-photos" data-photo-record-id="${window.escAttr(record.id)}">${photos}</div>` : '');
+      const reviews = [
+        record.review_text ? { nickname: record.nickname, user_id: record.user_id, text: record.review_text } : null,
+        ...comments.filter(comment => String(comment.record_id) === String(record.id)).map(comment => ({
+          nickname: comment.nickname, user_id: comment.user_id, text: comment.comment_text,
+        })),
+      ].filter(Boolean).map(review => `<p class="pr-rec-review">${review.nickname ? `<span class="pr-rec-reviewer"${review.user_id ? ` data-user-id="${window.escAttr(review.user_id)}" data-identity-user-id="${window.escAttr(review.user_id)}"` : ''}>${window.escH(review.nickname)}</span> ` : ''}${window.escH(review.text)}</p>`).join('');
+      return renderRecord(record, reviews + (photos ? `<div class="sheet-play-record-photos" data-photo-record-id="${window.escAttr(record.id)}">${photos}</div>` : ''));
     });
     const [firstItem, ...rest] = items;
     const restItems = rest.join('');
@@ -3172,6 +3179,15 @@ async function initPlayWidget(gameKey) {
   _bindPlayWidgetEvents(widget, listId, allRecords);
   bindPlayRecordPhotos(widget, allRecords);
   _hydrateSheetParticipantIcons(widget, participantNickMap);
+  widget.querySelectorAll('.pr-rec-reviewer[data-user-id]').forEach(name => {
+    name.addEventListener('click', event => {
+      event.stopPropagation();
+      const backTo = _sheetBackTo(_currentSheetGameKey);
+      closeGameSheet();
+      window.openOtherProfileSheet?.(name.dataset.userId, { backTo });
+    });
+  });
+  void window.CottageAchievements?.hydrateIdentityIcons?.(widget);
 }
 
 // initPlayWidget이 innerHTML을 넣은 뒤의 이벤트 바인딩 (더보기 토글 · ✏️ 수정 · ⋯ 메뉴)

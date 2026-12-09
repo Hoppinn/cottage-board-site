@@ -273,7 +273,10 @@
     });
 
     renderInputPanel();
-    const loading = loadRecords();
+    const loading = startInput ? Promise.resolve() : loadRecords();
+    if (startInput && embedded) setTimeout(() => {
+      if (!recordsData && !recordsLoading) void loadRecords();
+    }, 4000);
     if (window.parent !== window) {
       const notifyReady = () => window.parent.postMessage({ type: 'cottage-hub-ready' }, location.origin);
       if (alignHomeRecord) void loading.then(() => requestAnimationFrame(notifyReady));
@@ -1034,6 +1037,7 @@
   }
 
   const autoAdvanceViews = new Map();
+  let onlyMyRecords = false;
 
   function renderRecords(data) {
     const panel = document.getElementById('prPanelRecords');
@@ -1058,6 +1062,8 @@
       }
     }
 
+    if (onlyMyRecords) data = (data || []).filter(record => canWriteRecordReview(record, user, _nickUserMap));
+
     const toggleHtml = `<div class="pr-view-toggle rec-tab-row" role="group" aria-label="플레이 기록 보기 방식">
       <button class="pr-vt-btn rec-tab-btn ${currentView === 'date' ? 'is-active' : ''}" type="button" data-view="date" aria-pressed="${currentView === 'date'}">날짜별</button>
       <button class="pr-vt-btn rec-tab-btn ${currentView === 'group' ? 'is-active' : ''}" type="button" data-view="group" aria-pressed="${currentView === 'group'}">모임별</button>
@@ -1067,12 +1073,6 @@
     const targetRecord = recordTargetRequested && data?.find(record => String(record.id) === focusedRecordId);
     const missingTarget = recordTargetRequested && !targetRecord
       ? '<p class="pr-empty">해당 플레이 기록을 찾을 수 없어요.</p>' : '';
-    if (!data?.length) {
-      panel.innerHTML = toggleHtml + (missingTarget || '<p class="pr-empty">아직 기록이 없어요.</p>');
-      bindToggle(panel);
-      return;
-    }
-
     const initialDate = targetRecord && !recordTargetShown
       ? window.CottageDB.playRecordSortDate(targetRecord) || '?' : '';
     const contentHtml = currentView === 'date'
@@ -1084,7 +1084,16 @@
       `<button class="pr-auto-advance" data-view="${currentView}" type="button" role="switch" aria-checked="${autoAdvanceEnabled}">
         <span>스크롤로 날짜 자동 펼치기</span><span class="pr-auto-advance-state" aria-hidden="true">${autoAdvanceEnabled ? '켜짐' : '꺼짐'}</span>
       </button>`;
-    panel.innerHTML = toggleHtml + autoAdvanceHtml + missingTarget + contentHtml;
+    const myToggle = `<button class="pr-my-records" type="button" role="switch" aria-checked="${onlyMyRecords}"><span>내 기록만</span><span class="pr-my-records-state">${onlyMyRecords ? '켜짐' : '꺼짐'}</span></button>`;
+    panel.innerHTML = toggleHtml + `<div class="pr-view-options">${autoAdvanceHtml}${myToggle}</div>` + missingTarget + (data?.length ? contentHtml : '<p class="pr-empty">기록이 없어요.</p>');
+    panel.querySelector('.pr-my-records').addEventListener('click', () => {
+      if (!onlyMyRecords && !window.getKakaoUser?.()) { window.requireLogin?.(() => {}); return; }
+      onlyMyRecords = !onlyMyRecords;
+      recordTargetRequested = false;
+      alignHomeRecord = false;
+      renderRecords(recordsData);
+      panel.querySelector('.pr-my-records')?.focus({ preventScroll: true });
+    });
     let homeAnchor;
     if (targetRecord) {
       const target = panel.querySelector(`.pr-rec-row[data-id="${focusedRecordId}"]`);

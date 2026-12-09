@@ -10554,3 +10554,12 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 }
 .play-score-add { display: block; min-height: 30px; margin-top: 5px; }
 .play-score-field [hidden] { display: none; }
+
+.pr-view-options{display:flex;gap:8px;margin-bottom:12px;}
+.pr-view-options .pr-auto-advance,.pr-my-records{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;margin:0;padding:6px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--green);font:inherit;font-size:12px;font-weight:600;cursor:pointer;}
+.pr-my-records-state{font-size:11px;color:var(--text-info);}
+
+.pr-view-options .pr-auto-advance[hidden]{display:none;}
+.sheet-my-record-item > .pr-rec-review{flex-basis:100%;width:100%;box-sizing:border-box;}
+.sheet-my-record-item > .sheet-play-record-photos{flex-basis:100%;width:100%;}
+.sheet-social-group > .sheet-comments-area{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:12px;}

@@ -44,6 +44,19 @@ async function verifyNavigation(context) {
   assert.ok(await december.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
   assert.equal(await december.locator('.play-date-arrow').last().getAttribute('aria-label'), '이전 기록 날짜');
 
+  const myFilter = datePanel.getByRole('switch', { name: /내 기록만/ });
+  assert.equal(await myFilter.getAttribute('aria-checked'), 'false');
+  await myFilter.click();
+  assert.equal(await datePanel.getByRole('switch', { name: /내 기록만/ }).getAttribute('aria-checked'), 'true');
+  assert.equal(await datePanel.locator('.pr-rec-row[data-id="902"]').count(), 0);
+  assert.equal(await datePanel.locator('.pr-rec-row[data-id="801"]').count(), 1);
+  for (const view of ['모임별', '게임별', '날짜별']) {
+    await datePanel.getByRole('button', { name: view, exact: true }).click();
+    assert.equal(await datePanel.getByRole('switch', { name: /내 기록만/ }).getAttribute('aria-checked'), 'true');
+  }
+  await datePanel.getByRole('switch', { name: /내 기록만/ }).click();
+  await datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]').waitFor();
+
   const touch = await context.newCDPSession(datesPage);
   const touchEvent = (type, point) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
   const swipe = async (target, dx) => {
@@ -128,7 +141,7 @@ async function verifyNavigation(context) {
   await social.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
   const gameRecords = social.locator('.sheet-my-records-list');
   await gameRecords.locator('.sheet-my-record-item').first().getByText('26.12.01(화)', { exact: false }).waitFor();
-  for (const [index, label] of ['게임평', '사진', '플레이기록'].entries()) {
+  for (const [index, label] of ['플레이기록', '게임평', '사진'].entries()) {
     assert.ok((await social.locator(':scope > div').nth(index).innerText()).startsWith(label));
   }
   await gameRecords.locator('.sheet-list-more-btn').click();
@@ -372,6 +385,9 @@ async function verifyNavigation(context) {
   await recordsBoardPage.evaluate(() => window.openProfilePanel('records'));
   const recordsBoard = recordsBoardPage.locator('#profileSubSheet');
   await recordsBoard.locator('.record-photo-thumb').first().waitFor();
+  const headers = await recordsBoard.locator('.profile-activity-header').allTextContents();
+  assert.deepEqual(headers.slice(0, 3).map(text => text.trim().split(' ')[1]), ['플레이', '게임평', '사진']);
+  assert.ok(await recordsBoard.locator('.profile-activity-group--plays .profile-activity-item:visible').count() <= 3);
   assert.deepEqual(await recordsBoard.locator('.profile-play-date').allTextContents(),
     ['26.12.07(월)', '26.12.01(화)']);
   assert.deepEqual(await recordsBoard.locator('.profile-review-date').allTextContents(),
@@ -999,9 +1015,9 @@ async function main() {
     await page.locator('.sheet-my-record-item').first().waitFor();
     const sections = page.locator('.sheet-social-group');
     assert.deepEqual(await sections.locator('[id^=sheetCommentsCount], [id^=sheetPhotosCount], [id^=sheetPlayWidget]').evaluateAll(els => els.map(el => el.id.split('-')[0])),
-      ['sheetCommentsCount', 'sheetPhotosCount', 'sheetPlayWidget']);
+      ['sheetPlayWidget', 'sheetCommentsCount', 'sheetPhotosCount']);
     const recordsSection = sections.locator('[id^=sheetPlayWidget]');
-    assert.doesNotMatch(await recordsSection.innerText(), /다른 전략|마지막 라운드|이 판에 게임평 쓰기/);
+    assert.match(await recordsSection.innerText(), /다른 전략/);
     const photoButton = sections.getByRole('button', { name: '📷 남기기', exact: true });
     const photoPicker = sections.getByRole('group', { name: '사진을 남길 기록 선택' });
     const photoModal = page.getByRole('dialog', { name: '사진 남기기' });
