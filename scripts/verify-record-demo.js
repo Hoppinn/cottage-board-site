@@ -22,6 +22,22 @@ async function render(url) {
   return { status, headers, body };
 }
 
+async function tapWithSiteFeedback(page, target, pressedTarget = target) {
+  await target.scrollIntoViewIfNeeded();
+  assert.equal(await target.evaluate(el => getComputedStyle(el).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)', String(target));
+  const box = await target.boundingBox();
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  try {
+    assert.equal(await pressedTarget.getAttribute('data-ui-pressed'), '');
+    assert.equal(await pressedTarget.evaluate(el => getComputedStyle(el).filter), 'brightness(0.96)');
+  } finally {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.detach();
+  }
+}
+
 async function verifyNavigation(context) {
   const datesPage = await context.newPage();
   await datesPage.goto(route + '?view=home');
@@ -61,6 +77,10 @@ async function verifyNavigation(context) {
       return Math.abs(window.scrollY - destination) < 2;
     }, count);
   }
+  const meetingDay = datesPage.locator('.meeting-day-chip:not(.is-selected)').first();
+  const meetingDate = await meetingDay.getAttribute('data-date');
+  await tapWithSiteFeedback(datesPage, meetingDay);
+  await datesPage.locator(`.meeting-day-chip.is-selected[data-date="${meetingDate}"]`).waitFor();
   await datesPage.goto(route + '?embed=1');
   const datePanel = datesPage.locator('#prPanelRecords');
   const december = datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]');
@@ -552,7 +572,8 @@ async function verifyNavigation(context) {
     await boardFrame.waitFor({ state: 'detached' });
     await recordsBoard.waitFor();
   };
-  await plays.locator('.profile-play-date').first().click();
+  const playDate = plays.locator('.profile-play-date').first();
+  await tapWithSiteFeedback(recordsBoardPage, playDate, plays.locator('[data-profile-record]').first());
   const myRecord = hub.locator('.pr-rec-row.is-record-target[data-id="850"]');
   await myRecord.waitFor();
   assert.equal(await hub.getByRole('switch', { name: '내 기록만' }).getAttribute('aria-checked'), 'true');
@@ -563,7 +584,9 @@ async function verifyNavigation(context) {
   }));
   await closeBoardFrame();
   await reviewGroup.getByRole('button', { name: '전체보기 ▼' }).click();
-  await reviewGroup.getByText('다른 회원 기록에 연결된 게임평', { exact: true }).click();
+  const linkedReview = reviewGroup.getByText('다른 회원 기록에 연결된 게임평', { exact: true });
+  const linkedReviewCard = reviewGroup.locator('[data-profile-record]').filter({ hasText: '다른 회원 기록에 연결된 게임평' });
+  await tapWithSiteFeedback(recordsBoardPage, linkedReview, linkedReviewCard);
   await hub.locator('.pr-rec-row.is-record-target[data-id="852"]').getByText('다른 회원 기록에 연결된 게임평').waitFor();
   assert.equal(await hub.getByRole('switch', { name: '내 기록만' }).getAttribute('aria-checked'), 'false');
   await closeBoardFrame();
@@ -626,7 +649,7 @@ async function verifyMemberProfiles(context) {
     sessionStorage.setItem(storageKey, JSON.stringify(data));
   });
   await membersPage.goto(route + '?view=members');
-  await membersPage.getByRole('button', { name: '너울 프로필 보드 열기' }).click();
+  await tapWithSiteFeedback(membersPage, membersPage.getByRole('button', { name: '너울 프로필 보드 열기' }));
   const profile = membersPage.locator('#profileSubSheet');
   const nextMember = profile.getByRole('button', { name: '다음 모임원' });
   const previousMember = profile.getByRole('button', { name: '이전 모임원' });
