@@ -8918,7 +8918,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .sheet-info-photos { margin: 12px 0 8px; }
 .sheet-info-photos .pr-rec-photo-wrap { margin: 0; scrollbar-width: thin; }
 .sheet-info-photo-button {
-  flex: 0 0 min(64%, 230px);
+  flex: 0 0 min(76%, 260px);
   overflow: hidden;
   border: 0;
   border-radius: 8px;

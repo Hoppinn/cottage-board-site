@@ -968,6 +968,7 @@
       const [leftLabel, rightLabel] = labels || (sheetControls
         ? ['이전 게임', '다음 게임'] : ['다음 기록 날짜', '이전 기록 날짜']);
       for (const [step, icon, label] of [[-1, '‹', leftLabel], [1, '›', rightLabel]]) {
+        if (!label) continue;
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'play-date-arrow';

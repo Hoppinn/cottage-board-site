@@ -1020,8 +1020,9 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
   });
 
   _openAndInitSheet(gameKey, restoreScroll, noAnim, designerPosition);
-  if (gameKeys.includes(gameKey)) {
-    bindGameSheetNavigation(gameSheetContent.closest('.game-sheet-scroll'), gameKey, gameKeys, true);
+  const historyEntry = _gameSheetHistory.at(-1);
+  if (historyEntry || gameKeys.includes(gameKey)) {
+    bindGameSheetNavigation(gameSheetContent.closest('.game-sheet-scroll'), gameKey, gameKeys, true, historyEntry);
   }
 }
 
@@ -1325,8 +1326,8 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false } = {}
   });
 }
 
-function bindGameSheetNavigation(scroller, gameKey, gameKeys, browseInfo) {
-  if (!scroller || gameKeys.length < 2) return;
+function bindGameSheetNavigation(scroller, gameKey, gameKeys, browseInfo, historyEntry) {
+  if (!scroller || (!historyEntry && gameKeys.length < 2)) return;
   const shell = scroller.closest('.game-sheet-panel');
   const index = gameKeys.indexOf(gameKey);
   const preview = key => {
@@ -1348,19 +1349,22 @@ function bindGameSheetNavigation(scroller, gameKey, gameKeys, browseInfo) {
     }
     return card;
   };
-  const cards = [gameKeys[index - 1], gameKey, gameKeys[index + 1]].filter(Boolean)
-    .map(key => key === gameKey ? scroller : preview(key));
+  const cards = historyEntry ? [preview(historyEntry.gameKey), scroller] :
+    [gameKeys[index - 1], gameKey, gameKeys[index + 1]].filter(Boolean)
+      .map(key => key === gameKey ? scroller : preview(key));
   scroller.classList.add('is-open');
   gameSheetContent._stopGameNavigation = window.bindPlayDateNavigation(shell, {
     groups: [cards],
     sheetControls: shell,
     scrollOwner: scroller,
+    labels: historyEntry ? ['이전에 방문한 게임', null] : null,
     viewport: () => {
       const { top, bottom } = shell.getBoundingClientRect();
       return { top, bottom };
     },
     reveal: next => {
-      if (browseInfo) openGameSheet(next.dataset.gameKey, false, null, true, { gameKeys });
+      if (historyEntry) goBackGameSheet();
+      else if (browseInfo) openGameSheet(next.dataset.gameKey, false, null, true, { gameKeys });
       else openGameRecordSheet(next.dataset.gameKey, { gameKeys });
     },
   });

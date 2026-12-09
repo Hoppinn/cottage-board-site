@@ -810,6 +810,27 @@ async function verifyRecommendationSheets(context) {
   assert.ok(designerPosition.left > 0);
   // Clicking through Playwright's auto-scroll would alter the position we're testing.
   await designerStrip.locator('.sheet-same-design-card').first().evaluate(card => card.click());
+  const historyBack = sheet.getByRole('button', { name: '이전에 방문한 게임', exact: true });
+  await historyBack.waitFor();
+  assert.equal(await sheet.locator('.play-date-controls button').count(), 1);
+  assert.equal(await next.count(), 0);
+  const firstDesignerTitle = await title.innerText();
+  await designerStrip.locator('.sheet-same-design-card').first().evaluate(card => card.click());
+  assert.notEqual(await title.innerText(), firstDesignerTitle);
+  assert.equal(await sheet.locator('.play-date-controls button').count(), 1);
+
+  await sheet.locator('.game-sheet-panel').evaluate(panel =>
+    Promise.all(panel.getAnimations().map(animation => animation.finished.catch(() => {}))));
+  const historyHeader = await sheet.locator('.sheet-sticky-bar').boundingBox();
+  const backStart = { x: historyHeader.x + historyHeader.width * .22, y: historyHeader.y + historyHeader.height / 2 };
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [backStart] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...backStart, x: backStart.x + 145 }] });
+  await page.locator('.play-date-slide-layer .sheet-sticky-title').filter({ hasText: firstDesignerTitle }).waitFor();
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sheet.getByText(firstDesignerTitle, { exact: true }).first().waitFor();
+  await page.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
+  assert.equal(await title.innerText(), firstDesignerTitle);
+  assert.equal(await next.count(), 0);
   await page.evaluate(() => {
     const db = window.CottageDB;
     const getRecords = db.getGamePlayRecords;
@@ -821,7 +842,8 @@ async function verifyRecommendationSheets(context) {
       return records;
     };
   });
-  await sheet.locator('.sheet-back-btn--hist').click();
+  await historyBack.click();
+  await page.locator('.play-date-slide-layer .sheet-sticky-title').filter({ hasText: '페야의늪' }).waitFor();
   await expectGame('페야의늪');
   await sheet.locator('.sheet-info-photos').waitFor();
   await page.waitForFunction(({ top, left }) => {
@@ -849,7 +871,7 @@ async function verifyRecommendationSheets(context) {
     return englishTitle?.classList.contains('sheet-en-title') &&
       englishTitle.previousElementSibling?.classList.contains('sheet-sticky-bar') &&
       summary && Math.abs(firstPhoto.left - summary.getBoundingClientRect().left) < 1 &&
-      Math.abs(firstPhoto.width - Math.min(stripBounds.width * 0.64, 230)) < 1 &&
+      Math.abs(firstPhoto.width - Math.min(stripBounds.width * 0.76, 260)) < 1 &&
       nextPhoto && nextPhoto.left < stripBounds.right && nextPhoto.right > stripBounds.right;
   }));
   const sections = sheet.locator('.sheet-same-designer, .sheet-info-photos, .sheet-records-group .sheet-preview-section');
