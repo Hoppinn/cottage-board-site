@@ -2038,7 +2038,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     panel._restorePresentationInteraction?.();
     panel.remove();
     // restoreScroll=true(보던 지점으로) + noAnim=true(올라오는 연출 없이) — 원래 있던 시트로 돌아가는 것이므로
-    if (backTo.type === 'gameSheet') { window.ensureGameSheet?.(); window.openGameSheet?.(backTo.gameKey, true, null, true); }
+    if (backTo.type === 'gameSheet') { window.ensureGameSheet?.(); window.openGameSheet?.(backTo.gameKey, true, null, true, { gameKeys: backTo.gameKeys }); }
     else if (backTo.type === 'panel') openProfilePanel(backTo.autoSubsheet || null, backTo.opts || {});
   });
 

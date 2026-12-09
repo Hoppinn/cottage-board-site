@@ -47,10 +47,26 @@
     const more = photoUrls.length - SHOW;
     const allAttr = _escAttr(JSON.stringify(photoUrls));
     return `<div class="pr-rec-photo-wrap" data-urls="${allAttr}">
-      ${photoUrls.map((u, i) => `<div class="pr-rec-photo-item${i >= SHOW ? ' sheet-photo-hidden' : ''}"><img class="pr-rec-photo" src="${_escAttr(u)}" alt="사진" loading="lazy" data-idx="${i}">${canDelPhoto ? `<button aria-label="사진 빼기" class="pr-rec-photo-del" data-id="${recordId}" data-url="${_escAttr(u)}" type="button">×</button>` : ''}</div>`).join('')}
+      ${photoUrls.map((u, i) => `<div class="pr-rec-photo-item${i >= SHOW ? ' sheet-photo-hidden' : ''}"><img class="pr-rec-photo" src="${_escAttr(u)}" alt="사진" width="106" height="80" loading="lazy" data-idx="${i}">${canDelPhoto ? `<button aria-label="사진 빼기" class="pr-rec-photo-del" data-id="${recordId}" data-url="${_escAttr(u)}" type="button">×</button>` : ''}</div>`).join('')}
       ${more > 0 ? `<div class="pr-rec-photo-more">+${more}장</div>` : ''}
     </div>`;
   }
+
+  // 공유 기록 썸네일만 새 요청으로 재시도한다. 라이트박스는 data-urls의 원본을 사용한다.
+  document.addEventListener('error', event => {
+    const img = event.target;
+    if (!img.matches?.('.pr-rec-photo-wrap img.pr-rec-photo')) return;
+    const url = new URL(img.src);
+    if (!img.dataset.photoRetry && url.origin === window.SUPABASE_CONFIG?.url &&
+        url.pathname.startsWith('/storage/v1/object/public/play-photos/')) {
+      img.dataset.photoRetry = 'true';
+      img.loading = 'eager';
+      url.searchParams.set('previewRetry', '1');
+      img.src = url.href;
+      return;
+    }
+    img.classList.add('is-photo-unavailable');
+  }, true);
 
   // 플레이기록의 사람 표시는 기록 작성자와 participant 입력 텍스트를 다른 의미로 다룬다.
   // 작성자는 stable user_id가 있으면 직접 연결하고 항상 먼저 보인다. player_names는 전체 입력
@@ -896,14 +912,14 @@
   }
 
   function bindPlayDateNavigation(root, {
-    groups, scrollOwner, viewport, reveal, sheetControls = null, labels, keepScrollPosition = false, autoAdvanceToggle = null,
+    groups, scrollOwner, viewport, reveal, sheetControls = null, labels, keepScrollPosition = false, autoAdvanceToggle = null, initialAnchor = null,
   }) {
     const controls = new Map();
     const events = new AbortController();
     const options = { signal: events.signal };
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const scrollTarget = scrollOwner === document.scrollingElement ? window : scrollOwner;
-    const photoStripSelector = '.pr-rec-photo-wrap';
+    const stripSelector = '.pr-rec-photo-wrap, .sheet-play-scroll, .sheet-same-design-scroll';
     const editable = 'input, textarea, select, [contenteditable]';
     let frame = 0;
     let drag = null;
@@ -953,7 +969,12 @@
         lastScrollTop = scrollOwner.scrollTop;
       }, options);
     }
-    if (!controls.size) return () => events.abort();
+    if (initialAnchor) align(initialAnchor);
+    if (!controls.size) return () => {
+      events.abort();
+      cancelAnimationFrame(frame);
+      spacer.remove();
+    };
 
     function placeControls() {
       frame = 0;
@@ -1024,8 +1045,8 @@
       layer.append(track);
       document.body.append(layer);
       outgoing.scrollTop = card.scrollTop;
-      const originalStrips = card.querySelectorAll(photoStripSelector);
-      outgoing.querySelectorAll(photoStripSelector).forEach((strip, index) => {
+      const originalStrips = card.querySelectorAll(stripSelector);
+      outgoing.querySelectorAll(stripSelector).forEach((strip, index) => {
         strip.scrollLeft = originalStrips[index].scrollLeft;
       });
       card.classList.add('play-date-in-motion');
@@ -1094,7 +1115,9 @@
       if (!controls.has(card)) return;
       drag = {
         card, id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
-        photos: event.target.closest(photoStripSelector), owner: null,
+        strip: event.target.closest(stripSelector) ||
+          event.target.closest('.sheet-preview-section, .sheet-same-designer')?.querySelector(stripSelector),
+        owner: null,
       };
     }, options);
 
@@ -1108,17 +1131,18 @@
           drag = null;
           return;
         }
-        const strip = drag.photos;
+        const strip = drag.strip;
         const scrollLeft = strip?.scrollLeft ?? 0;
         const scrollMax = strip ? strip.scrollWidth - strip.clientWidth : 0;
-        // 끝에 닿은 스와이프는 사진에서 끝내고, 다음 스와이프부터 카드를 넘긴다.
+        // 목록 끝에 닿으면 다음 스와이프부터 페이지를 넘긴다.
         const canScroll = scrollMax > 1 && (dx < 0 ? scrollLeft < scrollMax - 1 : scrollLeft > 1);
-        drag.owner = canScroll ? 'photos' : 'card';
+        drag.owner = canScroll ? 'strip' : 'card';
+        if (canScroll) strip.classList.add('is-dragging');
         drag.scrollLeft = scrollLeft;
         root.setPointerCapture(event.pointerId);
       }
-      if (drag.owner === 'photos') {
-        drag.photos.scrollLeft = drag.scrollLeft - dx;
+      if (drag.owner === 'strip') {
+        drag.strip.scrollLeft = drag.scrollLeft - dx;
         return;
       }
       const step = dx < 0 ? 1 : -1;
@@ -1136,11 +1160,14 @@
 
     const endDrag = event => {
       if (!drag || drag.id !== event.pointerId) return;
-      const { card, owner, x, time } = drag;
+      const { card, owner, strip, x, time } = drag;
       drag = null;
       if (!owner) return;
       suppressClick = true;
-      if (owner === 'photos') return;
+      if (owner === 'strip') {
+        strip.classList.remove('is-dragging');
+        return;
+      }
       const dx = event.clientX - x;
       const distance = Math.abs(dx);
       const threshold = Math.min(108, Math.max(48, card.clientWidth * 0.25));
@@ -1167,6 +1194,7 @@
     queueControls();
 
     return () => {
+      drag?.strip?.classList.remove('is-dragging');
       events.abort();
       cancelAnimationFrame(frame);
       clearSlide();

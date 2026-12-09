@@ -844,6 +844,26 @@ body.recommend-page main{
   z-index:0;
 }
 .recommend-header--photo > *{ position:relative; z-index:1; }
+.recommend-header--photo .recommend-catalog-link{
+  position:absolute;
+  inset-inline-end:10px;
+  bottom:8px;
+  display:grid;
+  gap:2px;
+  padding:6px 9px;
+  border-radius:8px;
+  background:rgba(40,28,19,.86);
+  color:#fff;
+  text-align:end;
+  font-size:11px;
+  line-height:1.35;
+  text-decoration:none;
+}
+.recommend-catalog-link strong{font-size:12px;}
+.recommend-catalog-link:is(:hover,:focus-visible){text-decoration:underline;}
+#recommend .recommend-header:has(.recommend-catalog-link){min-height:168px;}
+#recommend .recommend-header:has(.recommend-catalog-link) .recommend-title-group{margin-bottom:33px;}
+
 .recommend-header.recommend-header--photo{
   align-items:center;
   justify-content:center;
@@ -7994,6 +8014,7 @@ body.embed-mode #introFormCard{margin-top:11px;}
 .planner-sheet-modal.is-quick-entry .sheet-fullscreen-link{display:none;}
 .planner-sheet-modal.is-quick-entry .planner-sheet-loader{background:transparent;}
 .planner-sheet-modal.is-quick-entry .planner-sheet-frame{background:transparent;}
+.planner-sheet-modal.is-awaiting-sheet .planner-sheet-frame{visibility:hidden;}
 .sheet-fullscreen-link{position:absolute;bottom:10px;right:12px;font-size:11px;color:var(--text-info);text-decoration:none;z-index:2;opacity:0.75;}
 .sheet-fullscreen-link:hover{opacity:1;text-decoration:underline;}
 
@@ -8252,7 +8273,10 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .rp-review{font-size:12px;color:var(--ink);margin:4px 0 0;line-height:1.5;font-style:italic;opacity:.8;}
 .rp-empty{font-size:13px;color:var(--text-info);text-align:center;padding:20px 0;margin:0;}
 .rp-rich-card{padding:12px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--border);}
-.rp-rich-date{font-size:12px;color:var(--text-info);margin-bottom:8px;}
+.rp-rich-date{font:inherit;font-size:12px;color:var(--text-info);margin-bottom:8px;padding:0;border:0;background:none;cursor:pointer;}
+.rp-rich-date:is(:hover,:focus-visible){text-decoration:underline;}
+.rp-rich-card[data-record-id]{cursor:pointer;}
+
 
 /* 이번주 모임 */
 .meeting-status{margin-bottom:14px;}
@@ -8412,8 +8436,9 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-panel.is-active { display: block; }
 
 .play-date-card { position: relative; touch-action: pan-y pinch-zoom; }
-/* 사진 스크롤러 안에서도 가로 제스처는 카드의 포인터 처리로 보낸다. */
-.play-date-card .pr-rec-photo-wrap { touch-action: pan-y pinch-zoom; }
+/* 내부 목록과 카드가 같은 가로 제스처 판정을 공유한다. */
+.play-date-card :is(.pr-rec-photo-wrap, .sheet-play-scroll, .sheet-same-design-scroll) { touch-action: pan-y pinch-zoom; }
+.play-date-card :is(.sheet-play-scroll, .sheet-same-design-scroll).is-dragging { scroll-snap-type: none; }
 .play-date-controls {
   position: absolute;
   inset-inline: 0;
@@ -8877,13 +8902,25 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-rec-photo-wrap { display: flex; flex-wrap: nowrap; gap: 8px; margin-top: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; min-width: 0; max-width: 100%; }
 .pr-rec-photo-item { position: relative; flex-shrink: 0; }
 .pr-rec-photo { height: 80px; width: auto; border-radius: 6px; display: block; cursor: pointer; }
+.pr-rec-photo.is-photo-unavailable { width: 106px; background: var(--bg); color: transparent; }
+.pr-rec-photo-item:has(> .is-photo-unavailable)::after {
+  content: "사진 열기";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-info);
+  font-size: 12px;
+  pointer-events: none;
+}
+
 .pr-rec-photo-del { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.55); color: #fff; border: none; border-radius: 4px; font-size: 10px; padding: 2px 6px; cursor: pointer; display: none; }
 .pr-rec-row.is-editing .pr-rec-photo-del { display: block; }
 .pr-rec-photo-more { height: 80px; min-width: 52px; background: rgba(0,0,0,0.45); color: #fff; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
 
 /* view toggle */
-.pr-view-toggle { display: flex; gap: 8px; margin-bottom: 26px; }
-.pr-view-toggle:has(+ .pr-auto-advance:not([hidden])) { margin-bottom: 10px; }
+.pr-view-toggle.rec-tab-row { width: 100%; max-width: none; margin-bottom: 16px; }
+.pr-view-toggle:has(+ .pr-auto-advance:not([hidden])) { margin-bottom: 8px; }
 .pr-auto-advance:not([hidden]) { display: inline-flex; }
 .pr-auto-advance {
   align-items: center;
@@ -8920,8 +8957,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   background: radial-gradient(circle at 22px center, #fff 5px, transparent 6px), var(--green);
 }
 .pr-auto-advance:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-.pr-vt-btn { flex: 1; padding: 8px; font-size: 13px; font-weight: 700; border: 1px solid var(--border); border-radius: 8px; background: var(--card-bg,#fff); color: var(--muted); cursor: pointer; font-family: inherit; }
-.pr-vt-btn.is-active { background: var(--green); color: #fff; border-color: var(--green); }
 
 /* tag input */
 .tag-input-wrap { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; background: #fff; min-height: 34px; cursor: text; box-sizing: border-box; width: 100%; }

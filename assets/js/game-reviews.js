@@ -209,6 +209,7 @@
     const hashParams = new URLSearchParams(location.hash.slice(1));
     const recordParam = params.get('record') ?? hashParams.get('record');
     recordTargetRequested = recordParam !== null;
+    alignHomeRecord = embedded && hashParams.get('align') === 'home';
     focusedRecordId = /^\d+$/.test(recordParam || '') ? recordParam : '';
     const startInput = !recordTargetRequested && (params.get('tab') === 'input' || hashParams.get('tab') === 'input');
     if (startInput && params.get('from') === 'club-history') inputGroupName = window.clubPlayGroup;
@@ -243,11 +244,13 @@
     });
 
     renderInputPanel();
-    loadRecords();
-
-    // embedded modal: notify parent that tabs are rendered (hides loading state)
+    const loading = loadRecords();
     if (window.parent !== window) {
-      window.parent.postMessage({ type: 'cottage-hub-ready' }, '*');
+      const notifyReady = () => window.parent.postMessage({
+        type: 'cottage-hub-ready', homeRecordId: alignHomeRecord ? focusedRecordId : '',
+      }, '*');
+      if (alignHomeRecord) void loading.then(() => requestAnimationFrame(notifyReady));
+      else notifyReady();
     }
   }
 
@@ -554,6 +557,7 @@
   let focusedRecordId = '';
   let recordTargetRequested = false;
   let recordTargetShown = false;
+  let alignHomeRecord = false;
   // 회원 전체의 현재 닉네임·본명 → userId. loadRecords에서 1회 채운다(renderRecords는 7곳에서 불리는
   // 동기 재렌더라 그 안에서 조회하면 안 됨). 참여자 태그 클릭 진입점이 이 맵을 쓴다.
   let _profileNickMap = new Map();
@@ -619,7 +623,7 @@
       recordsData = _recs;
       _profileNickMap = buildPlayParticipantNickMap(_profiles);
       _recordCommentsMap = commentsByRecord;
-      renderRecords(recordsData);
+      await renderRecords(recordsData);
     } catch (err) {
       if (load !== latestRecordsLoad) return;
       console.error(err);
@@ -1009,10 +1013,10 @@
       }
     }
 
-    const toggleHtml = `<div class="pr-view-toggle">
-      <button class="pr-vt-btn ${currentView === 'date' ? 'is-active' : ''}" data-view="date">날짜별</button>
-      <button class="pr-vt-btn ${currentView === 'group' ? 'is-active' : ''}" data-view="group">모임별</button>
-      <button class="pr-vt-btn ${currentView === 'game' ? 'is-active' : ''}" data-view="game">게임별</button>
+    const toggleHtml = `<div class="pr-view-toggle rec-tab-row" role="group" aria-label="플레이 기록 보기 방식">
+      <button class="pr-vt-btn rec-tab-btn ${currentView === 'date' ? 'is-active' : ''}" type="button" data-view="date" aria-pressed="${currentView === 'date'}">날짜별</button>
+      <button class="pr-vt-btn rec-tab-btn ${currentView === 'group' ? 'is-active' : ''}" type="button" data-view="group" aria-pressed="${currentView === 'group'}">모임별</button>
+      <button class="pr-vt-btn rec-tab-btn ${currentView === 'game' ? 'is-active' : ''}" type="button" data-view="game" aria-pressed="${currentView === 'game'}">게임별</button>
     </div>`;
 
     const targetRecord = recordTargetRequested && data?.find(record => String(record.id) === focusedRecordId);
@@ -1036,6 +1040,7 @@
         <span>스크롤로 날짜 자동 펼치기</span><span class="pr-auto-advance-state" aria-hidden="true">${autoAdvanceEnabled ? '켜짐' : '꺼짐'}</span>
       </button>`;
     panel.innerHTML = toggleHtml + autoAdvanceHtml + missingTarget + contentHtml;
+    let homeAnchor;
     if (targetRecord) {
       const target = panel.querySelector(`.pr-rec-row[data-id="${focusedRecordId}"]`);
       if (target) {
@@ -1044,12 +1049,17 @@
         card?.classList.add('is-record-target-card');
         if (!recordTargetShown && currentView === 'date') {
           recordTargetShown = true;
-          const scrollToCard = card?.querySelector('.pr-rec-row') === target;
-          const scrollTarget = scrollToCard ? card : target;
-          requestAnimationFrame(() => scrollTarget.scrollIntoView({
-            block: scrollToCard ? 'start' : 'nearest',
-            behavior: 'instant',
-          }));
+          if (alignHomeRecord) {
+            const date = target.closest('.pr-sub-session');
+            homeAnchor = date.querySelector('.pr-rec-row') === target ? date.querySelector('.pr-sub-hd') : target;
+          } else {
+            const scrollToCard = card?.querySelector('.pr-rec-row') === target;
+            const scrollTarget = scrollToCard ? card : target;
+            requestAnimationFrame(() => scrollTarget.scrollIntoView({
+              block: scrollToCard ? 'start' : 'nearest',
+              behavior: 'instant',
+            }));
+          }
         }
       }
     }
@@ -1236,7 +1246,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         window.openOtherProfileSheet?.(userId);
       });
     });
-    void window.CottageAchievements?.hydrateIdentityIcons?.(panel);
+    const identityReady = window.CottageAchievements?.hydrateIdentityIcons?.(panel);
     // ⋯ 메뉴 「이 날 캡션 복사」 — 메뉴를 닫지 않도록 전파를 멈춘다(복사됨! 표시를 봐야 한다)
     panel.querySelectorAll('.pr-rec-caption-action').forEach(btn => {
       btn.addEventListener('click', e => { e.stopPropagation(); window.copyCaption?.(btn); });
@@ -1390,7 +1400,12 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     // 전체 리로드(refreshPlayRecordsBoard) 경로: 지웠던 펼침·스크롤을 복원(동기 편집 경로와 같은 헬퍼)
     if (_restoreState) _restoreViewState(panel, _restoreState._openSess, _restoreState._openSub, _restoreState._sy, _restoreState._openMonth);
     if (currentView === 'game') bindRecordedGameNavigation(panel);
-    else panel._stopDateNavigation = bindBoardDateNavigation(panel, currentView);
+    else if (homeAnchor) {
+      return Promise.allSettled([identityReady, document.fonts?.ready]).then(() => {
+        if (!homeAnchor.isConnected) return;
+        panel._stopDateNavigation = bindBoardDateNavigation(panel, currentView, homeAnchor);
+      });
+    } else panel._stopDateNavigation = bindBoardDateNavigation(panel, currentView);
   }
 
   function bindRecordedGameNavigation(panel) {
@@ -1407,7 +1422,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     }
   }
 
-  function bindBoardDateNavigation(panel, view) {
+  function bindBoardDateNavigation(panel, view, initialAnchor) {
     const scopes = view === 'group' ? [...panel.querySelectorAll('.pr-session')] : [panel];
     const groups = scopes.map(scope => [...scope.querySelectorAll('.pr-sub-session')]
       .filter(card => /^\d{4}-\d{2}-\d{2}$/.test(card.dataset.date))
@@ -1423,6 +1438,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     return window.bindPlayDateNavigation(panel, {
       groups,
       autoAdvanceToggle: panel.querySelector('.pr-auto-advance'),
+      initialAnchor,
       scrollOwner: document.scrollingElement,
       viewport: () => {
         const boundary = [tabs, siteHeader].reduce((top, header) => {
@@ -1462,8 +1478,10 @@ const toggle = hd?.querySelector('.pr-session-toggle');
   function bindToggle(panel) {
     panel.querySelectorAll('.pr-vt-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (currentView === btn.dataset.view) return;
         currentView = btn.dataset.view;
         renderRecords(recordsData);
+        panel.querySelector(`.pr-vt-btn[data-view="${currentView}"]`)?.focus({ preventScroll: true });
       });
     });
   }
