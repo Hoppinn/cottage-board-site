@@ -15,11 +15,21 @@
   // DB의 game_id(gameKey 슬러그 또는 BGG ID) → gameData 키.
   // openLightbox의 gameThumbs/gameKeys를 만들려면 호출부마다 필요해서 여기 둔다
   // (원래 kakao-auth.js 지역함수였음 — 사본을 늘리지 않고 단일 소스로 공유).
+  let indexedGameData;
+  let gameKeysByBggId;
   function getGameKeyById(gameId) {
-    if (!gameId || !window.gameData) return null;
-    if (window.gameData[gameId]) return gameId;
-    const entry = Object.entries(window.gameData).find(([, g]) => String(g.bgg?.id) === String(gameId));
-    return entry ? entry[0] : null;
+    const gameData = window.gameData;
+    if (!gameId || !gameData) return null;
+    if (gameData[gameId]) return gameId;
+    if (indexedGameData !== gameData) {
+      indexedGameData = gameData;
+      gameKeysByBggId = new Map();
+      for (const [key, game] of Object.entries(gameData)) {
+        const id = String(game.bgg?.id);
+        if (!gameKeysByBggId.has(id)) gameKeysByBggId.set(id, key);
+      }
+    }
+    return gameKeysByBggId.get(String(gameId)) ?? null;
   }
 
   function parsePhotoUrls(raw) {
@@ -47,10 +57,44 @@
     const more = photoUrls.length - SHOW;
     const allAttr = _escAttr(JSON.stringify(photoUrls));
     return `<div class="pr-rec-photo-wrap" data-urls="${allAttr}">
-      ${photoUrls.map((u, i) => `<div class="pr-rec-photo-item${i >= SHOW ? ' sheet-photo-hidden' : ''}"><img class="pr-rec-photo" src="${_escAttr(u)}" alt="사진" loading="lazy" data-idx="${i}">${canDelPhoto ? `<button aria-label="사진 빼기" class="pr-rec-photo-del" data-id="${recordId}" data-url="${_escAttr(u)}" type="button">×</button>` : ''}</div>`).join('')}
+      ${photoUrls.map((u, i) => `<div class="pr-rec-photo-item${i >= SHOW ? ' sheet-photo-hidden' : ''}"><img class="pr-rec-photo" src="${_escAttr(u)}" alt="사진" width="106" height="80" loading="lazy" data-idx="${i}">${canDelPhoto ? `<button aria-label="사진 빼기" class="pr-rec-photo-del" data-id="${recordId}" data-url="${_escAttr(u)}" type="button">×</button>` : ''}</div>`).join('')}
       ${more > 0 ? `<div class="pr-rec-photo-more">+${more}장</div>` : ''}
     </div>`;
   }
+
+  function buildPlayRecordReviewHtml(review, { recordId, canManage = false } = {}) {
+    const linked = recordId != null;
+    const text = linked ? review.comment_text : review.review_text;
+    if (!text) return '';
+    const esc = window.escH;
+    const identity = review.user_id ? ` data-user-id="${esc(review.user_id)}" data-identity-user-id="${esc(review.user_id)}"` : '';
+    const name = review.nickname ? `<span class="pr-rec-reviewer"${identity}>${esc(review.nickname)}</span> ` : '';
+    const menu = canManage ? '<span class="pr-rev-menu-wrap"><button class="pr-rev-menu-btn" type="button" aria-label="게임평 수정·삭제">⋯</button><span class="pr-rev-menu"><button class="pr-rev-edit" type="button">✏️ 수정</button><button class="pr-rev-del" type="button">✕ 삭제</button></span></span>' : '';
+    const attributes = linked ? ` data-comment-id="${esc(review.id)}" data-record-id="${esc(recordId)}"` : '';
+    const content = linked ? `<span class="pr-rev-text">${esc(text)}</span>` : esc(text);
+    return `<p class="pr-rec-review${linked ? ' pr-rec-review--linked' : ''}${canManage ? ' pr-rec-review--managed' : ''}"${attributes}>${menu}${name}${content}</p>`;
+  }
+
+  function buildPlayRecordDetailsHtml(record, reviewsHtml, canDeletePhoto = false) {
+    const photos = buildPhotoHtml(parsePhotoUrls(record.photo_url), record.id, canDeletePhoto);
+    return `${photos}<div class="pr-rec-reviews">${reviewsHtml}</div>`;
+  }
+
+  // 공유 기록 썸네일만 새 요청으로 재시도한다. 라이트박스는 data-urls의 원본을 사용한다.
+  document.addEventListener('error', event => {
+    const img = event.target;
+    if (!img.matches?.('.pr-rec-photo-wrap img.pr-rec-photo')) return;
+    const url = new URL(img.src);
+    if (!img.dataset.photoRetry && url.origin === window.SUPABASE_CONFIG?.url &&
+        url.pathname.startsWith('/storage/v1/object/public/play-photos/')) {
+      img.dataset.photoRetry = 'true';
+      img.loading = 'eager';
+      url.searchParams.set('previewRetry', '1');
+      img.src = url.href;
+      return;
+    }
+    img.classList.add('is-photo-unavailable');
+  }, true);
 
   // 플레이기록의 사람 표시는 기록 작성자와 participant 입력 텍스트를 다른 의미로 다룬다.
   // 작성자는 stable user_id가 있으면 직접 연결하고 항상 먼저 보인다. player_names는 전체 입력
@@ -896,14 +940,14 @@
   }
 
   function bindPlayDateNavigation(root, {
-    groups, scrollOwner, viewport, reveal, sheetControls = null, labels, keepScrollPosition = false, autoAdvanceToggle = null,
+    groups, scrollOwner, viewport, reveal, sheetControls = null, labels, keepScrollPosition = false, autoAdvanceToggle = null, initialAnchor = null,
   }) {
     const controls = new Map();
     const events = new AbortController();
     const options = { signal: events.signal };
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const scrollTarget = scrollOwner === document.scrollingElement ? window : scrollOwner;
-    const photoStripSelector = '.pr-rec-photo-wrap';
+    const stripSelector = '.pr-rec-photo-wrap, .sheet-play-scroll, .sheet-same-design-scroll';
     const editable = 'input, textarea, select, [contenteditable]';
     let frame = 0;
     let drag = null;
@@ -915,32 +959,40 @@
     spacer.className = 'play-date-scroll-space';
     spacer.setAttribute('aria-hidden', 'true');
 
+    function mountControls(card) {
+      const entry = controls.get(card);
+      if (!entry || entry.nav) return entry?.nav;
+      const { cards, index } = entry;
+      const nav = document.createElement('div');
+      nav.className = 'play-date-controls';
+      const [leftLabel, rightLabel] = labels || (sheetControls
+        ? ['이전 게임', '다음 게임'] : ['다음 기록 날짜', '이전 기록 날짜']);
+      for (const [step, icon, label] of [[-1, '‹', leftLabel], [1, '›', rightLabel]]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'play-date-arrow';
+        button.dataset.step = step;
+        button.setAttribute('aria-label', label);
+        button.textContent = icon;
+        button.disabled = !cards[index + step];
+        button.addEventListener('click', () => {
+          if (settling || slide || button.disabled) return;
+          void settle(card, cards[index + step], step, document.activeElement === button);
+        }, options);
+        nav.append(button);
+      }
+      (sheetControls || card).append(nav);
+      entry.nav = nav;
+      return nav;
+    }
+
     for (const cards of groups) {
       if (cards.length < 2) continue;
       cards.forEach((card, index) => {
         if (!card.isConnected) return;
         card.classList.add('play-date-card');
-        const nav = document.createElement('div');
-        nav.className = 'play-date-controls';
-        const [leftLabel, rightLabel] = labels || (sheetControls
-          ? ['이전 게임', '다음 게임'] : ['다음 기록 날짜', '이전 기록 날짜']);
-        for (const [step, icon, label] of [[-1, '‹', leftLabel], [1, '›', rightLabel]]) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'play-date-arrow';
-          button.dataset.step = step;
-          button.setAttribute('aria-label', label);
-          button.textContent = icon;
-          button.disabled = !cards[index + step];
-          button.addEventListener('click', () => {
-            if (settling || slide || button.disabled) return;
-            const next = cards[index + step];
-            void settle(card, next, step, document.activeElement === button);
-          }, options);
-          nav.append(button);
-        }
-        (sheetControls || card).append(nav);
-        controls.set(card, { nav, cards, index });
+        controls.set(card, { cards, index, nav: null });
+        if (sheetControls || card.classList.contains('is-open')) mountControls(card);
       });
     }
 
@@ -953,7 +1005,12 @@
         lastScrollTop = scrollOwner.scrollTop;
       }, options);
     }
-    if (!controls.size) return () => events.abort();
+    if (initialAnchor) align(initialAnchor);
+    if (!controls.size) return () => {
+      events.abort();
+      cancelAnimationFrame(frame);
+      spacer.remove();
+    };
 
     function placeControls() {
       frame = 0;
@@ -969,7 +1026,7 @@
         const rect = card.getBoundingClientRect();
         const visibleTop = Math.max(rect.top, top);
         const visibleBottom = Math.min(rect.bottom, bottom);
-        const nav = controls.get(card).nav;
+        const nav = mountControls(card);
         nav.style.visibility = visibleBottom - visibleTop < 36 ? 'hidden' : '';
         nav.style.setProperty('--play-date-nav-y', `${(visibleTop + visibleBottom) / 2 - rect.top}px`);
       }
@@ -1024,8 +1081,8 @@
       layer.append(track);
       document.body.append(layer);
       outgoing.scrollTop = card.scrollTop;
-      const originalStrips = card.querySelectorAll(photoStripSelector);
-      outgoing.querySelectorAll(photoStripSelector).forEach((strip, index) => {
+      const originalStrips = card.querySelectorAll(stripSelector);
+      outgoing.querySelectorAll(stripSelector).forEach((strip, index) => {
         strip.scrollLeft = originalStrips[index].scrollLeft;
       });
       card.classList.add('play-date-in-motion');
@@ -1078,7 +1135,7 @@
         const revealed = reveal(next) || next;
         if (!sheetControls && !keepScrollPosition && !events.signal.aborted) align(revealed);
         if (restoreFocus) {
-          const nav = (sheetControls || revealed).querySelector(':scope > .play-date-controls');
+          const nav = sheetControls ? sheetControls.querySelector(':scope > .play-date-controls') : mountControls(revealed);
           const button = nav?.querySelector(`[data-step="${step}"]:enabled`) || nav?.querySelector('button:enabled');
           button?.focus({ preventScroll: true });
         }
@@ -1087,14 +1144,77 @@
       settling = false;
     }
 
+    // Let the browser own a touch that starts on a sheet strip. At either
+    // edge, leave just the outward direction to the page gesture.
+    if (sheetControls) {
+      const directionalPan = CSS.supports('touch-action', 'pan-right pan-y pinch-zoom');
+      const updateStrip = strip => {
+        const max = strip.scrollWidth - strip.clientWidth;
+        const horizontalPan = max <= 1 ? '' : strip.scrollLeft <= 1 ? 'pan-right'
+          : strip.scrollLeft >= max - 1 ? 'pan-left' : 'pan-x';
+        const allowedPan = directionalPan || !horizontalPan ? horizontalPan : 'pan-x';
+        if ((strip.dataset.horizontalPan || '') !== allowedPan) strip.dataset.horizontalPan = allowedPan;
+      };
+      const updateStrips = () => scrollOwner.querySelectorAll(stripSelector).forEach(updateStrip);
+      const observer = new MutationObserver(updateStrips);
+      observer.observe(scrollOwner, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'],
+      });
+      const resize = new ResizeObserver(updateStrips);
+      resize.observe(scrollOwner);
+      events.signal.addEventListener('abort', () => {
+        observer.disconnect();
+        resize.disconnect();
+      }, { once: true });
+      scrollOwner.addEventListener('scroll', event => {
+        if (event.target.matches?.(stripSelector)) updateStrip(event.target);
+      }, { ...options, passive: true, capture: true });
+      updateStrips();
+
+      // Safari lacks pan-left/pan-right. Cancel the browser's gesture only
+      // when the touch starts at an edge and moves out of the strip.
+      if (!directionalPan) {
+        let edgeTouch = null;
+        scrollOwner.addEventListener('touchstart', event => {
+          edgeTouch = null;
+          const strip = event.target.closest(stripSelector);
+          if (!strip || event.touches.length !== 1 || event.target.closest(editable)) return;
+          const max = strip.scrollWidth - strip.clientWidth;
+          if (max <= 1) return;
+          const outward = strip.scrollLeft <= 1 ? 1 : strip.scrollLeft >= max - 1 ? -1 : 0;
+          const { clientX, clientY } = event.touches[0];
+          if (outward) edgeTouch = { outward, clientX, clientY, claimed: false };
+        }, { ...options, passive: true });
+        scrollOwner.addEventListener('touchmove', event => {
+          if (!edgeTouch || event.touches.length !== 1) return;
+          if (!edgeTouch.claimed) {
+            const { clientX, clientY } = event.touches[0];
+            const dx = clientX - edgeTouch.clientX;
+            const dy = Math.abs(clientY - edgeTouch.clientY);
+            if (Math.max(Math.abs(dx), dy) < 9) return;
+            if (dx * edgeTouch.outward < dy * 1.5 || dx * edgeTouch.outward <= 0) {
+              edgeTouch = null;
+              return;
+            }
+            edgeTouch.claimed = true;
+          }
+          if (event.cancelable) event.preventDefault();
+        }, { ...options, passive: false });
+      }
+    }
+
     root.addEventListener('pointerdown', event => {
       suppressClick = false;
       if (event.pointerType !== 'touch' || !event.isPrimary || settling || event.target.closest(editable)) return;
       const card = event.target.closest('.play-date-card.is-open');
       if (!controls.has(card)) return;
+      const directStrip = event.target.closest(stripSelector);
       drag = {
         card, id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
-        photos: event.target.closest(photoStripSelector), owner: null,
+        nativeStrip: !!(sheetControls && directStrip?.dataset.horizontalPan),
+        strip: directStrip ||
+          event.target.closest('.sheet-preview-section, .sheet-same-designer')?.querySelector(stripSelector),
+        owner: null,
       };
     }, options);
 
@@ -1108,17 +1228,22 @@
           drag = null;
           return;
         }
-        const strip = drag.photos;
+        const strip = drag.strip;
         const scrollLeft = strip?.scrollLeft ?? 0;
         const scrollMax = strip ? strip.scrollWidth - strip.clientWidth : 0;
-        // 끝에 닿은 스와이프는 사진에서 끝내고, 다음 스와이프부터 카드를 넘긴다.
+        // 목록 끝에 닿으면 다음 스와이프부터 페이지를 넘긴다.
         const canScroll = scrollMax > 1 && (dx < 0 ? scrollLeft < scrollMax - 1 : scrollLeft > 1);
-        drag.owner = canScroll ? 'photos' : 'card';
+        if (canScroll && drag.nativeStrip) {
+          drag = null;
+          return;
+        }
+        drag.owner = canScroll ? 'strip' : 'card';
+        if (canScroll) strip.classList.add('is-dragging');
         drag.scrollLeft = scrollLeft;
         root.setPointerCapture(event.pointerId);
       }
-      if (drag.owner === 'photos') {
-        drag.photos.scrollLeft = drag.scrollLeft - dx;
+      if (drag.owner === 'strip') {
+        drag.strip.scrollLeft = drag.scrollLeft - dx;
         return;
       }
       const step = dx < 0 ? 1 : -1;
@@ -1136,11 +1261,14 @@
 
     const endDrag = event => {
       if (!drag || drag.id !== event.pointerId) return;
-      const { card, owner, x, time } = drag;
+      const { card, owner, strip, x, time } = drag;
       drag = null;
       if (!owner) return;
       suppressClick = true;
-      if (owner === 'photos') return;
+      if (owner === 'strip') {
+        strip.classList.remove('is-dragging');
+        return;
+      }
       const dx = event.clientX - x;
       const distance = Math.abs(dx);
       const threshold = Math.min(108, Math.max(48, card.clientWidth * 0.25));
@@ -1167,12 +1295,13 @@
     queueControls();
 
     return () => {
+      drag?.strip?.classList.remove('is-dragging');
       events.abort();
       cancelAnimationFrame(frame);
       clearSlide();
       spacer.remove();
       for (const [card, { nav }] of controls) {
-        nav.remove();
+        nav?.remove();
         card.classList.remove('play-date-card');
       }
     };
@@ -1202,6 +1331,8 @@
   window.parsePhotoUrls = parsePhotoUrls;
   window.formatPlayDateLabel = formatPlayDateLabel;
   window.buildPhotoHtml = buildPhotoHtml;
+  window.buildPlayRecordReviewHtml = buildPlayRecordReviewHtml;
+  window.buildPlayRecordDetailsHtml = buildPlayRecordDetailsHtml;
   window.openLightbox = openLightbox;
   window.toInitials = toInitials;
   window.hangulMatch = hangulMatch;

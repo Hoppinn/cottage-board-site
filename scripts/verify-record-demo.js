@@ -37,12 +37,66 @@ async function verifyNavigation(context) {
     });
     if (!response.ok) throw new Error('Could not add navigation dates');
   });
+  for (const count of [0, 1]) {
+    await datesPage.evaluate(count => {
+      const key = 'cottage_record_demo_data_v2';
+      const data = JSON.parse(sessionStorage.getItem(key));
+      const now = new Date();
+      const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+        .map(part => String(part).padStart(2, '0')).join('-');
+      data.meeting_votes = count ? [{
+        vote_date: today, user_id: '501', nickname: '테스트회원', time_start: 12, time_end: 15,
+      }] : [];
+      sessionStorage.setItem(key, JSON.stringify(data));
+    }, count);
+    await datesPage.goto(route + '?view=home&focus=meeting');
+    const preview = datesPage.locator('#meetingPreview');
+    await preview.locator(count ? '.meeting-preview-card' : '.meeting-preview-empty').waitFor();
+    await datesPage.locator('#recentPlayBody .rp-rich-card').first().waitFor({ state: 'attached' });
+    await datesPage.waitForFunction(count => {
+      const maxScroll = document.scrollingElement.scrollHeight - window.innerHeight;
+      const sectionTop = document.querySelector('#meeting').getBoundingClientRect().top + window.scrollY;
+      const header = document.querySelector('.site-header').offsetHeight;
+      const destination = count ? Math.min(sectionTop - header, maxScroll) : maxScroll;
+      return Math.abs(window.scrollY - destination) < 2;
+    }, count);
+  }
   await datesPage.goto(route + '?embed=1');
   const datePanel = datesPage.locator('#prPanelRecords');
   const december = datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]');
   await december.getByRole('button', { name: '이전 기록 날짜' }).waitFor();
   assert.ok(await december.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
   assert.equal(await december.locator('.play-date-arrow').last().getAttribute('aria-label'), '이전 기록 날짜');
+
+  const myFilter = datePanel.getByRole('switch', { name: /내 기록만/ });
+  assert.equal(await myFilter.getAttribute('aria-checked'), 'false');
+  await datesPage.setViewportSize({ width: 320, height: 844 });
+  const controlsFit = await datePanel.locator('.pr-view-options').evaluate(row => {
+    const buttons = [...row.querySelectorAll('button')];
+    return buttons.length === 2 && buttons[0].offsetTop === buttons[1].offsetTop &&
+      row.scrollWidth === row.clientWidth && buttons.every(button => {
+        const [label, knob, state] = button.children;
+        const center = element => element.offsetTop + element.offsetHeight / 2;
+        return button.scrollWidth === button.clientWidth &&
+          label.getBoundingClientRect().right + 4 <= knob.getBoundingClientRect().left &&
+          knob.getBoundingClientRect().right + 4 <= state.getBoundingClientRect().left &&
+          Math.abs(center(state) - center(label)) <= 1 && getComputedStyle(label).whiteSpace === 'nowrap' &&
+          button.offsetHeight <= 34 && knob.offsetWidth === 24 && knob.offsetHeight === 12 &&
+          getComputedStyle(state).fontSize === '10px';
+      });
+  });
+  assert.ok(controlsFit);
+  await datesPage.setViewportSize({ width: 390, height: 844 });
+  await myFilter.click();
+  assert.equal(await datePanel.getByRole('switch', { name: /내 기록만/ }).getAttribute('aria-checked'), 'true');
+  assert.equal(await datePanel.locator('.pr-rec-row[data-id="902"]').count(), 0);
+  assert.equal(await datePanel.locator('.pr-rec-row[data-id="801"]').count(), 1);
+  for (const view of ['모임별', '게임별', '날짜별']) {
+    await datePanel.getByRole('button', { name: view, exact: true }).click();
+    assert.equal(await datePanel.getByRole('switch', { name: /내 기록만/ }).getAttribute('aria-checked'), 'true');
+  }
+  await datePanel.getByRole('switch', { name: /내 기록만/ }).click();
+  await datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]').waitFor();
 
   const touch = await context.newCDPSession(datesPage);
   const touchEvent = (type, point) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
@@ -64,8 +118,10 @@ async function verifyNavigation(context) {
     el.append(item.cloneNode(true), item.cloneNode(true));
   });
   const assertPhotoStripAtEnd = async strip => {
-    const { left, max } = await strip.evaluate(el => ({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth }));
-    assert.ok(max > 0 && left === max);
+    await datesPage.waitForFunction(el => {
+      const max = el.scrollWidth - el.clientWidth;
+      return max > 0 && el.scrollLeft >= max - 1;
+    }, await strip.elementHandle());
   };
   const header = await december.locator('.pr-sub-hd').boundingBox();
   const contact = { x: header.x + header.width / 2, y: header.y + header.height / 2 };
@@ -78,6 +134,17 @@ async function verifyNavigation(context) {
   await touchEvent('touchEnd');
   const november = datePanel.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
   await november.waitFor();
+  const assertPhotoBeforeReviews = async date => {
+    const record = date.locator('.pr-rec-row[data-id="801"]');
+    assert.ok(await record.evaluate(row => {
+      const photo = row.querySelector('.pr-rec-photo-wrap');
+      const reviews = row.querySelector('.pr-rec-reviews');
+      return photo && reviews?.querySelector('.pr-rec-review--linked') &&
+        photo.getBoundingClientRect().left === reviews.getBoundingClientRect().left &&
+        Boolean(photo.compareDocumentPosition(reviews) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
+  };
+  await assertPhotoBeforeReviews(november);
   await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
   const tabsBottom = await datesPage.locator('.pr-tabs').evaluate(el => el.getBoundingClientRect().bottom);
   assert.ok(Math.abs((await november.boundingBox()).y - tabsBottom) < 3);
@@ -106,6 +173,7 @@ async function verifyNavigation(context) {
   await club.locator('.pr-session-toggle').click();
   const clubNovember = club.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
   assert.ok(await clubNovember.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
+  await assertPhotoBeforeReviews(clubNovember);
   const singlePhoto = clubNovember.locator('.pr-rec-photo-wrap').first();
   await singlePhoto.locator('img').first().evaluate(img => { img.style.width = '180px'; });
   assert.ok(await singlePhoto.evaluate(strip => strip.scrollWidth === strip.clientWidth));
@@ -128,7 +196,7 @@ async function verifyNavigation(context) {
   await social.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
   const gameRecords = social.locator('.sheet-my-records-list');
   await gameRecords.locator('.sheet-my-record-item').first().getByText('26.12.01(화)', { exact: false }).waitFor();
-  for (const [index, label] of ['게임평', '사진', '플레이기록'].entries()) {
+  for (const [index, label] of ['플레이기록', '사진', '게임평'].entries()) {
     assert.ok((await social.locator(':scope > div').nth(index).innerText()).startsWith(label));
   }
   await gameRecords.locator('.sheet-list-more-btn').click();
@@ -372,6 +440,9 @@ async function verifyNavigation(context) {
   await recordsBoardPage.evaluate(() => window.openProfilePanel('records'));
   const recordsBoard = recordsBoardPage.locator('#profileSubSheet');
   await recordsBoard.locator('.record-photo-thumb').first().waitFor();
+  const headers = await recordsBoard.locator('.profile-activity-header').allTextContents();
+  assert.deepEqual(headers.slice(0, 3).map(text => text.trim().split(' ')[1]), ['플레이', '사진', '게임평']);
+  assert.ok(await recordsBoard.locator('.profile-activity-group--plays .profile-activity-item:visible').count() <= 3);
   assert.deepEqual(await recordsBoard.locator('.profile-play-date').allTextContents(),
     ['26.12.07(월)', '26.12.01(화)']);
   assert.deepEqual(await recordsBoard.locator('.profile-review-date').allTextContents(),
@@ -545,6 +616,26 @@ async function verifyRecommendationSheets(context) {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
 
+  const banner = page.locator('#recommend .recommend-header');
+  await banner.getByRole('heading', { name: '추천 게임 찾기' }).waitFor();
+  assert.equal(await banner.locator('a[href*="owned-games"]').count(), 0);
+
+  const catalogPage = await context.newPage();
+  await catalogPage.goto(route + '?view=owned');
+  const catalogToggle = catalogPage.locator('#ownedToolsToggle[aria-expanded="false"]');
+  await catalogToggle.waitFor();
+  await catalogPage.locator('#ownedToolbar[inert]').waitFor({ state: 'attached' });
+  await catalogPage.locator('#ownedToolbar').waitFor({ state: 'hidden' });
+  await catalogToggle.click();
+  await catalogPage.locator('#ownedPlayFilter:enabled').waitFor();
+  await catalogPage.close();
+  const returnFromRecord = async key => {
+    await sheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' }).click();
+    await sheet.getByRole('button', { name: '← 게임 정보' }).click();
+    await expectGame(key);
+    assert.ok(await next.isEnabled());
+  };
+
   const courseGrid = page.locator('#courseChipGrid');
   const courseChips = courseGrid.locator('.course-chip');
   const changeCourse = page.locator('#courseChangeButton');
@@ -577,6 +668,7 @@ async function verifyRecommendationSheets(context) {
   assert.ok(courseKeys.length > 1);
   await course.first().click();
   await expectGame(courseKeys[0]);
+  await returnFromRecord(courseKeys[0]);
   assert.ok(await previous.isDisabled());
   await swipeNext();
   await expectGame(courseKeys[1]);
@@ -682,9 +774,71 @@ async function verifyRecommendationSheets(context) {
   assert.ok(resultKeys.length > 1);
   await cards.first().click();
   await expectGame(resultKeys[0]);
+  await returnFromRecord(resultKeys[0]);
   await swipeNext();
   await expectGame(resultKeys[1]);
   await close();
+
+  // 실제 게임정보 위젯을 쓴다. 고정 샘플에 사진이나 디자이너의 다른 게임이
+  // 적을 수 있으므로 목록을 채워 레이아웃과 터치 소유권을 검사한다.
+  await page.evaluate(([nextKey]) => window.openGameSheet('페야의늪', false, null, true, {
+    gameKeys: ['페야의늪', nextKey],
+  }), resultKeys);
+  await expectGame('페야의늪');
+  await sheet.locator('.sheet-same-design-card').first().click();
+  await sheet.locator('.sheet-back-btn--hist').click();
+  await expectGame('페야의늪');
+  assert.ok(await next.isEnabled());
+  assert.deepEqual(await sheet.locator('.sheet-records-group .sheet-preview-label').evaluateAll(labels =>
+    labels.map(label => label.id.split('-')[0])),
+  ['sheetPreviewPhotoLabel', 'sheetPreviewCommentLabel', 'sheetPreviewPlayLabel']);
+  const sections = sheet.locator('.sheet-same-designer, .sheet-records-group .sheet-preview-section');
+  for (const section of await sections.all()) {
+    const strip = section.locator('.sheet-play-scroll, .pr-rec-photo-wrap, .sheet-same-design-scroll');
+    await strip.waitFor();
+    await strip.evaluate(el => {
+      const item = el.firstElementChild;
+      while (el.children.length < 6) el.append(item.cloneNode(true));
+      el.closest('.sheet-preview-section, .sheet-same-designer').scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    const header = await section.locator('.sheet-preview-hd, .sheet-meta-label').boundingBox();
+    const start = { x: header.x + header.width * 0.8, y: header.y + header.height / 2 };
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x - 160, y: start.y }] });
+    assert.ok(await strip.evaluate(el => el.scrollLeft > 0), await section.getAttribute('class'));
+    assert.equal(await page.locator('.play-date-slide-layer').count(), 0);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+    await strip.evaluate(el => el.scrollTo({ left: 0, behavior: 'instant' }));
+    await page.waitForFunction(el => el.dataset.horizontalPan === 'pan-right', await strip.elementHandle());
+    await strip.evaluate(el => el.addEventListener('pointercancel', () => {
+      el.dataset.nativeTouch = 'true';
+      el.addEventListener('scrollend', () => { el.dataset.nativeTouch = 'settled'; }, { once: true });
+    }, { once: true }));
+    const box = await strip.boundingBox();
+    const contact = { x: box.x + box.width * 0.8, y: box.y + box.height / 2 };
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [contact] });
+    for (const dx of [35, 80, 160]) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...contact, x: contact.x - dx }] });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForFunction(el => el.dataset.nativeTouch === 'settled', await strip.elementHandle());
+    assert.ok(await strip.evaluate(el => el.scrollLeft > 0));
+    assert.equal(await page.locator('.play-date-slide-layer').count(), 0);
+  }
+  const lastSection = sheet.locator('[id^=sheetPlayPreview-]').locator('..');
+  const lastStrip = lastSection.locator('.sheet-play-scroll');
+  await lastStrip.evaluate(el => el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }));
+  await page.waitForFunction(el => el.dataset.horizontalPan === 'pan-left', await lastStrip.elementHandle());
+  const edge = await lastStrip.boundingBox();
+  const start = { x: edge.x + edge.width * 0.8, y: edge.y + edge.height / 2 };
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x - 160, y: start.y }] });
+  await page.locator('.play-date-slide-layer').waitFor();
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expectGame(resultKeys[0]);
+  await close();
+
   await cards.last().click();
   await expectGame(resultKeys.at(-1));
   assert.ok(await next.isDisabled());
@@ -729,6 +883,20 @@ async function verifyRecommendationSheets(context) {
   assert.deepEqual(await keysOf(hostedCards), allKeys);
   await hostLayer.locator('.modal-stack-frame-close').click();
   await hostLayer.waitFor({ state: 'detached' });
+
+  const photoPath = '/storage/v1/object/public/play-photos/fixture.jpg';
+  await page.route(url => url.pathname === photoPath, request => {
+    const retry = new URL(request.request().url()).searchParams.has('previewRetry');
+    return retry ? request.fulfill({ contentType: 'image/png', body: png }) : request.fulfill({ status: 503 });
+  });
+  await page.evaluate(photoPath => {
+    window.SUPABASE_CONFIG.url = location.origin;
+    document.body.insertAdjacentHTML('afterbegin', window.buildPhotoHtml([photoPath], 1, false));
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, photoPath);
+  await page.waitForFunction(() => document.querySelector('img[data-photo-retry]')?.naturalWidth > 0);
+  assert.equal(await page.locator('img[data-photo-retry]').evaluate(img =>
+    JSON.parse(img.closest('.pr-rec-photo-wrap').dataset.urls)[0]), photoPath);
   await page.close();
 }
 
@@ -759,11 +927,11 @@ async function main() {
     const types = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png' };
     await context.route('**/*', async request => {
       const url = new URL(request.request().url());
-      const focusedRecordFrame = url.pathname === '/pages/game/game-reviews.html' &&
-        url.searchParams.get('embed') === '1' && url.searchParams.has('record');
+      const recordFrame = url.pathname === '/pages/game/game-reviews.html' &&
+        url.searchParams.get('embed') === '1';
       const recommendationFrame = url.pathname === '/index.html' &&
         url.searchParams.get('stackKind') === 'recommend-all';
-      if (url.origin === origin && (url.pathname === '/_record-test' || focusedRecordFrame || recommendationFrame)) {
+      if (url.origin === origin && (url.pathname === '/_record-test' || recordFrame || recommendationFrame)) {
         if (recommendationFrame) url.searchParams.set('view', 'home');
         const response = await render('/_record-test' + url.search);
         if (url.searchParams.get('view') === 'home') {
@@ -773,7 +941,7 @@ async function main() {
         if (url.searchParams.get('asset') === 'record-demo-client.js') {
           response.body = response.body.replace('location.pathname !== route',
             "location.pathname !== route && location.pathname !== '/pages/game/game-reviews.html' && location.pathname !== '/index.html'");
-          if (testHomeIframe) response.body = response.body.replace(', #openRecordModalBtn', '');
+          if (testHomeIframe) response.body = response.body.replace(', #openRecordViewBtn, #openRecordModalBtn', '');
         }
         return request.fulfill(response);
       }
@@ -784,10 +952,7 @@ async function main() {
       if (url.origin === origin && /^\/(assets|game-system)\//.test(url.pathname)) {
         try {
           const file = process.cwd() + decodeURIComponent(url.pathname);
-          let body = await fs.readFile(file);
-          if (testHomeIframe && url.pathname === '/assets/js/index-page.js') {
-            body = body.toString().replaceAll('./pages/game/game-reviews.html?embed=1&tab=input', '/_record-test?embed=1&tab=input');
-          }
+          const body = await fs.readFile(file);
           return request.fulfill({ contentType: types[path.extname(file)] || 'application/octet-stream', body });
         } catch {
           return request.fulfill({ status: 404, body: '' });
@@ -806,13 +971,118 @@ async function main() {
     const page = await context.newPage();
     page.setDefaultTimeout(7000);
     page.on('dialog', dialog => dialog.accept());
+    let hubNavigations = 0;
+    page.on('framenavigated', frame => {
+      if (frame.parentFrame() && new URL(frame.url()).pathname === '/pages/game/game-reviews.html') ++hubNavigations;
+    });
+    testHomeIframe = true;
     await page.goto(route + '?view=home#recent-play');
+    const homeHub = page.frameLocator('#recordIframeFrame');
+    await homeHub.locator('#prPanelRecords .pr-rec-row').first().waitFor({ state: 'attached' });
+    const firstHubDocument = await homeHub.locator('body').evaluate(() => {
+      window.extraHubReads = 0;
+      const db = window.CottageDB;
+      for (const name of ['getAllPlayRecordsForHub', 'getRecordComments']) {
+        const original = db[name];
+        db[name] = (...args) => {
+          ++window.extraHubReads;
+          return original(...args);
+        };
+      }
+      return performance.timeOrigin;
+    });
+    for (const [recordId, firstOfDate] of [[801, true], [802, false]]) {
+      const preview = page.locator(`.rp-rich-card[data-record-id="${recordId}"]`);
+      const dateLabel = preview.locator('.rp-rich-date');
+      await dateLabel.click();
+      assert.equal(await page.locator('#recordIframeModal.is-open').count(), 0);
+      const card = preview.locator('[data-record-preview]');
+      if (firstOfDate) {
+        await card.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+        const bounds = await card.boundingBox();
+        const tap = { x: Math.round(bounds.x + bounds.width / 2), y: Math.round(bounds.y + 5) };
+        const touch = await context.newCDPSession(page);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tap] });
+        await page.locator('.pr-rec-row[data-id="801"][data-ui-pressed]').waitFor();
+        const pressed = await card.evaluate(el => {
+          const css = getComputedStyle(el);
+          return [css.outlineStyle, css.outlineOffset, css.backgroundColor];
+        });
+        assert.deepEqual(pressed, ['solid', '-1px', 'rgb(240, 229, 216)']);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await touch.detach();
+        assert.equal(await card.getAttribute('data-ui-pressed'), null);
+      } else {
+        await preview.locator('[data-open-play-record]').press('Enter');
+      }
+      const recordModal = page.locator('#recordIframeModal.is-open');
+      await recordModal.locator('#recordIframeFrame.is-ready').waitFor();
+      const hub = recordModal.frameLocator('iframe');
+      const target = hub.locator(`.pr-rec-row.is-record-target[data-id="${recordId}"]`);
+      const position = await target.evaluate(row => {
+        const date = row.closest('.pr-sub-session');
+        const first = date.querySelector('.pr-rec-row') === row;
+        const anchor = first ? date.querySelector('.pr-sub-hd') : row;
+        return {
+          first,
+          distance: Math.round(anchor.getBoundingClientRect().top - document.querySelector('.pr-tabs').getBoundingClientRect().bottom),
+          rowOutline: getComputedStyle(row).outlineStyle,
+          groupOutline: getComputedStyle(row.closest('.pr-group-card')).outlineStyle,
+          start: row.closest('.pr-record-target-start')?.className ?? null,
+        };
+      });
+      assert.equal(position.first, firstOfDate, `record ${recordId}`);
+      assert.equal(position.rowOutline, firstOfDate ? 'none' : 'solid');
+      assert.equal(position.groupOutline, 'none');
+      assert.equal(position.start, firstOfDate ? 'pr-record-target-start' : null);
+      if (firstOfDate) {
+        const start = hub.locator('.pr-record-target-start');
+        assert.equal(await start.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
+        assert.equal(await start.locator('> .pr-moim-header').count(), 1);
+        assert.equal(await start.locator('> .pr-player-header .pr-tag-count').count(), 1);
+        assert.equal(await start.locator('.pr-rec-row').count(), 1);
+      }
+      assert.equal(await hub.locator('.is-record-target').count(), 1);
+      assert.equal(await hub.locator('.is-record-target-card').count(), 0);
+      assert.ok(Math.abs(position.distance) <= 2, `record ${recordId} is ${position.distance}px below the tabs`);
+      assert.equal(await hub.locator('body').evaluate(() => performance.timeOrigin), firstHubDocument);
+      await recordModal.locator('#recordIframeClose').click();
+    }
+    assert.equal(hubNavigations, 1, 'record cards reuse the preloaded iframe');
+    await page.locator('#openRecordViewBtn').click();
+    await page.locator('#recordIframeModal.is-open').waitFor();
+    await page.locator('#recordIframeLoader').waitFor({ state: 'hidden' });
+    await homeHub.locator('#prPanelRecords.is-active .pr-rec-row:visible').first().waitFor();
+    assert.equal(await homeHub.locator('.is-record-target').count(), 0);
+    assert.equal(await homeHub.locator('body').evaluate(() => window.extraHubReads), 0, 'opening cached records does not repeat the hub queries');
+    await page.locator('#recordIframeClose').click();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('cottage-record-changed')));
+    await page.waitForFunction(() => document.getElementById('recordIframeFrame').contentWindow.extraHubReads >= 2);
+    assert.equal(hubNavigations, 1, 'record changes refresh the cache in the same document');
+    testHomeIframe = false;
+
     const card = page.locator('#recentPlayBody .pr-rec-row').first();
+    await card.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+    const swipeBox = await card.boundingBox();
+    const swipeStart = { x: Math.round(swipeBox.x + swipeBox.width / 2), y: Math.round(swipeBox.y + 5) };
+    const swipe = await context.newCDPSession(page);
+    await swipe.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [swipeStart] });
+    await page.locator('[data-record-preview][data-ui-pressed]').waitFor();
+    await swipe.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: swipeStart.x + 50, y: swipeStart.y }],
+    });
+    await page.locator('[data-record-preview][data-ui-pressed]').waitFor({ state: 'detached' });
+    await swipe.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await swipe.detach();
+    assert.equal(await page.locator('#recordIframeModal.is-open').count(), 0);
+
     await card.locator('.pr-rec-review').first().waitFor();
     await card.locator('.pr-rec-photo').first().waitFor();
     await card.getByText(/테스트회원/).first().waitFor();
-    assert.ok(await card.locator('.pr-rec-review').first().evaluate(el =>
-      !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    assert.ok(await card.locator('.pr-rec-reviews').first().evaluate(el =>
+      getComputedStyle(el).overflowWrap === 'anywhere' &&
+      el.previousElementSibling?.classList.contains('pr-rec-photo-wrap') &&
+      el.getBoundingClientRect().left === el.previousElementSibling.getBoundingClientRect().left));
     const firstTitle = card.getByRole('button', { name: '페야의늪', exact: true });
     const firstThumb = card.getByRole('button', { name: '페야의늪 기록 열기', exact: true });
     assert.ok(await firstTitle.getAttribute('data-game-key'));
@@ -824,9 +1094,16 @@ async function main() {
     await page.locator('.sheet-my-record-item').first().waitFor();
     const sections = page.locator('.sheet-social-group');
     assert.deepEqual(await sections.locator('[id^=sheetCommentsCount], [id^=sheetPhotosCount], [id^=sheetPlayWidget]').evaluateAll(els => els.map(el => el.id.split('-')[0])),
-      ['sheetCommentsCount', 'sheetPhotosCount', 'sheetPlayWidget']);
+      ['sheetPlayWidget', 'sheetPhotosCount', 'sheetCommentsCount']);
     const recordsSection = sections.locator('[id^=sheetPlayWidget]');
-    assert.doesNotMatch(await recordsSection.innerText(), /다른 전략|마지막 라운드|이 판에 게임평 쓰기/);
+    assert.match(await recordsSection.innerText(), /다른 전략/);
+    assert.ok(await recordsSection.locator('.sheet-my-record-item').first().evaluate(card => {
+      const photo = card.querySelector('.sheet-play-record-photos .pr-rec-photo-wrap');
+      const review = card.querySelector('.pr-rec-review');
+      return photo && review && photo.getBoundingClientRect().left === review.getBoundingClientRect().left &&
+        Boolean(photo.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        getComputedStyle(card).backgroundColor === getComputedStyle(card.closest('.sheet-play-box')).backgroundColor;
+    }));
     const photoButton = sections.getByRole('button', { name: '📷 남기기', exact: true });
     const photoPicker = sections.getByRole('group', { name: '사진을 남길 기록 선택' });
     const photoModal = page.getByRole('dialog', { name: '사진 남기기' });

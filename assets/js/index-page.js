@@ -1264,7 +1264,7 @@ function toDateStr(d) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
-(async function initHeroStats() {
+const heroStatsReady = (async function initHeroStats() {
   const recEl = document.getElementById("heroRecommendCount");
   const playEl = document.getElementById("heroPlayCount");
   try {
@@ -1445,34 +1445,26 @@ async function initRecentPlay() {
         ? `<div class="pr-rec-meta"><span class="pr-rec-dateline play-record-meta-muted">${timeParts.join(' · ')}</span></div>`
         : '';
 
-      const reviewHtml = r.review_text
-        ? `<p class="pr-rec-review">${r.nickname ? `<span class="pr-rec-reviewer"${r.user_id ? ` data-user-id="${esc(r.user_id)}" data-identity-user-id="${esc(r.user_id)}"` : ''}>${esc(r.nickname)}</span> ` : ''}${esc(r.review_text)}</p>`
-        : '';
-      // 기록 작성자 본인 후기와 같은 형식으로 뒤에 잇는다 — game-reviews.js buildSessionBody와 동일 패턴.
+      const reviewHtml = window.buildPlayRecordReviewHtml(r);
       const linkedHtml = linkedComments.map(c =>
-        `<p class="pr-rec-review pr-rec-review--linked">${c.nickname ? `<span class="pr-rec-reviewer"${c.user_id ? ` data-user-id="${esc(c.user_id)}" data-identity-user-id="${esc(c.user_id)}"` : ''}>${esc(c.nickname)}</span> ` : ''}${esc(c.comment_text)}</p>`
+        window.buildPlayRecordReviewHtml(c, { recordId: r.id })
       ).join('');
-
-      const photoUrls = window.parsePhotoUrls?.(r.photo_url) || [];
-      const photoHtml = photoUrls.length
-        ? (window.buildPhotoHtml?.(photoUrls, r.id, false) || '')
-        : '';
+      const reviewAction = buildRecordReviewAction(r, linkedComments, _me, profileNickMap);
 
       return `
-        <div class="rp-rich-card">
+        <div class="rp-rich-card" data-record-id="${esc(r.id)}">
           <div class="rp-rich-date">${date}</div>
-          <div class="pr-rec-row pr-rec-row--game" data-id="${esc(r.id)}" data-record="${esc(JSON.stringify({ gameId: r.game_id || '', mine: _canManagePhoto }))}">
+          <div class="pr-rec-row pr-rec-row--game" data-record-preview data-id="${esc(r.id)}" data-record="${esc(JSON.stringify({ gameId: r.game_id || '', mine: _canManagePhoto }))}">
+            <button type="button" data-open-play-record aria-haspopup="dialog" aria-label="${esc(name)}의 ${esc(date)} 기록 더보기"></button>
             <div class="pr-rec-row-top">
               ${thumbHtml}
               <div class="pr-rec-main">
                 <span class="pr-rec-game">${titleHtml}</span>
                 ${playerHtml}
                 ${metaHtml}
-                ${reviewHtml}${linkedHtml}
-                ${buildRecordReviewAction(r, linkedComments, _me, profileNickMap)}
               </div>
             </div>
-            ${photoHtml}
+            ${window.buildPlayRecordDetailsHtml(r, reviewHtml + linkedHtml + reviewAction)}
           </div>
         </div>`;
     }).join('');
@@ -1578,7 +1570,7 @@ const refreshRecentPlayNavigation = (() => {
   };
 })();
 
-initRecentPlay();
+const recentPlayReady = initRecentPlay();
 // 기록 추가/수정/삭제 후 재조회 — 같은 창에서 직접 호출된 경우(window 이벤트)와
 // record 모달이 iframe으로 열린 경우(message) 둘 다 온다. 아래 initRecordModal의
 // message 리스너에서도 같은 타입을 받아 한 번 더 호출하지만 초기화 순서가 갈릴 수 있어
@@ -1606,7 +1598,9 @@ window.addEventListener('cottage-auth-changed', () => {
   if (!modal || (!openBtn && !openViewBtn)) return;
 
   let preloaded = false;
-  let pendingTab = null;
+  let pendingOpen = null;
+  let nextRequestId = 0;
+  let hubReady = false;
   let iframeLightboxOpen = false;
   // 활성 뷰 체류시간 추적(PLAN_active_view_tracking.md 3차) — 이 모달은 game-reviews.html을
   // embed=1 iframe으로 보여준다. localhost extensionless redirect가 query를 버릴 때도
@@ -1618,58 +1612,71 @@ window.addEventListener('cottage-auth-changed', () => {
   let _recordModalViewToken = null;
   let _recordModalViewActive = false;
 
-  function preloadIfLoggedIn() {
-  if (preloaded) return;
+  function isHubDocument() {
+    try {
+      return /\/game-reviews(?:\.html)?$/.test(frame.contentWindow?.location.pathname ?? '');
+    } catch {
+      return false;
+    }
+  }
+
+  function loadHub() {
     preloaded = true;
+    hubReady = false;
+    frame.classList.remove('is-ready');
     frame.src = './pages/game/game-reviews.html?embed=1&tab=input#embed=1&tab=input';
   }
-  window.addEventListener('kakao-auth-ready', preloadIfLoggedIn);
-  window.addEventListener('cottage-auth-changed', preloadIfLoggedIn);
+  function preloadHub() {
+    if (!preloaded) loadHub();
+  }
+  window.addEventListener('kakao-auth-ready', preloadHub);
+  window.addEventListener('cottage-auth-changed', preloadHub);
+  window.addEventListener('cottage-record-changed', () => {
+    if (isHubDocument()) frame.contentWindow?.postMessage({ type: 'cottage-hub-records-changed' }, '*');
+  });
 
-  function openModal(tab) {
-    pendingTab = tab;
+  function sendPendingOpen() {
+    frame.contentWindow?.postMessage({ type: 'cottage-switch-tab', ...pendingOpen }, '*');
+  }
+
+  function revealHub() {
+    frame.classList.add('is-ready');
+    if (loader) loader.style.display = 'none';
+  }
+
+  function openModal(tab, recordId = '') {
+    pendingOpen = { tab, recordId, requestId: ++nextRequestId };
     modal.setAttribute('aria-hidden', 'false');
     modal.classList.add('is-open');
     document.body.style.overflow = 'hidden';
     if (!_recordModalViewActive) { _recordModalViewActive = true; _recordModalViewToken = window.pushActiveView?.('game-reviews') ?? null; }
 
-    // 프리로드 iframe은 기본값이 input이다. records로 열 때 iframe을 먼저 노출하면
-    // input이 한 프레임 보인 뒤 탭이 바뀐다. 탭 전환 완료 신호 전까지 loader가 내용을 가린다.
+    // 로딩 중에는 직전에 본 탭이나 판이 비치지 않도록 가린다.
     if (loader) loader.style.display = 'flex';
-    if (frame.classList.contains('is-ready')) {
-      frame.contentWindow?.postMessage({ type: 'cottage-switch-tab', tab }, '*');
-    } else {
-      if (!preloaded) preloadIfLoggedIn();
-    }
+    if (!preloaded || (hubReady && !isHubDocument())) loadHub();
+    else if (hubReady) sendPendingOpen();
   }
   function closeModal() {
+    if (!modal.classList.contains('is-open')) return;
     frame.contentWindow?.postMessage({ type: 'cottage-close-lightbox' }, '*');
     iframeLightboxOpen = false;
     modal.setAttribute('aria-hidden', 'true');
     modal.classList.remove('is-open');
     document.body.style.overflow = '';
-    pendingTab = null;
+    pendingOpen = null;
     if (_recordModalViewActive) { window.popActiveView?.(_recordModalViewToken); _recordModalViewActive = false; _recordModalViewToken = null; }
-    // 내부 탐색으로 game-reviews에서 이탈한 경우에만 재로드 (src 속성은 내부 탐색 시 불변)
-    const curPath = frame.contentWindow?.location?.pathname ?? '';
-    if (!curPath.endsWith('game-reviews.html')) {
-      frame.classList.remove('is-ready');
-      frame.src = './pages/game/game-reviews.html?embed=1&tab=input#embed=1&tab=input';
-    }
+    if (hubReady && !isHubDocument()) loadHub();
   }
 
   window.addEventListener('message', e => {
+    if (e.source !== frame.contentWindow || e.origin !== location.origin) return;
     if (e.data?.type === 'cottage-hub-ready') {
-      if (pendingTab) {
-        frame.contentWindow?.postMessage({ type: 'cottage-switch-tab', tab: pendingTab }, '*');
-      } else {
-        frame.classList.add('is-ready');
-        if (loader) loader.style.display = 'none';
-      }
-    } else if (e.data?.type === 'cottage-hub-tab-ready' && e.source === frame.contentWindow && e.data.tab === pendingTab) {
-      pendingTab = null;
-      frame.classList.add('is-ready');
-      if (loader) loader.style.display = 'none';
+      hubReady = true;
+      if (pendingOpen) sendPendingOpen();
+      else revealHub();
+    } else if (e.data?.type === 'cottage-hub-tab-ready' && pendingOpen && pendingOpen.requestId === e.data.requestId) {
+      pendingOpen = null;
+      revealHub();
     } else if (e.data?.type === 'cottage-lightbox-open') {
       iframeLightboxOpen = true;
       if (!modal._iframeLightboxViewToken) modal._iframeLightboxViewToken = window.pushActiveView?.(window.COTTAGE_ACTIVE_VIEWS?.['photo-lightbox']?.key);
@@ -1686,6 +1693,15 @@ window.addEventListener('cottage-auth-changed', () => {
 
   openBtn?.addEventListener('click', () => { window.CottageDB?.trackEvent('home_record_write_click'); openModal('input'); });
   openViewBtn?.addEventListener('click', () => { window.CottageDB?.trackEvent('home_record_more_click'); openModal('records'); });
+  document.getElementById('recentPlayBody')?.addEventListener('click', event => {
+    const card = event.target.closest('[data-record-preview]');
+    if (!card || !/^\d+$/.test(card.dataset.id)) return;
+    if (!event.target.closest('[data-open-play-record]') &&
+        event.target.closest('button, a, input, textarea, select, form, [role="button"], .pr-rec-reviewer[data-user-id], .pr-tag-who[data-identity-user-id], .pr-rec-photo, .pr-rec-photo-more')) return;
+    if (event.detail && window.getSelection()?.toString()) return;
+    window.CottageDB?.trackEvent('home_record_more_click');
+    openModal('records', card.dataset.id);
+  });
   // 닫기 요청은 항상 '가장 위 레이어' 하나만 닫는다. iframe 안 라이트박스가 떠 있으면
   // 그것부터. closeModal()은 라이트박스+모달을 함께 닫으므로(위 postMessage) 이 가드가
   // 없으면 라이트박스만 닫으려 해도 모달까지 같이 닫힌다.
@@ -1749,30 +1765,8 @@ window.addEventListener('cottage-auth-changed', () => {
    # MEETING SECTION
 ========================= */
 
-let _plannerPendingDate = null; // mpeGoPlanner 클릭 → 프레임 준비 전 대기 날짜
-let _plannerPendingEdit = null; // 홈 수정 버튼 → 프레임 준비 전 대기 날짜
 let _meetingDirty  = false;    // 플래너에서 저장 완료 신호 수신 → closeModal 시 재조회
 let _meetingReload = null;     // initMeetingSection이 loadWeek 참조를 주입
-
-// 모임 보드의 「코티지 모임 미리보기 페이지」 진입은 비동기 카드 렌더가 끝난 뒤에만
-// 초점을 맞춘다. 미리 렌더 전 section으로 이동하면 뒤이어 카드 높이가 확정되면서
-// 브라우저의 복원 위치가 남아 최근 플레이처럼 엉뚱한 곳에 보일 수 있다.
-let _meetingPreviewFocusPending = new URLSearchParams(location.search).get('focus') === 'meeting';
-function focusMeetingPreviewFromBoard() {
-  if (!_meetingPreviewFocusPending) return;
-  const target = document.getElementById('meeting');
-  if (!target) return;
-  _meetingPreviewFocusPending = false;
-  // 비동기 렌더 뒤 브라우저의 기본 복원 위치가 확정된 다음, 홈 「코티지 모임」
-  // 섹션 시작점을 현재 고정 헤더 바로 아래로 맞춘다.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const headerHeight = document.querySelector('.site-header')?.offsetHeight || 0;
-    const previousBehavior = document.documentElement.style.scrollBehavior;
-    document.documentElement.style.scrollBehavior = 'auto';
-    window.scrollTo(0, Math.max(0, window.scrollY + target.getBoundingClientRect().top - headerHeight));
-    document.documentElement.style.scrollBehavior = previousBehavior;
-  }));
-}
 
 // 모임보드 게임 목록 인원조건 select(kakao-auth.js)에서 바로 반영 — 홈 미리보기는
 // dayVotes/dayGames를 초기 로드 시점 값으로만 렌더해 별도 갱신 신호 없이는 갱신 안 됨.
@@ -1809,7 +1803,8 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
   function openModal(skipReset) {
     // 정상(주간뷰) 오픈 — 이전 빠른진입 잔여 상태 정리. (닫기에선 안 뗀다: 닫기 페이드 중
     // is-quick-entry가 빠지면 패널이 흰 480px 박스로 되돌아가 깜빡이므로, 정리는 여기서만.)
-    modal.classList.remove('is-quick-entry');
+    pendingQuickEntry = null;
+    modal.classList.remove('is-quick-entry', 'is-awaiting-sheet');
     modal.setAttribute('aria-hidden', 'false');
     modal.classList.add('is-open');
     document.body.style.overflow = 'hidden';
@@ -1825,11 +1820,12 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
   // 등록/수정 진입 전용 — 주간 뷰 카드 없이 등록 시트만 전체화면으로 보여주고,
   // 시트가 실제로 뜬 뒤(cottage-sheet-shown)에만 드러낸다. 시트를 닫으면
   // 돌아갈 주간 뷰가 없으므로 플래너 자체를 닫는다(cottage-quick-entry-closed).
-  let _awaitingSheetReveal = false;
+  let pendingQuickEntry = null;
   window.__openPlannerFor = function (dateStr, isEdit) {
     window.CottageDB?.trackEvent('home_meeting_planner_click');
-    _awaitingSheetReveal = true;
-    modal.classList.add('is-quick-entry');
+    const request = { type: isEdit ? 'cottage-edit' : 'cottage-register', date: dateStr };
+    pendingQuickEntry = request;
+    modal.classList.add('is-quick-entry', 'is-awaiting-sheet');
     // 실제 로컬 환경에서 iframe 준비/DB 조회가 늦으면 cottage-sheet-shown 전까지 부모 모달이
     // 완전히 숨겨져 클릭이 무시된 것처럼 보였다. 클릭 즉시 투명 quick-entry 위에 로더를
     // 드러내고, 등록 시트가 준비되면 같은 자리에서 교체한다.
@@ -1839,16 +1835,11 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     document.body.style.overflow = 'hidden';
     _ensureView();
     if (!preloaded) preload();
-    const type = isEdit ? 'cottage-edit' : 'cottage-register';
-    if (frame.classList.contains('is-ready')) {
-      frame.contentWindow?.postMessage({ type, date: dateStr }, '*');
-    } else if (isEdit) {
-      _plannerPendingEdit = dateStr;
-    } else {
-      _plannerPendingDate = dateStr;
-    }
+    if (frame.classList.contains('is-ready')) frame.contentWindow?.postMessage(request, '*');
   };
   function closeModal() {
+    if (!modal.classList.contains('is-open')) return;
+    pendingQuickEntry = null;
     stackHost?.clear();
     modal.setAttribute('aria-hidden', 'true');
     modal.classList.remove('is-open');
@@ -1871,27 +1862,16 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
     if (e.source !== frame.contentWindow) return;
     if (e.data?.type === 'cottage-planner-ready') {
       frame.classList.add('is-ready');
-      if (loader && !_awaitingSheetReveal) loader.style.display = 'none';
-      if (_plannerPendingDate) {
-        const ds = _plannerPendingDate;
-        _plannerPendingDate = null;
-        frame.contentWindow?.postMessage({ type: 'cottage-register', date: ds }, '*');
-      } else if (_plannerPendingEdit) {
-        const ds = _plannerPendingEdit;
-        _plannerPendingEdit = null;
-        frame.contentWindow?.postMessage({ type: 'cottage-edit', date: ds }, '*');
-      }
+      if (pendingQuickEntry) frame.contentWindow?.postMessage(pendingQuickEntry, '*');
+      else if (loader) loader.style.display = 'none';
     }
     if (e.data?.type === 'cottage-meeting-saved') {
       _meetingDirty = true;
     }
-    if (e.data?.type === 'cottage-sheet-shown' && _awaitingSheetReveal) {
-      _awaitingSheetReveal = false;
+    if (e.data?.type === 'cottage-sheet-shown' && pendingQuickEntry) {
+      pendingQuickEntry = null;
+      modal.classList.remove('is-awaiting-sheet');
       if (loader) loader.style.display = 'none';
-      modal.setAttribute('aria-hidden', 'false');
-      modal.classList.add('is-open');
-      document.body.style.overflow = 'hidden';
-      _ensureView();
     }
     if (e.data?.type === 'cottage-quick-entry-closed') {
       closeModal();
@@ -2012,6 +1992,7 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
   const track = viewport?.querySelector('.meeting-week-track');
   let activePanel = track?.firstElementChild;
   if (!activePanel) return;
+  const focusMeeting = new URLSearchParams(location.search).get('focus') === 'meeting' || location.hash === '#meeting';
 
   const panelIds = {
     meetingStatus: '.meeting-status',
@@ -2566,7 +2547,7 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
       const selectedDate = panel.querySelector('.meeting-day-chip.is-selected')?.dataset.date;
       renderWeek(panel, offset, data, selectedDate);
       prefetchNearbyWeeks();
-      focusMeetingPreviewFromBoard();
+      return data.votes.length;
     } catch (err) {
       if (load === weekLoad && panel === activePanel) showWeekError(panel, err);
     }
@@ -2574,5 +2555,13 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
 
   renderNav(activePanel, weekOffset);
   _meetingReload = reloadWeek;
-  await reloadWeek();
+  const meetingReady = reloadWeek();
+  if (focusMeeting) {
+    const [week] = await Promise.allSettled([meetingReady, heroStatsReady, recentPlayReady, document.fonts?.ready]);
+    if (week.status === 'fulfilled' && week.value === 0) {
+      window.scrollTo({ top: document.scrollingElement.scrollHeight, behavior: 'instant' });
+    } else {
+      sectionEl.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }
 })();

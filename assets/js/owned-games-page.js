@@ -967,18 +967,13 @@ const ownedToolbar =
   document.getElementById("ownedToolbar");
 
 if(ownedToolsToggle && ownedToolbar){
-
-  ownedToolsToggle.addEventListener("click", ()=>{
-
-    ownedToolbar.classList.toggle("is-collapsed");
-
-    const isCollapsed =
-      ownedToolbar.classList.contains("is-collapsed");
-
-    ownedToolsToggle.textContent = isCollapsed ? "▼ 정렬·필터" : "▲ 정렬·필터";
-    ownedToolsToggle.setAttribute("aria-expanded", String(!isCollapsed));
-
+  const setToolsExpanded = expanded => {
+    ownedToolbar.classList.toggle("is-collapsed", !expanded);
+    ownedToolbar.inert = !expanded;
+    ownedToolsToggle.textContent = expanded ? "▲ 정렬·필터" : "▼ 정렬·필터";
+    ownedToolsToggle.setAttribute("aria-expanded", String(expanded));
+  };
+  ownedToolsToggle.addEventListener("click", () => {
+    setToolsExpanded(ownedToolbar.classList.contains("is-collapsed"));
   });
-
 }
-

@@ -815,11 +815,29 @@ body.recommend-page main{
   scroll-margin-top:calc(var(--header-total-h) + 8px);
 }
 
+.recommend-catalog-row{
+  max-width:720px;
+  margin:-9px auto 4px;
+  display:flex;
+  justify-content:flex-end;
+}
+.recommend-catalog-link{
+  min-height:44px;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:var(--green);
+  text-decoration:none;
+  font-size:13px;
+}
+.recommend-catalog-link span{font-size:11px;color:var(--text-info);}
+.recommend-catalog-link:hover{text-decoration:underline;}
+.recommend-catalog-link:focus-visible{outline:2px solid var(--green);outline-offset:2px;}
 .recommend-header--photo{
   position:relative;
   overflow:hidden;
   height:160px;
-  margin:-12px -18px 20px;
+  margin:0 -18px 20px;
   padding:0 24px;
   display:flex;
   align-items:center;
@@ -7994,6 +8012,7 @@ body.embed-mode #introFormCard{margin-top:11px;}
 .planner-sheet-modal.is-quick-entry .sheet-fullscreen-link{display:none;}
 .planner-sheet-modal.is-quick-entry .planner-sheet-loader{background:transparent;}
 .planner-sheet-modal.is-quick-entry .planner-sheet-frame{background:transparent;}
+.planner-sheet-modal.is-awaiting-sheet .planner-sheet-frame{visibility:hidden;}
 .sheet-fullscreen-link{position:absolute;bottom:10px;right:12px;font-size:11px;color:var(--text-info);text-decoration:none;z-index:2;opacity:0.75;}
 .sheet-fullscreen-link:hover{opacity:1;text-decoration:underline;}
 
@@ -8253,6 +8272,15 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .rp-empty{font-size:13px;color:var(--text-info);text-align:center;padding:20px 0;margin:0;}
 .rp-rich-card{padding:12px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--border);}
 .rp-rich-date{font-size:12px;color:var(--text-info);margin-bottom:8px;}
+.pr-rec-row[data-record-preview]{position:relative;border-radius:8px;cursor:pointer;}
+/* 키보드용 버튼의 포커스를 카드 안쪽에 표시하고 포인터는 본문·내부 버튼으로 보낸다. */
+[data-open-play-record]{
+  position:absolute;inset:0;border:0;border-radius:inherit;background:transparent;
+  padding:0;pointer-events:none;
+}
+[data-open-play-record]:focus-visible{outline:2px solid var(--green);outline-offset:-2px;}
+
+
 
 /* 이번주 모임 */
 .meeting-status{margin-bottom:14px;}
@@ -8412,8 +8440,12 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-panel.is-active { display: block; }
 
 .play-date-card { position: relative; touch-action: pan-y pinch-zoom; }
-/* 사진 스크롤러 안에서도 가로 제스처는 카드의 포인터 처리로 보낸다. */
-.play-date-card .pr-rec-photo-wrap { touch-action: pan-y pinch-zoom; }
+/* 내부 목록과 카드가 같은 가로 제스처 판정을 공유한다. */
+.play-date-card :is(.pr-rec-photo-wrap, .sheet-play-scroll, .sheet-same-design-scroll) { touch-action: pan-y pinch-zoom; }
+.game-sheet-scroll [data-horizontal-pan="pan-right"] { touch-action: pan-right pan-y pinch-zoom; }
+.game-sheet-scroll [data-horizontal-pan="pan-left"] { touch-action: pan-left pan-y pinch-zoom; }
+.game-sheet-scroll [data-horizontal-pan="pan-x"] { touch-action: manipulation; }
+.play-date-card :is(.sheet-play-scroll, .sheet-same-design-scroll).is-dragging { scroll-snap-type: none; }
 .play-date-controls {
   position: absolute;
   inset-inline: 0;
@@ -8710,11 +8742,13 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-sub-body { display: none; }
 .pr-sub-session.is-open .pr-sub-body { display: block; }
 
-.pr-rec-row { display: flex; flex-direction: column; padding: 11px 16px; border-bottom: 1px solid #ece7de; gap: 0; background: #fff; }
+.pr-rec-row { display: flex; flex-direction: column; padding: 11px 16px; border-bottom: 1px solid #ece7de; gap: 0; }
+.pr-rec-row:not([data-ui-pressed]) { background: #fff; }
 .pr-rec-row:last-child { border-bottom: none; }
-.pr-rec-row:hover { background: #fdfaf6; }
+.pr-rec-row:hover:not([data-ui-pressed]) { background: #fdfaf6; }
 .pr-rec-row-top { display: flex; align-items: flex-start; gap: 8px; }
 .pr-rec-main { flex: 1; min-width: 0; }
+.pr-rec-reviews { min-width: 0; overflow-wrap: anywhere; }
 .pr-rec-game { font-size: 15px; font-weight: 700; color: #1a1a1a; margin-bottom: 2px; display: block; }
 .pr-play-order{font-size:11px;color:var(--muted,#888);font-weight:400;}
 .pr-rec-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
@@ -8877,51 +8911,66 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-rec-photo-wrap { display: flex; flex-wrap: nowrap; gap: 8px; margin-top: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; min-width: 0; max-width: 100%; }
 .pr-rec-photo-item { position: relative; flex-shrink: 0; }
 .pr-rec-photo { height: 80px; width: auto; border-radius: 6px; display: block; cursor: pointer; }
+.pr-rec-photo.is-photo-unavailable { width: 106px; background: var(--bg); color: transparent; }
+.pr-rec-photo-item:has(> .is-photo-unavailable)::after {
+  content: "사진 열기";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-info);
+  font-size: 12px;
+  pointer-events: none;
+}
+
 .pr-rec-photo-del { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.55); color: #fff; border: none; border-radius: 4px; font-size: 10px; padding: 2px 6px; cursor: pointer; display: none; }
 .pr-rec-row.is-editing .pr-rec-photo-del { display: block; }
 .pr-rec-photo-more { height: 80px; min-width: 52px; background: rgba(0,0,0,0.45); color: #fff; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
 
 /* view toggle */
-.pr-view-toggle { display: flex; gap: 8px; margin-bottom: 26px; }
-.pr-view-toggle:has(+ .pr-auto-advance:not([hidden])) { margin-bottom: 10px; }
-.pr-auto-advance:not([hidden]) { display: inline-flex; }
-.pr-auto-advance {
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 6px 10px;
+.pr-view-toggle.rec-tab-row { width: 100%; max-width: none; margin-bottom: 16px; }
+.pr-view-options {
+  display: flex;
+  gap: 6px;
   margin-bottom: 12px;
+}
+.pr-view-options > button:not([hidden]) {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 2px 5px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
   color: var(--green);
   font: inherit;
-  font-size: 13px;
+  font-size: clamp(10px, 3vw, 13px);
   font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
   cursor: pointer;
 }
-.pr-auto-advance-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 12px;
+.pr-view-options > .pr-auto-advance:not([hidden]) { flex: 1.3; }
+.pr-view-options .pr-switch-state {
+  color: var(--text-info);
+  font-size: 10px;
+  line-height: 1.1;
 }
-.pr-auto-advance-state::before {
-  content: "";
-  display: block;
-  width: 30px;
-  height: 16px;
+.pr-view-options .pr-switch-knob {
+  flex: none;
+  width: 24px;
+  height: 12px;
   border-radius: 999px;
-  background: radial-gradient(circle at 8px center, #fff 5px, transparent 6px), #817668;
+  background: radial-gradient(circle at 6px center, #fff 3.5px, transparent 4.5px), #817668;
 }
-.pr-auto-advance[aria-checked="true"] .pr-auto-advance-state { color: var(--green); }
-.pr-auto-advance[aria-checked="true"] .pr-auto-advance-state::before {
-  background: radial-gradient(circle at 22px center, #fff 5px, transparent 6px), var(--green);
+.pr-view-options > button[aria-checked="true"] .pr-switch-state { color: var(--green); }
+.pr-view-options > button[aria-checked="true"] .pr-switch-knob {
+  background: radial-gradient(circle at 18px center, #fff 3.5px, transparent 4.5px), var(--green);
 }
-.pr-auto-advance:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-.pr-vt-btn { flex: 1; padding: 8px; font-size: 13px; font-weight: 700; border: 1px solid var(--border); border-radius: 8px; background: var(--card-bg,#fff); color: var(--muted); cursor: pointer; font-family: inherit; }
-.pr-vt-btn.is-active { background: var(--green); color: #fff; border-color: var(--green); }
+.pr-view-options > button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
 /* tag input */
 .tag-input-wrap { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; background: #fff; min-height: 34px; cursor: text; box-sizing: border-box; width: 100%; }
@@ -10297,6 +10346,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .notif-inline-link.notif-record-link { display: inline-block; white-space: normal; }
 .notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
 .pr-group-card.is-record-target-card,
+.pr-record-target-start,
 .pr-rec-row.is-record-target {
   outline: 2px solid #b48161;
   outline-offset: -2px;
@@ -10305,6 +10355,10 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-rec-row.is-record-target {
   border-radius: 8px;
 }
+.pr-record-target-start {
+  border-radius: 11px 11px 8px 8px;
+}
+.pr-record-target-start > .pr-rec-row.is-record-target,
 .is-record-target-card:not(:has(.pr-rec-row:not(.is-record-target))) .pr-rec-row.is-record-target {
   outline: none;
 }
@@ -10509,3 +10563,15 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 }
 .play-score-add { display: block; min-height: 30px; margin-top: 5px; }
 .play-score-field [hidden] { display: none; }
+
+.sheet-my-record-item > .pr-rec-review{flex-basis:100%;width:100%;box-sizing:border-box;}
+.sheet-my-record-item > .sheet-play-record-photos{flex-basis:100%;width:100%;}
+.sheet-social-group > .sheet-comments-area{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:12px;}
+
+.sheet-play-box .sheet-my-record-item{background:var(--paper);border-color:var(--line);border-radius:12px;padding:0;gap:0;}
+.sheet-my-record-item .sheet-record-info{padding:10px 14px 8px;min-width:0;}
+.sheet-my-record-item .sheet-record-nickname{font-weight:700;color:var(--green);}
+.sheet-my-record-item .sheet-play-record-actions{padding:10px 12px 0;}
+.sheet-my-record-item > .pr-rec-review{margin:0 14px 10px;width:calc(100% - 28px);flex-basis:calc(100% - 28px);overflow-wrap:anywhere;}
+.sheet-my-record-item > .sheet-play-record-photos{padding:0 14px 12px;box-sizing:border-box;}
+.sheet-my-record-item > .sheet-rec-more-actions{margin:0 14px 8px;}

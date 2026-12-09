@@ -414,11 +414,11 @@ const CottageProfilePanel = (() => {
         const _thumbUrl = _thumbKey ? window.gameData[_thumbKey]?.images?.thumbnail : null;
         const _thumbHtml = `<img class="profile-record-thumb${_thumbUrl ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_thumbUrl || '/assets/images/main/hero.png')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
         const itemHtml = `${sepHtml}<li class="profile-activity-item" data-game-id="${escH(String(r.game_id || ''))}">${_thumbHtml}<button class="profile-game-link profile-game-link--light" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}${dateHtml}</li>`;
-        if (_playVisCnt < ACTIVITY_PREVIEW_COUNT) { _playVisHtml += itemHtml; _playVisCnt++; }
+        if (_playVisCnt < 3) { _playVisHtml += itemHtml; _playVisCnt++; }
         else _playHidHtml += itemHtml;
       }
     }
-    const _playHasMore = stats.plays.length > ACTIVITY_PREVIEW_COUNT;
+    const _playHasMore = stats.plays.length > 3;
     const playListHtml = `<ul class="profile-activity-list is-collapsed">
       ${_playVisHtml}
       ${_playHasMore ? `<div class="profile-more-wrap is-hidden">${_playHidHtml}</div>
@@ -443,7 +443,7 @@ const CottageProfilePanel = (() => {
       return `<li class="profile-activity-item profile-activity-item--review" data-game-id="${escH(String(r.game_id || ''))}"><div class="profile-review-header"><span class="profile-review-left">${_thumbHtml}<button class="profile-game-link" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}</span><span class="profile-review-date">${window.formatPlayDateLabel(r.played_at || r.created_at)}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
     }, 1);
 
-    // 기록 보드: 플레이기록/게임평/사진 3섹션 토글 (항상 표시, 기본 열림)
+    // 기록 보드: 플레이기록/사진/게임평 3섹션 토글 (항상 표시, 기본 열림)
     // 사진 전체 목록 (photo_url: JSON 배열 or 단일 URL) — record 컨텍스트 포함
     const _allPhotoData = [];
     for (const p of stats.plays) {
@@ -458,17 +458,17 @@ const CottageProfilePanel = (() => {
       ? `<ul class="profile-activity-list"><li style="display:block;padding:4px 0"><div class="record-photo-grid">${_allPhotoData.map((d, i) => `<img class="record-photo-thumb${i >= _PHOTO_SHOW ? ' record-photo-hidden' : ''}"${i >= _PHOTO_SHOW ? ' data-profile-section-more' : ''} src="${escH(d.url)}" alt="" data-photo-idx="${i}">`).join('')}</div></li></ul>`
       : emptyActivityList('아직 사진이 없어요');
     let _recordInnerHtml = `
-      <div class="profile-activity-group profile-activity-group--review">
-        <div class="profile-activity-header">💬 게임평 <span class="profile-activity-count">${_allReviews.length}개</span></div>
-        ${_allReviews.length ? openActivityList(reviewListHtml) : emptyActivityList('아직 게임평이 없어요')}
+      <div class="profile-activity-group profile-activity-group--plays">
+        <div class="profile-activity-header">🎲 플레이 기록 <span class="profile-activity-count">${stats.plays.length}건</span></div>
+        ${stats.plays.length ? openActivityList(playListHtml) : emptyActivityList('아직 플레이 기록이 없어요')}
       </div>
       <div class="profile-activity-group">
         <div class="profile-activity-header">📸 사진 <span class="profile-activity-count">${photoCount}장</span>${_allPhotoData.length > _PHOTO_SHOW ? '<button class="profile-section-more-btn" type="button" aria-expanded="false">전체보기 ▼</button>' : ''}</div>
         ${_recentPhotoHtml}
       </div>
-      <div class="profile-activity-group">
-        <div class="profile-activity-header">🎲 플레이 기록 <span class="profile-activity-count">${stats.plays.length}건</span></div>
-        ${stats.plays.length ? openActivityList(playListHtml) : emptyActivityList('아직 플레이 기록이 없어요')}
+      <div class="profile-activity-group profile-activity-group--review">
+        <div class="profile-activity-header">💬 게임평 <span class="profile-activity-count">${_allReviews.length}개</span></div>
+        ${_allReviews.length ? openActivityList(reviewListHtml) : emptyActivityList('아직 게임평이 없어요')}
       </div>`;
     function bindRecordSubsheet(subBody) {
       if (!subBody.querySelector('.profile-record-action-row')) {
@@ -504,7 +504,9 @@ const CottageProfilePanel = (() => {
           const key = window.getGameKeyById?.(gameId) || gameId;
           if (!key) return;
           window.ensureGameSheet?.();
-          window.openGameRecordSheet?.(key);
+          const playItems = [...subBody.querySelectorAll('.profile-activity-group--plays .profile-activity-item[data-game-id]')];
+          const gameKeys = [...new Set(playItems.map(item => window.getGameKeyById?.(item.dataset.gameId) || item.dataset.gameId).filter(Boolean))];
+          window.openGameRecordSheet?.(key, { gameKeys: li.closest('.profile-activity-group--plays') ? gameKeys : [] });
         };
         li.querySelector('.profile-game-link')?.addEventListener('click', openSheet);
         li.querySelector('.profile-record-thumb, .profile-record-thumb-empty')?.addEventListener('click', openSheet);

@@ -375,6 +375,10 @@ assets/js/
 렌더링한다. 월 기본 open·single-open·탭 재클릭 scroll-top은 이 iframe
 문서의 상태를 기준으로 동작한다.
 
+홈 최근 플레이에서 특정 판을 열 때는 같은 iframe에 탭과 기록 ID를 전달한다.
+프리로드 중인 조회와 이미 불러온 기록을 재사용하고, 해당 판에 맞춰 스크롤한 뒤
+모달 본문을 표시한다. 홈에서 기록이 바뀌면 iframe의 캐시를 무효화한다.
+
 기록 iframe은 query/hash의 `embed` 표식뿐 아니라 실제 iframe 여부도
 확인하므로 redirect가 URL 표식을 잃어도 embed CSS와 모달 동작 경계를
 유지한다.
