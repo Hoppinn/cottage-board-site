@@ -406,6 +406,7 @@ window.testBoardBackdrop = function (mode) {
 
 function switchRecTab(tabName){
   if (tabName !== 'filter' && recommendFilter) setRecommendOpenFilter();
+  if (tabName !== 'course' && _selectedCourseId) setCoursePickerOpen(false);
   document.querySelectorAll('.rec-tab-btn').forEach(btn=>{
     const active = btn.dataset.recTab === tabName;
     btn.classList.toggle('is-active', active);
@@ -590,59 +591,62 @@ window.addEventListener('resize', () => {
   if(document.querySelector('.course-flow-arrow')) positionCourseFlowArrows();
 });
 
-function renderCourseChips(){
-  const grid = document.getElementById('courseChipGrid');
-  if(!grid || !window.BOOKLET_COURSES) return;
+const coursePicker = document.getElementById('coursePicker');
+const courseChipGrid = document.getElementById('courseChipGrid');
+const courseChangeButton = document.getElementById('courseChangeButton');
 
-  grid.innerHTML = window.BOOKLET_COURSES
+function renderCourseChips(){
+  if(!courseChipGrid || !window.BOOKLET_COURSES) return;
+  courseChipGrid.innerHTML = window.BOOKLET_COURSES
     .map(c => `<button class="course-chip" type="button" data-course="${c.id}">${c.name}</button>`)
     .join('');
+}
+
+function setCoursePickerOpen(open) {
+  courseChipGrid.hidden = !open;
+  courseChangeButton.setAttribute('aria-expanded', String(open));
 }
 
 function selectCourse(courseId){
   const course = window.BOOKLET_COURSES?.find(c => c.id === courseId);
   if(!course) return;
 
+  const changed = _selectedCourseId !== courseId;
   _selectedCourseId = courseId;
-
-  document.getElementById('courseChipCaption')?.classList.add('is-hidden');
-  document.getElementById('courseChipGrid')?.classList.add('is-hidden');
-
-  const stickyBar = document.getElementById('courseStickyBar');
-  const stickyName = document.getElementById('courseStickyName');
-  if(stickyBar) stickyBar.classList.remove('is-hidden');
-  if(stickyName) stickyName.textContent = course.name;
-
+  coursePicker.classList.add('has-selection');
+  document.getElementById('coursePickerRow').hidden = false;
+  courseChangeButton.textContent = `${course.name} 변경`;
+  courseChipGrid.querySelectorAll('[data-course]').forEach(chip => {
+    if (chip.dataset.course === courseId) chip.setAttribute('aria-current', 'true');
+    else chip.removeAttribute('aria-current');
+  });
+  setCoursePickerOpen(false);
+  document.getElementById('courseChipCaption').hidden = true;
   document.getElementById('courseListHint')?.classList.remove('is-hidden');
+  courseChangeButton.focus({ preventScroll: true });
 
-  renderCourseList(course);
+  if (changed) renderCourseList(course);
   window.CottageDB?.trackEvent('home_recommend_course_select', { course: courseId });
 }
 
-function deselectCourse(){
-  _selectedCourseId = null;
-
-  document.getElementById('courseChipCaption')?.classList.remove('is-hidden');
-  document.getElementById('courseChipGrid')?.classList.remove('is-hidden');
-  document.getElementById('courseStickyBar')?.classList.add('is-hidden');
-  document.getElementById('courseListHint')?.classList.add('is-hidden');
-
-  const listEl = document.getElementById('courseList');
-  if(listEl) listEl.innerHTML = '';
-}
-
-const courseChipGrid = document.getElementById('courseChipGrid');
-if(courseChipGrid){
+if(coursePicker){
   courseChipGrid.addEventListener('click', (event)=>{
     const chip = event.target.closest('[data-course]');
     if(!chip) return;
     selectCourse(chip.dataset.course);
   });
-}
-
-const courseStickyBtn = document.getElementById('courseStickyBtn');
-if(courseStickyBtn){
-  courseStickyBtn.addEventListener('click', deselectCourse);
+  courseChangeButton.addEventListener('click', () => setCoursePickerOpen(courseChipGrid.hidden));
+  coursePicker.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !_selectedCourseId || courseChipGrid.hidden) return;
+    event.stopPropagation();
+    setCoursePickerOpen(false);
+    courseChangeButton.focus({ preventScroll: true });
+  });
+  document.addEventListener('click', event => {
+    if (_selectedCourseId && !courseChipGrid.hidden && !coursePicker.contains(event.target)) {
+      setCoursePickerOpen(false);
+    }
+  });
 }
 
 const courseListEl = document.getElementById('courseList');

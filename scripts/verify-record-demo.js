@@ -545,8 +545,37 @@ async function verifyRecommendationSheets(context) {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
 
-  await page.locator('#courseChipGrid .course-chip').first().click();
+  const courseGrid = page.locator('#courseChipGrid');
+  const courseChips = courseGrid.locator('.course-chip');
+  const changeCourse = page.locator('#courseChangeButton');
+  const courseBox = locator => locator.evaluate(el => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return { x, y: y + window.scrollY, width, height, radius: getComputedStyle(el).borderRadius };
+  });
+  const initialCourseBox = await courseBox(courseChips.first());
+  assert.ok((await courseBox(page.locator('#courseChipCaption'))).y >
+    (await courseBox(courseChips.last())).y + initialCourseBox.height);
+  const courseNames = await courseChips.allTextContents();
+  assert.equal(courseNames.length, 6);
+  await courseChips.first().click();
   const course = page.locator('#courseList [data-game]');
+  const firstCourseBox = await courseBox(course.first());
+  assert.deepEqual(await courseBox(changeCourse), initialCourseBox);
+  await changeCourse.click();
+  assert.equal(await changeCourse.getAttribute('aria-expanded'), 'true');
+  assert.ok(await courseGrid.isVisible());
+  assert.deepEqual(await courseBox(course.first()), firstCourseBox);
+  await changeCourse.press('Escape');
+  await courseGrid.waitFor({ state: 'hidden' });
+  for (const [index, name] of courseNames.entries()) {
+    await changeCourse.click();
+    await courseChips.nth(index).click();
+    assert.equal(await changeCourse.textContent(), `${name} 변경`);
+    assert.deepEqual(await courseBox(changeCourse), initialCourseBox);
+    assert.ok(!(await courseGrid.isVisible()));
+  }
+  await changeCourse.click();
+  await courseChips.first().click();
   const courseKeys = await keysOf(course);
   assert.ok(courseKeys.length > 1);
   await course.first().click();
