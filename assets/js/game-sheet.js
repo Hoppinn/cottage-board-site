@@ -663,21 +663,11 @@ function _openAndInitSheet(gameKey, restoreScroll, noAnim) {
   }
 }
 
-// 게임평/사진/플레이기록 미리보기 3종 + 기록페이지 링크. gameKey만 필요.
+// 게임평·플레이기록 미리보기와 기록 페이지 링크.
 function _buildSheetRecordsHtml(gameKey) {
   return `
     <!-- 기록 섹션 그룹 -->
     <div class="sheet-records-group">
-
-      <!-- 사진 미리보기 -->
-      <div class="sheet-preview-section">
-        <div class="sheet-preview-hd">
-          <span class="sheet-preview-label" id="sheetPreviewPhotoLabel-${gameKey}">사진</span>
-        </div>
-        <div class="sheet-preview-body" id="sheetPhotoPreview-${gameKey}">
-          <span class="sheet-comments-empty">불러오는 중...</span>
-        </div>
-      </div>
 
       <!-- 게임평 미리보기 -->
       <div class="sheet-preview-section">
@@ -926,6 +916,7 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
         ${detail.bggTitle && detail.bggTitle !== detail.title ? `<p class="sheet-en-title">${detail.bggTitle}</p>` : ""}
         ${getAvailNoticHtml(game)}
         ${detail.summaryKo ? `<p class="sheet-summary">${detail.summaryKo}</p>` : ""}
+        <div class="sheet-info-photos" id="sheetPhotoPreview-${gameKey}" hidden></div>
         <div class="sheet-links-block">
           <div class="sheet-links-row2">
             <button class="sheet-loc-btn" type="button" onclick="openShelfSheet('${rootPath}pages/game/game-location.html?${shelfSectionId ? 'shelf=' + encodeURIComponent(shelfSectionId) + '&' : ''}embed=1&highlight=${encodeURIComponent(gameKey)}')">📍 ${shelfLabel} ← 게임 위치</button>
@@ -1560,7 +1551,8 @@ function _attachPhotoLightbox(container, allPhotos, entries, deleteOpts) {
     lbOpts.onDelete = deleteOpts.onDelete;
   }
   container.querySelectorAll('.pr-rec-photo').forEach(img => {
-    img.addEventListener('click', () => {
+    const trigger = img.closest('.sheet-info-photo-button') || img;
+    trigger.addEventListener('click', () => {
       const idx = Number(img.dataset.idx || 0);
       // 삼키면 사진 클릭이 조용히 무반응이 된다(전역 부재·렌더 예외 둘 다 여기로 온다) → 로그 필수
       try { window.openLightbox(allPhotos, idx, lbOpts); } catch (e) { console.error('[openLightbox 호출]', e); }
@@ -1601,45 +1593,26 @@ function _photoUploaderMetaHtml(entries, esc) {
 
 async function initSheetPhotoPreview(gameKey) {
   const el = document.getElementById(`sheetPhotoPreview-${gameKey}`);
-  const labelEl = document.getElementById(`sheetPreviewPhotoLabel-${gameKey}`);
   if (!el || !window.CottageDB) return;
 
   try {
-  const entries = await _fetchGamePhotos(gameKey);
-  const allPhotos = entries.map(e => e.url);
-  const total = allPhotos.length;
-  if (labelEl) labelEl.textContent = total > 0 ? `사진 ${total}장` : '사진';
+    const entries = await _fetchGamePhotos(gameKey);
+    if (!el.isConnected) return;
+    if (!entries.length) {
+      el.remove();
+      return;
+    }
 
-  if (!total) {
-    el.innerHTML = '<span class="sheet-comments-empty">사진이 없습니다</span>';
-    return;
-  }
-
-  const esc = s => window.escH(s);   // GS5: 정본 위임 (supabase-client.js)
-  const uploaderMetaHtml = _photoUploaderMetaHtml(entries, esc);
-
-  const SHOW_FIRST = 3;
-  const more = total - SHOW_FIRST;
-  const dataUrls = JSON.stringify(allPhotos).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
-  el.innerHTML = `
-    ${uploaderMetaHtml}
-    <div class="pr-rec-photo-wrap" data-urls="${dataUrls}">
-      ${entries.map((e, i) => `<div class="pr-rec-photo-item${i >= SHOW_FIRST ? ' sheet-photo-hidden' : ''}"><img class="pr-rec-photo" src="${esc(e.url)}" alt="사진" loading="lazy" data-idx="${i}"></div>`).join('')}
-      ${more > 0 ? `<div class="pr-rec-photo-more" data-idx="${SHOW_FIRST}">+${more}장</div>` : ''}
+    const allPhotos = entries.map(entry => entry.url);
+    el.innerHTML = `<div class="pr-rec-photo-wrap" role="group" aria-label="플레이 사진">
+      ${allPhotos.map((url, index) => `<button type="button" class="sheet-info-photo-button" aria-label="플레이 사진 ${index + 1} 확대">
+        <img class="pr-rec-photo" src="${window.escH(url)}" alt="" loading="lazy" data-idx="${index}">
+      </button>`).join('')}
     </div>`;
-  const expandBtn = el.querySelector('.pr-rec-photo-more');
-  if (expandBtn) {
-    expandBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      const wrap = expandBtn.closest('.pr-rec-photo-wrap');
-      wrap.querySelectorAll('.sheet-photo-hidden').forEach(item => item.classList.remove('sheet-photo-hidden'));
-      expandBtn.remove();
-    });
-  }
-  _attachPhotoLightbox(el, allPhotos, entries);
-  void window.CottageAchievements?.hydrateIdentityIcons?.(el);
+    _attachPhotoLightbox(el, allPhotos, entries);
+    el.hidden = false;
   } catch (err) {
-    el.innerHTML = '<span class="sheet-comments-empty">사진을 불러올 수 없습니다</span>';
+    el.remove();
     console.error('[initSheetPhotoPreview]', err);
   }
 }
