@@ -1091,7 +1091,7 @@
       if (target) {
         target.classList.add('is-record-target');
         const card = target.closest('.pr-group-card');
-        card?.classList.add('is-record-target-card');
+        if (!alignHomeRecord) card?.classList.add('is-record-target-card');
         if (!recordTargetShown && currentView === 'date') {
           recordTargetShown = true;
           if (alignHomeRecord) {

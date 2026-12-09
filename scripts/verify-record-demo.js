@@ -546,6 +546,7 @@ async function verifyRecommendationSheets(context) {
   };
 
   const catalogLink = page.getByRole('link', { name: '전체 게임 보기', exact: true });
+  assert.equal(await catalogLink.locator('#recommendCatalogHint').innerText(), '안 해본·궁금한 게임을 필터로 찾기');
   const catalogUrl = new URL(await catalogLink.getAttribute('href'), origin);
   assert.equal(catalogUrl.pathname, '/pages/game/owned-games.html');
   assert.equal(catalogUrl.searchParams.get('filters'), '1');
@@ -940,9 +941,15 @@ async function main() {
         return {
           first,
           distance: Math.round(anchor.getBoundingClientRect().top - document.querySelector('.pr-tabs').getBoundingClientRect().bottom),
+          rowOutline: getComputedStyle(row).outlineStyle,
+          groupOutline: getComputedStyle(row.closest('.pr-group-card')).outlineStyle,
         };
       });
       assert.equal(position.first, firstOfDate, `record ${recordId}`);
+      assert.equal(position.rowOutline, 'solid');
+      assert.equal(position.groupOutline, 'none');
+      assert.equal(await hub.locator('.is-record-target').count(), 1);
+      assert.equal(await hub.locator('.is-record-target-card').count(), 0);
       assert.ok(Math.abs(position.distance) <= 2, `record ${recordId} is ${position.distance}px below the tabs`);
       assert.equal(await hub.locator('body').evaluate(() => performance.timeOrigin), firstHubDocument);
       await recordModal.locator('#recordIframeClose').click();
