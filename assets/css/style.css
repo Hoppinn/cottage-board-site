@@ -4709,6 +4709,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .profile-activity-list li span{color:var(--muted);font-size:12px;}
 .profile-activity-list li.profile-date-group-sep{display:block !important;height:0;border:none;border-top:1px solid #e8e4dc;margin:5px 0 2px;padding:0;gap:0;}
 .profile-activity-item{padding:2px 2px;}
+.profile-activity-item[data-profile-record]{position:relative;cursor:pointer;border-radius:4px;}
 /* 모임보드 최근 참여 — 게임 썸네일 정렬 */
 .profile-activity-item--thumb{display:flex;align-items:center;gap:8px;}
 .profile-activity-item--thumb .profile-review-date{margin-left:auto;flex-shrink:0;}
@@ -8232,6 +8233,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .recent-play-body{
   display:flex;flex:1;min-width:0;min-height:40px;gap:8px;
   overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;
+  -webkit-tap-highlight-color:transparent;
 }
 .recent-play-body::-webkit-scrollbar{display:none;}
 .recent-play-body > .rp-empty,.recent-play-body > .rp-rich-card{flex:0 0 100%;min-width:0;box-sizing:border-box;}
@@ -8280,6 +8282,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 .rp-rich-card{padding:12px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--border);}
 .rp-rich-date{font-size:12px;color:var(--text-info);margin-bottom:8px;}
 .pr-rec-row[data-record-preview]{position:relative;border-radius:8px;cursor:pointer;}
+.pr-rec-row[data-record-preview] button.pr-tag-who{font-family:inherit;line-height:inherit;appearance:none;}
 /* 키보드용 버튼의 포커스를 카드 안쪽에 표시하고 포인터는 본문·내부 버튼으로 보낸다. */
 [data-open-play-record]{
   position:absolute;inset:0;border:0;border-radius:inherit;background:transparent;
@@ -8755,7 +8758,10 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-rec-row { display: flex; flex-direction: column; padding: 11px 16px; border-bottom: 1px solid #ece7de; gap: 0; }
 .pr-rec-row:not([data-ui-pressed]) { background: #fff; }
 .pr-rec-row:last-child { border-bottom: none; }
-.pr-rec-row:hover:not([data-ui-pressed], [data-record-preview]:has(.pr-tag-who[data-identity-user-id]:is(:hover, [data-ui-pressed]))) { background: #fdfaf6; }
+.pr-rec-row:hover:not([data-ui-pressed], [data-record-preview]) { background: #fdfaf6; }
+@media (hover: hover) {
+  .pr-rec-row[data-record-preview]:hover:not([data-ui-pressed], :has(button.pr-tag-who:hover)) { background: #fdfaf6; }
+}
 .pr-rec-row-top { display: flex; align-items: flex-start; gap: 8px; }
 .pr-rec-main { flex: 1; min-width: 0; }
 .pr-rec-reviews { min-width: 0; overflow-wrap: anywhere; }
@@ -10381,6 +10387,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
 .pr-group-card.is-record-target-card,
 .pr-record-target-start,
+.sheet-comment-item.is-record-target,
 .pr-rec-row.is-record-target {
   outline: 1px solid #b48161;
   outline-offset: -1px;

@@ -134,8 +134,11 @@
       return true;
     });
     const person = (nickname, userId, isAuthor) => {
-      const identity = userId ? ` data-identity-user-id="${_escAttr(userId)}" data-identity-icon-variant="participant"` : '';
-      return `<span class="pr-rec-tag pr-tag-who pr-rec-recorder${isAuthor ? ' pr-tag-who-first' : ''}" data-nick="${_escAttr(nickname)}"${identity}>${esc(nickname)}</span>`;
+      const resolvedId = userId || opts.interactiveNames?.get(window.normalizeNick(nickname));
+      const identity = resolvedId ? ` data-identity-user-id="${_escAttr(resolvedId)}" data-identity-icon-variant="participant"` : '';
+      const tag = opts.interactiveNames && resolvedId ? 'button' : 'span';
+      const action = tag === 'button' ? ` type="button" aria-haspopup="dialog" aria-label="${_escAttr(nickname)}"` : '';
+      return `<${tag}${action} class="pr-rec-tag pr-tag-who pr-rec-recorder${isAuthor ? ' pr-tag-who-first' : ''}" data-nick="${_escAttr(nickname)}"${identity}>${esc(nickname)}</${tag}>`;
     };
     return [
       authorNickname ? person(authorNickname, authorUserId, true) : '',

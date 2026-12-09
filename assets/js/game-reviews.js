@@ -255,8 +255,9 @@
     focusedMeetingDate = recordParam === null && /^\d{4}-\d{2}-\d{2}$/.test(meetingDate || '') ? meetingDate : '';
     focusedMeetingGroup = focusedMeetingDate ? params.get('meetingGroup')?.trim() || '' : '';
     recordTargetRequested = recordParam !== null;
-    alignHomeRecord = embedded && hashParams.get('align') === 'home';
+    alignHomeRecord = embedded && (params.get('align') ?? hashParams.get('align')) === 'home';
     focusedRecordId = /^\d+$/.test(recordParam || '') ? recordParam : '';
+    onlyMyRecords = embedded && !!focusedRecordId && params.get('myRecords') === '1';
     const startInput = !recordTargetRequested && !focusedMeetingDate && (params.get('tab') === 'input' || hashParams.get('tab') === 'input');
     if (startInput && params.get('from') === 'club-history') inputGroupName = window.clubPlayGroup;
     // ① embed는 홈의 프리로드(사용자가 연 적 없음)라 제외 — 열릴 땐 ③으로 잡힌다

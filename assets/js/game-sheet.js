@@ -1303,8 +1303,8 @@ function buildGameRecordHeader(gameKey) {
     </div>`;
 }
 
-function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false, fromInfo = false, visited = new Map() } = {}) {
-  if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'record', gameKey, gameKeys, browseInfo, fromInfo })) return;
+function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false, fromInfo = false, visited = new Map(), commentId = '' } = {}) {
+  if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'record', gameKey, gameKeys, browseInfo, fromInfo, commentId })) return;
   if (_requestModalStack('game-record', { game: String(gameKey || ''), gameKeys }, { presentation: 'overlay' })) return;
   if (!gameSheet || !gameSheetContent) return;
   if (fromInfo && _gameInfoRecordOrigin?.view.gameKey === gameKey) {
@@ -1374,14 +1374,28 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false, fromI
   bindGameSheetNavigation();
 
   // 래퍼가 쿼리 오류는 내부에서 로그함(2단계). 여기 catch는 init 함수 렌더 로직의 JS 예외를 삼키던 자리
-  initSheetComments(gameKey).catch(err => console.error('[initSheetComments]', err));
+  const view = _gameSheetView;
+  const comments = initSheetComments(gameKey).catch(err => console.error('[initSheetComments]', err));
   initSheetLikes(gameKey).catch(err => console.error('[initSheetLikes]', err));
-  initPlayWidget(gameKey).catch(err => console.error('[initPlayWidget]', err));
-  initSheetPhotos(gameKey).catch(err => {
+  const plays = initPlayWidget(gameKey).catch(err => console.error('[initPlayWidget]', err));
+  const photos = initSheetPhotos(gameKey).catch(err => {
     const _el = document.getElementById(`sheetPhotosArea-${gameKey}`);
     if (_el) _el.innerHTML = '<span class="sheet-comments-empty">사진을 불러올 수 없습니다</span>';
     console.error('[initSheetPhotos]', err);
   });
+  if (commentId) {
+    void Promise.all([comments, plays, photos]).then(() => {
+      if (_gameSheetView !== view) return;
+      const list = document.getElementById(`sheetCommentsList-${gameKey}`);
+      const target = list?.querySelector(`[data-sheet-comment-id="${CSS.escape(String(commentId))}"]`);
+      if (target?.closest('.sheet-list-rest')?.style.display === 'none') {
+        list.querySelector('.sheet-list-more-btn')?.click();
+      }
+      const anchor = target || list?.closest('.sheet-comments-area');
+      target?.classList.add('is-record-target');
+      anchor?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+  }
 }
 
 function bindGameSheetNavigation() {
@@ -2130,7 +2144,7 @@ async function initSheetComments(gameKey) {
   const _isOwner = window.isOwner?.() || false;
   listEl.classList.add('has-comments');
 
-  const allHtml = allItems.map(item => {
+  const htmlArr = allItems.map(item => {
     const txt = window.escH(item.text);
     const nick = window.escH(item.nick);
     const dateStr = formatDate(item.date);
@@ -2142,7 +2156,7 @@ async function initSheetComments(gameKey) {
         : myIds.includes(c.id);
       const canManage = isSelf || _isOwner;
       // 「플레이기록으로 연동」은 내 기록에만 의미가 있어 오너 모더레이션 범위에서 뺀다 — 본인 것만.
-      return `<div class="sheet-comment-item">
+      return `<div class="sheet-comment-item" data-sheet-comment-id="${window.escH(c.id)}">
       <span class="sheet-comment-nickname"><strong class="sheet-comment-nick"${item.user_id ? ` data-user-id="${item.user_id}" data-identity-user-id="${item.user_id}"` : ''}>${nick}</strong>${dateStr ? ` <span class="sheet-comment-date">${dateStr}</span>` : ''}</span>
       <p class="sheet-comment-text">${txt}</p>
       ${canManage ? `<div class="sheet-comment-actions">
@@ -2162,9 +2176,8 @@ async function initSheetComments(gameKey) {
         <button aria-label="게임평 지우기" class="sheet-comment-delete-btn" data-id="${item.id}" data-game="${gameKey}" onclick="onDeletePlayReview(this)" type="button">✕</button>
       </div>` : ''}
     </div>`;
-  }).join('');
+  });
 
-  const htmlArr = allHtml.split(/(?=<div class="sheet-comment-item">)/).filter(Boolean);
   const restHtml = htmlArr.slice(1).join('');
   const moreCount = total - 1;
   listEl.innerHTML = htmlArr[0] +
@@ -3662,12 +3675,12 @@ window.addEventListener('cottage-auth-changed', () => {
 window.addEventListener('cottage-functional-surface-open', event => {
   const request = event.detail;
   if (request?.surface === 'game-sheet' && !request.handled) {
-    const { mode = 'info', gameKey, restoreScroll = false, fromKey = null, noAnim = false, gameKeys, browseInfo = false, fromInfo = false } = request.payload || {};
+    const { mode = 'info', gameKey, restoreScroll = false, fromKey = null, noAnim = false, gameKeys, browseInfo = false, fromInfo = false, commentId = '' } = request.payload || {};
     if (!gameKey) return;
     ensureGameSheet();
     _applyGamePresentationStack(request.presentationStack || null);
     request.handled = true;
-    if (mode === 'record') openGameRecordSheet(gameKey, { gameKeys, browseInfo, fromInfo });
+    if (mode === 'record') openGameRecordSheet(gameKey, { gameKeys, browseInfo, fromInfo, commentId });
     else openGameSheet(gameKey, restoreScroll, fromKey, noAnim, { gameKeys });
   }
   if (request?.surface === 'game-location' && !request.handled) {

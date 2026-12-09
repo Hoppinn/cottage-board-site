@@ -1424,7 +1424,7 @@ async function initRecentPlay() {
       const countTag = r.player_count
         ? `<span class="pr-rec-tag pr-tag-count"><span class="pr-tag-icon">👥</span> ${r.player_count}명</span>`
         : '';
-      const nameTags = window.buildPlayPeopleHtml?.(r, { esc }) || '';
+      const nameTags = window.buildPlayPeopleHtml?.(r, { esc, interactiveNames: _nickUser }) || '';
       const playerHtml = (countTag || nameTags)
         ? `<div class="pr-player-header">${countTag}${nameTags}</div>`
         : '';

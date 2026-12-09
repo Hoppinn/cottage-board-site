@@ -399,6 +399,11 @@ const CottageProfilePanel = (() => {
       const action = `type="button" data-record-game-info="${escH(gameId)}" aria-haspopup="dialog"`;
       return `<button class="record-game-thumb-link" ${action} aria-label="${name} 게임 정보 열기">${image}</button><button class="profile-game-link${isReview ? '' : ' profile-game-link--light'}" ${action}>${name}</button>`;
     }
+    function buildRecordAction(gameId, recordId, commentId) {
+      const label = escH(getGameName(gameId));
+      const destination = recordId ? `data-play-id="${escH(recordId)}"` : `data-comment-id="${escH(commentId)}" data-game-id="${escH(gameId)}"`;
+      return `<button type="button" data-open-play-record ${destination} aria-haspopup="dialog" aria-label="${label} ${recordId ? '플레이 기록' : '게임평'} 열기"></button>`;
+    }
     // game_id별 날짜순 누적 플레이 순서 계산 (표시용)
     const _playOrderMap = new Map();
     {
@@ -428,7 +433,7 @@ const CottageProfilePanel = (() => {
         const isFirst = gi === 0;
         const dateHtml = isFirst && dateKey ? `<span class="profile-play-date">${window.formatPlayDateLabel(dateKey)}</span>` : '';
         const sepHtml = (isFirst && newGroup) ? '<li class="profile-date-group-sep" aria-hidden="true"></li>' : '';
-        const itemHtml = `${sepHtml}<li class="profile-activity-item">${buildRecordGameLinks(r.game_id)}${pLabel}${dateHtml}</li>`;
+        const itemHtml = `${sepHtml}<li class="profile-activity-item" data-profile-record>${buildRecordAction(r.game_id, r.id)}${buildRecordGameLinks(r.game_id)}${pLabel}${dateHtml}</li>`;
         if (_playVisCnt < 3) { _playVisHtml += itemHtml; _playVisCnt++; }
         else _playHidHtml += itemHtml;
       }
@@ -444,7 +449,7 @@ const CottageProfilePanel = (() => {
     // game_comments도 게임평 섹션에 통합 (game_key = 한글명 또는 BGG ID 모두 getGameName으로 처리)
     const _commentsAsReviews = stats.comments.map(c => ({
       _isComment: true, game_id: c.game_key, review_text: c.comment_text,
-      played_at: c.played_at, created_at: c.created_at,
+      played_at: c.played_at, created_at: c.created_at, record_id: c.record_id, comment_id: c.id,
     }));
     const _allReviews = [..._playsWithReview, ..._commentsAsReviews].sort((a, b) =>
       _boardPlayDate(b).localeCompare(_boardPlayDate(a)) || (b.created_at || '').localeCompare(a.created_at || '')
@@ -452,7 +457,8 @@ const CottageProfilePanel = (() => {
     const reviewListHtml = buildActivityList(_allReviews, r => {
       const pn = r._isComment ? 0 : _playOrderMap.get(r.id);
       const pLabel = pn >= 2 ? ` <span class="pr-play-order">(${pn}번째 플레이)</span>` : '';
-      return `<li class="profile-activity-item profile-activity-item--review"><div class="profile-review-header"><span class="profile-review-left">${buildRecordGameLinks(r.game_id, true)}${pLabel}</span><span class="profile-review-date">${window.formatPlayDateLabel(r.played_at || r.created_at)}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
+      const action = buildRecordAction(r.game_id, r._isComment ? r.record_id : r.id, r.comment_id);
+      return `<li class="profile-activity-item profile-activity-item--review" data-profile-record>${action}<div class="profile-review-header"><span class="profile-review-left">${buildRecordGameLinks(r.game_id, true)}${pLabel}</span><span class="profile-review-date">${window.formatPlayDateLabel(r.played_at || r.created_at)}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
     }, 1);
 
     // 기록 보드: 플레이기록/사진/게임평 3섹션 토글 (항상 표시, 기본 열림)
@@ -503,6 +509,23 @@ const CottageProfilePanel = (() => {
         });
       });
       bindActivityTogglesAndMore(subBody);
+      subBody.querySelectorAll('[data-profile-record]').forEach(row => {
+        const action = row.querySelector('[data-open-play-record]');
+        row.addEventListener('click', event => {
+          if (event.target.closest('button, a') && event.target !== action) return;
+          if (event.detail && window.getSelection()?.toString()) return;
+          const { playId, commentId, gameId } = action.dataset;
+          if (playId) {
+            const params = new URLSearchParams({ embed: '1', record: playId, align: 'home' });
+            if (!readOnly && row.closest('.profile-activity-group--plays')) params.set('myRecords', '1');
+            openFrame({ src: '/pages/game/game-reviews.html?' + params, title: '플레이 기록', source: action });
+          } else if (gameId && commentId) {
+            const gameKey = window.getGameKeyById?.(gameId) || gameId;
+            window.ensureGameSheet?.();
+            window.openGameRecordSheet?.(gameKey, { commentId });
+          }
+        });
+      });
       // 게임평 텍스트: 2줄로 자르고 항목별 "더보기"를 붙이던 방식은 2026-07-30 제거 —
       // 대부분 짧은 글인데 거의 매 항목마다 잘려서 "더보기"가 반복되니 오히려 산만하고,
       // 텍스트와 떨어진 줄에 떠서 어느 리뷰 것인지도 헷갈렸다(사용자 지적). 그냥 전문 표시.

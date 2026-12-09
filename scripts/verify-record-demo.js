@@ -499,6 +499,7 @@ async function verifyNavigation(context) {
       { ...common, id: 851, played_at: '2026-12-01', created_at: '2026-12-08T03:00:00Z', review_text: '늦게 등록한 플레이 후기', photo_url: photos + 'light_family.webp' },
       { ...common, id: 852, played_at: '2026-12-02', created_at: '2026-12-02T03:00:00Z', user_id: '601', nickname: '첫 번째 기록자' },
       { ...common, id: 853, game_id: '148228', played_at: '2026-11-30', created_at: '2026-11-30T03:00:00Z' },
+      { ...common, id: 854, played_at: '2026-12-07', created_at: '2026-12-07T03:00:00Z', user_id: '601', nickname: '첫 번째 기록자' },
     ];
     const comments = [
       { record_id: '852', created_at: '2026-12-08T04:00:00Z', comment_text: '다른 회원 기록에 연결된 게임평' },
@@ -544,6 +545,37 @@ async function verifyNavigation(context) {
       await closeDetail();
     }
   }
+  const boardFrame = recordsBoardPage.locator('.board-frame-modal.is-open');
+  const hub = boardFrame.frameLocator('iframe');
+  const closeBoardFrame = async () => {
+    await boardFrame.getByRole('button', { name: '플레이 기록 닫기' }).click();
+    await boardFrame.waitFor({ state: 'detached' });
+    await recordsBoard.waitFor();
+  };
+  await plays.locator('.profile-play-date').first().click();
+  const myRecord = hub.locator('.pr-rec-row.is-record-target[data-id="850"]');
+  await myRecord.waitFor();
+  assert.equal(await hub.getByRole('switch', { name: '내 기록만' }).getAttribute('aria-checked'), 'true');
+  assert.equal(await hub.locator('.pr-rec-row[data-id="854"]').count(), 0);
+  assert.ok(await myRecord.evaluate(row => {
+    const outline = row.closest('.pr-record-target-start') || row;
+    return getComputedStyle(outline).outlineColor === 'rgb(180, 129, 97)';
+  }));
+  await closeBoardFrame();
+  await reviewGroup.getByRole('button', { name: '전체보기 ▼' }).click();
+  await reviewGroup.getByText('다른 회원 기록에 연결된 게임평', { exact: true }).click();
+  await hub.locator('.pr-rec-row.is-record-target[data-id="852"]').getByText('다른 회원 기록에 연결된 게임평').waitFor();
+  assert.equal(await hub.getByRole('switch', { name: '내 기록만' }).getAttribute('aria-checked'), 'false');
+  await closeBoardFrame();
+  await reviewGroup.getByText('게임에만 남긴 게임평', { exact: true }).click();
+  const standaloneReview = detailSheet.locator('[data-sheet-comment-id="board-review-1"].is-record-target');
+  await standaloneReview.waitFor();
+  assert.ok(await standaloneReview.evaluate(row => {
+    const panel = row.closest('.game-sheet-scroll').getBoundingClientRect();
+    const rect = row.getBoundingClientRect();
+    return rect.top >= panel.top && rect.bottom <= panel.bottom;
+  }));
+  await closeDetail();
   const boardPhoto = recordsBoard.locator('.record-photo-thumb').first();
   await boardPhoto.click();
   const boardLightbox = recordsBoardPage.locator('.pr-lightbox');
@@ -1296,15 +1328,18 @@ async function main() {
     const previewSheet = page.locator('#gameSheet.is-active');
     await previewSheet.locator('.sheet-sticky-title').getByText('페야의늪', { exact: true }).waitFor();
     await previewSheet.locator('.sheet-sticky-close').click();
-    const participant = card.locator('.pr-tag-who[data-nick="테스트회원"][data-identity-user-id]').first();
+    const participant = card.getByRole('button', { name: '테스트회원', exact: true }).first();
     await participant.scrollIntoViewIfNeeded();
     const participantBox = await participant.boundingBox();
     const contact = { x: participantBox.x + participantBox.width / 2, y: participantBox.y + participantBox.height / 2 };
     const touch = await context.newCDPSession(page);
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [contact] });
     assert.equal(await participant.getAttribute('data-ui-pressed'), '');
-    assert.equal(await card.getAttribute('data-ui-pressed'), null);
-    assert.equal(await card.evaluate(row => getComputedStyle(row).backgroundColor), 'rgb(255, 255, 255)');
+    assert.deepEqual(await card.evaluate(row => ({
+      pressed: row.hasAttribute('data-ui-pressed'),
+      nativeHighlight: getComputedStyle(row).webkitTapHighlightColor,
+      background: getComputedStyle(row).backgroundColor,
+    })), { pressed: false, nativeHighlight: 'rgba(0, 0, 0, 0)', background: 'rgb(255, 255, 255)' });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await touch.detach();
     await page.locator('#profilePanel').waitFor();

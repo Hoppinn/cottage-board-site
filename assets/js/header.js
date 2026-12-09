@@ -334,7 +334,7 @@
     'button.intro-card-news-identity', '.intro-card-news-body[data-user-id]',
     '.profile-panel-nick', '.profile-subsheet-back',
     '.pr-tag-who[data-identity-user-id]', '.pr-rec-reviewer[data-user-id]', '.sheet-comment-nick[data-user-id]',
-    '[data-record-preview]', '[data-record-preview] :is(.pr-rec-photo, .pr-rec-photo-more)',
+    '[data-record-preview]', '[data-profile-record]', '[data-record-preview] :is(.pr-rec-photo, .pr-rec-photo-more)',
     '.sheet-liker-chip[data-user-id]', '.notif-member-link[data-intro-member-uid]',
     '.dd-game-hit[data-game-id]', '.pr-rec-thumb--link', '.meeting-record-open', '[data-record-game-info]',
     '.taste-game-item--clickable[data-game-id] :is(.taste-game-thumb, .taste-game-thumb-empty)',
