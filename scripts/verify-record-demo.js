@@ -545,14 +545,19 @@ async function verifyRecommendationSheets(context) {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
 
-  const catalogLink = page.getByRole('link', { name: '전체 게임 보기', exact: true });
+  const catalogLink = page.getByRole('link', { name: '전체 게임 페이지로 이동', exact: true });
   assert.equal(await catalogLink.locator('#recommendCatalogHint').innerText(), '안 해본·궁금한 게임을 필터로 찾기');
   const catalogUrl = new URL(await catalogLink.getAttribute('href'), origin);
   assert.equal(catalogUrl.pathname, '/pages/game/owned-games.html');
-  assert.equal(catalogUrl.searchParams.get('filters'), '1');
+  assert.equal(catalogUrl.search, '');
+  assert.equal(catalogUrl.hash, '');
   const catalogPage = await context.newPage();
-  await catalogPage.goto(route + '?view=owned&' + catalogUrl.searchParams);
-  await catalogPage.locator('#ownedToolsToggle[aria-expanded="true"]').waitFor();
+  await catalogPage.goto(route + '?view=owned');
+  const catalogToggle = catalogPage.locator('#ownedToolsToggle[aria-expanded="false"]');
+  await catalogToggle.waitFor();
+  await catalogPage.locator('#ownedToolbar[inert]').waitFor({ state: 'attached' });
+  await catalogPage.locator('#ownedToolbar').waitFor({ state: 'hidden' });
+  await catalogToggle.click();
   await catalogPage.locator('#ownedPlayFilter:enabled').waitFor();
   await catalogPage.close();
   const defaultViewport = page.viewportSize();
@@ -943,11 +948,20 @@ async function main() {
           distance: Math.round(anchor.getBoundingClientRect().top - document.querySelector('.pr-tabs').getBoundingClientRect().bottom),
           rowOutline: getComputedStyle(row).outlineStyle,
           groupOutline: getComputedStyle(row.closest('.pr-group-card')).outlineStyle,
+          start: row.closest('.pr-record-target-start')?.className ?? null,
         };
       });
       assert.equal(position.first, firstOfDate, `record ${recordId}`);
-      assert.equal(position.rowOutline, 'solid');
+      assert.equal(position.rowOutline, firstOfDate ? 'none' : 'solid');
       assert.equal(position.groupOutline, 'none');
+      assert.equal(position.start, firstOfDate ? 'pr-record-target-start' : null);
+      if (firstOfDate) {
+        const start = hub.locator('.pr-record-target-start');
+        assert.equal(await start.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
+        assert.equal(await start.locator('> .pr-moim-header').count(), 1);
+        assert.equal(await start.locator('> .pr-player-header .pr-tag-count').count(), 1);
+        assert.equal(await start.locator('.pr-rec-row').count(), 1);
+      }
       assert.equal(await hub.locator('.is-record-target').count(), 1);
       assert.equal(await hub.locator('.is-record-target-card').count(), 0);
       assert.ok(Math.abs(position.distance) <= 2, `record ${recordId} is ${position.distance}px below the tabs`);
@@ -956,7 +970,8 @@ async function main() {
     }
     assert.equal(hubNavigations, 1, 'record cards reuse the preloaded iframe');
     await page.locator('#openRecordViewBtn').click();
-    await page.locator('#recordIframeModal.is-open #recordIframeFrame.is-ready').waitFor();
+    await page.locator('#recordIframeModal.is-open').waitFor();
+    await page.locator('#recordIframeLoader').waitFor({ state: 'hidden' });
     await homeHub.locator('#prPanelRecords.is-active .pr-rec-row:visible').first().waitFor();
     assert.equal(await homeHub.locator('.is-record-target').count(), 0);
     assert.equal(await homeHub.locator('body').evaluate(() => window.extraHubReads), 0, 'opening cached records does not repeat the hub queries');

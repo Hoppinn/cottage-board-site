@@ -10345,6 +10345,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .notif-inline-link.notif-record-link { display: inline-block; white-space: normal; }
 .notif-record-list summary { color: var(--green); cursor: pointer; margin-top: 4px; }
 .pr-group-card.is-record-target-card,
+.pr-record-target-start,
 .pr-rec-row.is-record-target {
   outline: 2px solid #b48161;
   outline-offset: -2px;
@@ -10353,6 +10354,10 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-rec-row.is-record-target {
   border-radius: 8px;
 }
+.pr-record-target-start {
+  border-radius: 11px 11px 8px 8px;
+}
+.pr-record-target-start > .pr-rec-row.is-record-target,
 .is-record-target-card:not(:has(.pr-rec-row:not(.is-record-target))) .pr-rec-row.is-record-target {
   outline: none;
 }

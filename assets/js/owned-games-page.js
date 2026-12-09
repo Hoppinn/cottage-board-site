@@ -969,12 +969,10 @@ const ownedToolbar =
 if(ownedToolsToggle && ownedToolbar){
   const setToolsExpanded = expanded => {
     ownedToolbar.classList.toggle("is-collapsed", !expanded);
+    ownedToolbar.inert = !expanded;
     ownedToolsToggle.textContent = expanded ? "▲ 정렬·필터" : "▼ 정렬·필터";
     ownedToolsToggle.setAttribute("aria-expanded", String(expanded));
   };
-  const query = new URLSearchParams(location.search);
-  const hash = new URLSearchParams(location.hash.slice(1));
-  if ((query.get("filters") ?? hash.get("filters")) === "1") setToolsExpanded(true);
   ownedToolsToggle.addEventListener("click", () => {
     setToolsExpanded(ownedToolbar.classList.contains("is-collapsed"));
   });

@@ -1091,17 +1091,31 @@
       if (target) {
         target.classList.add('is-record-target');
         const card = target.closest('.pr-group-card');
-        if (!alignHomeRecord) card?.classList.add('is-record-target-card');
+        const firstInMeeting = card?.querySelector('.pr-rec-row') === target;
+        let highlightedStart;
+        if (!alignHomeRecord) {
+          card?.classList.add('is-record-target-card');
+        } else if (firstInMeeting && card.classList.contains('pr-group-card--moim')) {
+          const section = target.parentElement;
+          const people = section.querySelector(':scope > .pr-player-header');
+          highlightedStart = document.createElement('div');
+          highlightedStart.className = 'pr-record-target-start';
+          highlightedStart.append(card.querySelector('.pr-moim-header'));
+          if (people) highlightedStart.append(people);
+          highlightedStart.append(target);
+          card.prepend(highlightedStart);
+          if (!section.childElementCount) section.remove();
+        }
         if (!recordTargetShown && currentView === 'date') {
           recordTargetShown = true;
           if (alignHomeRecord) {
             const date = target.closest('.pr-sub-session');
-            homeAnchor = date.querySelector('.pr-rec-row') === target ? date.querySelector('.pr-sub-hd') : target;
+            homeAnchor = date.querySelector('.pr-rec-row') === target
+              ? date.querySelector('.pr-sub-hd') : highlightedStart || target;
           } else {
-            const scrollToCard = card?.querySelector('.pr-rec-row') === target;
-            const scrollTarget = scrollToCard ? card : target;
+            const scrollTarget = firstInMeeting ? card : target;
             requestAnimationFrame(() => scrollTarget.scrollIntoView({
-              block: scrollToCard ? 'start' : 'nearest',
+              block: firstInMeeting ? 'start' : 'nearest',
               behavior: 'instant',
             }));
           }
