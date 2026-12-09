@@ -554,8 +554,16 @@ async function verifyRecommendationSheets(context) {
   await catalogPage.locator('#ownedToolsToggle[aria-expanded="true"]').waitFor();
   await catalogPage.locator('#ownedPlayFilter:enabled').waitFor();
   await catalogPage.close();
-  const bannerCopy = await page.locator('.recommend-header-sub').boundingBox();
-  assert.ok((await catalogLink.boundingBox()).y >= bannerCopy.y + bannerCopy.height);
+  const defaultViewport = page.viewportSize();
+  for (const width of [320, 360, 390, 1280]) {
+    await page.setViewportSize({ width, height: defaultViewport.height });
+    const bannerCopy = await page.locator('.recommend-header-sub').boundingBox();
+    const cta = await catalogLink.boundingBox();
+    const banner = await page.locator('#recommend .recommend-header').boundingBox();
+    assert.ok(cta.y >= bannerCopy.y + bannerCopy.height, `banner copy overlaps at ${width}px`);
+    assert.ok(cta.height >= 44 && cta.x + cta.width < banner.x + banner.width);
+  }
+  await page.setViewportSize(defaultViewport);
 
   const returnFromRecord = async key => {
     await sheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' }).click();
@@ -883,7 +891,28 @@ async function main() {
     await page.goto(route + '?view=home#recent-play');
     for (const [recordId, firstOfDate] of [[801, true], [802, false]]) {
       const preview = page.locator(`.rp-rich-card[data-record-id="${recordId}"]`);
-      await preview.locator('[data-open-play-record]').click();
+      const dateLabel = preview.locator('.rp-rich-date');
+      await dateLabel.click();
+      assert.equal(await page.locator('#recordIframeModal.is-open').count(), 0);
+      const card = preview.locator('[data-record-preview]');
+      if (firstOfDate) {
+        await card.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+        const bounds = await card.boundingBox();
+        const tap = { x: Math.round(bounds.x + bounds.width / 2), y: Math.round(bounds.y + 5) };
+        const touch = await context.newCDPSession(page);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tap] });
+        await page.locator('.pr-rec-row[data-id="801"][data-ui-pressed]').waitFor();
+        const pressed = await card.evaluate(el => {
+          const css = getComputedStyle(el);
+          return [css.outlineStyle, css.outlineOffset, css.backgroundColor];
+        });
+        assert.deepEqual(pressed, ['solid', '-1px', 'rgb(240, 229, 216)']);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await touch.detach();
+        assert.equal(await card.getAttribute('data-ui-pressed'), null);
+      } else {
+        await preview.locator('[data-open-play-record]').press('Enter');
+      }
       const recordModal = page.locator('#recordIframeModal.is-open');
       await recordModal.locator('#recordIframeFrame.is-ready').waitFor();
       const hub = recordModal.frameLocator('iframe');
@@ -903,6 +932,20 @@ async function main() {
     }
 
     const card = page.locator('#recentPlayBody .pr-rec-row').first();
+    await card.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+    const swipeBox = await card.boundingBox();
+    const swipeStart = { x: Math.round(swipeBox.x + swipeBox.width / 2), y: Math.round(swipeBox.y + 5) };
+    const swipe = await context.newCDPSession(page);
+    await swipe.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [swipeStart] });
+    await page.locator('[data-record-preview][data-ui-pressed]').waitFor();
+    await swipe.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: swipeStart.x + 50, y: swipeStart.y }],
+    });
+    await page.locator('[data-record-preview][data-ui-pressed]').waitFor({ state: 'detached' });
+    await swipe.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await swipe.detach();
+    assert.equal(await page.locator('#recordIframeModal.is-open').count(), 0);
+
     await card.locator('.pr-rec-review').first().waitFor();
     await card.locator('.pr-rec-photo').first().waitFor();
     await card.getByText(/테스트회원/).first().waitFor();

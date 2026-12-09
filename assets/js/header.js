@@ -334,6 +334,7 @@
     'button.intro-card-news-identity', '.intro-card-news-body[data-user-id]',
     '.profile-panel-nick', '.profile-subsheet-back',
     '.pr-tag-who[data-identity-user-id]', '.pr-rec-reviewer[data-user-id]', '.sheet-comment-nick[data-user-id]',
+    '[data-record-preview]', '[data-record-preview] :is(.pr-rec-photo, .pr-rec-photo-more)',
     '.sheet-liker-chip[data-user-id]', '.notif-member-link[data-intro-member-uid]',
     '.dd-game-hit[data-game-id]', '.pr-rec-thumb--link', '.meeting-record-open', '.rp-game-open[data-game-key]',
     '.taste-game-item--clickable[data-game-id] :is(.taste-game-thumb, .taste-game-thumb-empty)',
@@ -342,7 +343,7 @@
     '.game-card[data-game]', '.course-item-card[data-game]', '.owned-game-item[data-game]', '.header-search-result[data-game]',
     '.sheet-same-design-card', '.loc-game-chip', '.loc-result-item',
   ].join(',');
-  const boundaries = 'button, a[href], input, select, textarea, [role="button"], [role="link"]';
+  const boundaries = 'button, a[href], input, select, textarea, [role="button"], [role="link"], [data-record-preview] form';
   let pressed = null;
 
   function clearPress() {

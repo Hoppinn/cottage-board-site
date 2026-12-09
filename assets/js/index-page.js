@@ -1460,8 +1460,9 @@ async function initRecentPlay() {
 
       return `
         <div class="rp-rich-card" data-record-id="${esc(r.id)}">
-          <button type="button" class="rp-rich-date" data-open-play-record aria-haspopup="dialog" aria-label="${esc(name)}의 ${esc(date)} 기록 더보기">${date}</button>
-          <div class="pr-rec-row pr-rec-row--game" data-id="${esc(r.id)}" data-record="${esc(JSON.stringify({ gameId: r.game_id || '', mine: _canManagePhoto }))}">
+          <div class="rp-rich-date">${date}</div>
+          <div class="pr-rec-row pr-rec-row--game" data-record-preview data-id="${esc(r.id)}" data-record="${esc(JSON.stringify({ gameId: r.game_id || '', mine: _canManagePhoto }))}">
+            <button type="button" data-open-play-record aria-haspopup="dialog" aria-label="${esc(name)}의 ${esc(date)} 기록 더보기"></button>
             <div class="pr-rec-row-top">
               ${thumbHtml}
               <div class="pr-rec-main">
@@ -1697,13 +1698,13 @@ window.addEventListener('cottage-auth-changed', () => {
   openBtn?.addEventListener('click', () => { window.CottageDB?.trackEvent('home_record_write_click'); openModal('input'); });
   openViewBtn?.addEventListener('click', () => { window.CottageDB?.trackEvent('home_record_more_click'); openModal('records'); });
   document.getElementById('recentPlayBody')?.addEventListener('click', event => {
-    const card = event.target.closest('.rp-rich-card[data-record-id]');
-    if (!card || !/^\d+$/.test(card.dataset.recordId)) return;
+    const card = event.target.closest('[data-record-preview]');
+    if (!card || !/^\d+$/.test(card.dataset.id)) return;
     if (!event.target.closest('[data-open-play-record]') &&
-        event.target.closest('button, a, input, textarea, select, form, [role="button"], [data-user-id], [data-nick], .pr-rec-photo, .pr-rec-photo-more')) return;
-    if (window.getSelection()?.toString()) return;
+        event.target.closest('button, a, input, textarea, select, form, [role="button"], .pr-rec-reviewer[data-user-id], .pr-tag-who[data-identity-user-id], .pr-rec-photo, .pr-rec-photo-more')) return;
+    if (event.detail && window.getSelection()?.toString()) return;
     window.CottageDB?.trackEvent('home_record_more_click');
-    openModal('records', card.dataset.recordId);
+    openModal('records', card.dataset.id);
   });
   // 닫기 요청은 항상 '가장 위 레이어' 하나만 닫는다. iframe 안 라이트박스가 떠 있으면
   // 그것부터. closeModal()은 라이트박스+모달을 함께 닫으므로(위 postMessage) 이 가드가
