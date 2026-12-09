@@ -8484,6 +8484,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .play-date-arrow:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .game-sheet-panel > .play-date-controls { inset-inline: 5px; z-index: 5; }
 .game-sheet-panel > .play-date-controls .play-date-arrow { translate: none; }
+.game-sheet-panel > .play-date-controls .play-date-arrow[data-step="1"]:only-child { margin-inline-start: auto; }
 @media (min-width:720px){
   .profile-subsheet-box--member-navigation { position: relative; }
 }

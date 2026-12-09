@@ -276,6 +276,7 @@ let _savedSheetScrollTop = 0;
 let _gameSheetHistory = [];
 let _gameSheetView = null;
 let _gameRecordOrigin = null;
+let _gameInfoRecordOrigin = null;
 let _gameSheetDataRevision = 0;
 const gameSheetStrips = '.pr-rec-photo-wrap, .sheet-play-scroll, .sheet-same-design-scroll';
 for (const event of ['cottage-record-changed', 'cottage-likes-changed', 'cottage-auth-changed']) {
@@ -539,6 +540,7 @@ function openShelfSheet(url, { presentationLocal = false, presentationStack = nu
     const originScrollTop = parentSheet.querySelector('.game-sheet-scroll')?.scrollTop || 0;
     const originHistory = [..._gameSheetHistory];
     const originGameKeys = _gameSheetInfoRoute?.gameKeys;
+    const originRecord = _gameInfoRecordOrigin;
     const navigation = {
       parentNavigation: _gameLocationNavigation,
       overlay,
@@ -582,7 +584,7 @@ function openShelfSheet(url, { presentationLocal = false, presentationStack = nu
       _gameLocationNavigation = navigation.parentNavigation;
       _gameSheetHistory = [...originHistory];
       _savedSheetScrollTop = originScrollTop;
-      openGameSheet(originGameKey, true, null, true, { gameKeys: originGameKeys });
+      openGameSheet(originGameKey, true, null, true, { gameKeys: originGameKeys, recordOrigin: originRecord });
       deactivateParentSheet();
       overlay.inert = false;
       overlay.removeAttribute('inert');
@@ -628,6 +630,7 @@ function parkGameSheet(anchorSelector = '') {
   const frame = {
     view: _gameSheetView,
     infoRoute: _gameSheetInfoRoute,
+    infoRecordOrigin: _gameInfoRecordOrigin,
     revision: _gameSheetDataRevision,
     scrollTop: scroller.scrollTop,
     strips: new Map(Array.from(scroller.querySelectorAll(gameSheetStrips), strip => [strip, strip.scrollLeft])),
@@ -657,6 +660,7 @@ function restoreGameSheet(frame) {
   gameSheetContent._stopGameNavigation?.();
   _gameSheetView = frame.view;
   _gameSheetInfoRoute = frame.infoRoute;
+  _gameInfoRecordOrigin = frame.infoRecordOrigin;
   _currentSheetGameKey = frame.view.gameKey;
   _gameRecordOrigin = null;
   gameSheetContent.replaceChildren(frame.content);
@@ -688,8 +692,13 @@ function goBackGameSheet() {
   if (prev) restoreGameSheet(prev);
 }
 
-function returnToGameInfo() {
-  if (_gameRecordOrigin) restoreGameSheet(_gameRecordOrigin);
+function openGameInfoFromRecord() {
+  if (_gameRecordOrigin) {
+    restoreGameSheet(_gameRecordOrigin);
+    return;
+  }
+  const { gameKey } = _gameSheetView;
+  openGameSheet(gameKey, false, null, true, { recordOrigin: parkGameSheet() });
 }
 
 // 같은 디자이너 다른 게임 — gameData 전체를 훑어 designer 교집합을 찾는다.
@@ -873,7 +882,7 @@ function buildGameInfoHeader(detail) {
   `.trim();
 }
 
-function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = false, { gameKeys, visited = new Map() } = {}) {
+function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = false, { gameKeys, visited = new Map(), recordOrigin = null } = {}) {
   const guideGame = window.gameData?.[gameKey];
   if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'info', gameKey, restoreScroll, fromKey, noAnim, gameKeys })) return;
   if (_requestModalStack(guideGame ? 'game-info' : 'game-record', { game: String(gameKey || '') }, { presentation: 'overlay' })) return;
@@ -884,6 +893,7 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
     _gameSheetHistory = [];
   }
   _gameRecordOrigin = null;
+  _gameInfoRecordOrigin = recordOrigin;
   _gameSheetView = { mode: 'info', gameKey, gameKeys, browseInfo: true, visited };
   _gameSheetInfoRoute = { gameKey, gameKeys };
   _currentSheetGameKey = gameKey;
@@ -1248,6 +1258,7 @@ function closeGameSheet(){
   _gameSheetInfoRoute = null;
   _gameSheetView = null;
   _gameRecordOrigin = null;
+  _gameInfoRecordOrigin = null;
 
   const panel = gameSheet.querySelector('.game-sheet-scroll');
   if (panel?._stickyCleanup) {
@@ -1296,6 +1307,10 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false, fromI
   if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'record', gameKey, gameKeys, browseInfo, fromInfo })) return;
   if (_requestModalStack('game-record', { game: String(gameKey || ''), gameKeys }, { presentation: 'overlay' })) return;
   if (!gameSheet || !gameSheetContent) return;
+  if (fromInfo && _gameInfoRecordOrigin?.view.gameKey === gameKey) {
+    restoreGameSheet(_gameInfoRecordOrigin);
+    return;
+  }
   gameSheetContent._stopGameNavigation?.();
   _currentSheetGameKey = gameKey;
   onCloseCommentModal();
@@ -1305,7 +1320,9 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false, fromI
   const panel = gameSheet.querySelector('.game-sheet-scroll');
   _savedSheetScrollTop = panel ? panel.scrollTop : 0;
   _gameRecordOrigin = fromInfo && _gameSheetView?.mode === 'info' && _gameSheetView.gameKey === gameKey
-    ? parkGameSheet('.sheet-records-all-btn') : null;
+    ? parkGameSheet() : null;
+  if (_gameRecordOrigin) _gameRecordOrigin.scrollTop = 0;
+  _gameInfoRecordOrigin = null;
   _gameSheetView = { mode: 'record', gameKey, gameKeys, browseInfo, visited };
   if (_gameSheetInfoRoute?.gameKey !== gameKey) _gameSheetInfoRoute = null;
   const owned = !!window.gameData?.[gameKey];
@@ -1318,7 +1335,7 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false, fromI
 
     <!-- 뒤로가기 (미보유는 정보시트 없음 → 배지) -->
     ${owned
-      ? `<button class="sheet-back-btn sheet-back-btn--hist" type="button" onclick="${_gameRecordOrigin ? 'returnToGameInfo()' : `openGameSheet('${gameKey}', true)`}">← 게임 정보</button>`
+      ? '<button class="sheet-back-btn sheet-back-btn--hist" type="button" onclick="openGameInfoFromRecord()">← 게임 정보</button>'
       : `<div class="sheet-unowned-badge">🚫 미보유 · 게임 정보 없음</div>`}
     <div class="sheet-top-spacer"></div>
     ${_buildSheetReactionsHtml(gameKey)}
@@ -1369,16 +1386,17 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false, fromI
 
 function bindGameSheetNavigation() {
   const { gameKey, gameKeys, browseInfo, mode, visited } = _gameSheetView;
-  const historyEntry = mode === 'info' ? _gameSheetHistory.at(-1) : _gameRecordOrigin;
+  const recordOnRight = mode === 'info' ? _gameInfoRecordOrigin : null;
+  const historyEntry = mode === 'info' ? recordOnRight || _gameSheetHistory.at(-1) : _gameRecordOrigin;
   const scroller = gameSheetContent.closest('.game-sheet-scroll');
   if (!scroller || (!historyEntry && (gameKeys.length < 2 || !gameKeys.includes(gameKey)))) return;
   const shell = scroller.closest('.game-sheet-panel');
   const index = gameKeys.indexOf(gameKey);
-  const preview = key => {
+  const preview = (key, showInfo = browseInfo) => {
     const card = document.createElement('div');
     card.className = 'game-sheet-scroll';
     card.dataset.gameKey = key;
-    const game = browseInfo && window.gameData?.[key];
+    const game = showInfo && window.gameData?.[key];
     if (game) {
       const detail = GameView.getGameDetailData(game);
       card.innerHTML = `${buildGameInfoHeader(detail)}
@@ -1393,7 +1411,8 @@ function bindGameSheetNavigation() {
     }
     return card;
   };
-  const cards = historyEntry ? [preview(historyEntry.view.gameKey), scroller] :
+  const cards = recordOnRight ? [scroller, preview(recordOnRight.view.gameKey, false)] :
+    historyEntry ? [preview(historyEntry.view.gameKey), scroller] :
     [gameKeys[index - 1], gameKey, gameKeys[index + 1]].filter(Boolean)
       .map(key => key === gameKey ? scroller : preview(key));
   scroller.classList.add('is-open');
@@ -1401,7 +1420,8 @@ function bindGameSheetNavigation() {
     groups: [cards],
     sheetControls: shell,
     scrollOwner: scroller,
-    labels: historyEntry ? [mode === 'record' ? '게임 정보로 돌아가기' : '이전에 방문한 게임', null] : null,
+    labels: recordOnRight ? [null, '게임 기록으로 돌아가기'] :
+      historyEntry ? [mode === 'record' ? '게임 정보로 돌아가기' : '이전에 방문한 게임', null] : null,
     getIncomingPreview: next => {
       const saved = historyEntry || visited.get(next.dataset.gameKey);
       if (!saved) return null;
@@ -1418,7 +1438,7 @@ function bindGameSheetNavigation() {
     },
     reveal: next => {
       if (historyEntry) {
-        if (mode === 'record') returnToGameInfo();
+        if (recordOnRight || mode === 'record') restoreGameSheet(historyEntry);
         else goBackGameSheet();
         return;
       }
@@ -3618,7 +3638,7 @@ Object.assign(window, {
   _openCoverModal, buildPlayParticipantNickMap, buildRecordReviewAction, canWriteRecordReview, closeGameSheet, ensureGameSheet,
   formatDate, formatDifficultyWeight, formatPlayers, formatRating,
   getAllGamesArray, getAvailBadgeHtml, getGameKey, getShelfSpanHtml,
-  goBackGameSheet, returnToGameInfo, loginFromSheet,
+  goBackGameSheet, openGameInfoFromRecord, loginFromSheet,
   onCancelPlayRecord, onCloseCommentModal, onClosePhotoModal, onClosePlayModal,
   onDeleteComment, onDeleteCommentPreview, onDeletePlayReview, onEditComment,
   onChooseReviewRecord, onEditPlayReview, onLinkCommentToPlay, onOpenCommentInput, onOpenPhotoInput, onOpenRecordReview,
