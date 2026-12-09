@@ -794,14 +794,14 @@
     const user = window.getKakaoUser?.();
     panel.querySelectorAll('.pr-rec-row').forEach(row => {
       if (String(row.dataset.id) !== k) return;
-      const main = row.querySelector('.pr-rec-main');
-      if (!main) return;
-      if ([...main.querySelectorAll('.pr-rec-review--linked')].some(review => review.dataset.commentId === String(comment.id))) return;
-      const action = main.querySelector('.record-review-action');
+      const reviews = row.querySelector('.pr-rec-reviews');
+      if (!reviews) return;
+      if ([...reviews.querySelectorAll('.pr-rec-review--linked')].some(review => review.dataset.commentId === String(comment.id))) return;
+      const action = reviews.querySelector('.record-review-action');
       const html = _linkedReviewHtml(comment, recordId, user);
       if (action) action.insertAdjacentHTML('beforebegin', html);
-      else main.insertAdjacentHTML('beforeend', html);
-      const review = action ? action.previousElementSibling : main.lastElementChild;
+      else reviews.insertAdjacentHTML('beforeend', html);
+      const review = action ? action.previousElementSibling : reviews.lastElementChild;
       if (user?.id && String(comment.user_id) === String(user.id)) {
         action?.remove();
         row.querySelector('[onclick="onOpenCommentInput(this)"]')?.remove();
@@ -1867,11 +1867,11 @@ const toggle = hd?.querySelector('.pr-session-toggle');
             <div class="pr-rec-main">
               <span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>
               <div class="pr-rec-meta">${dateline}</div>
-              ${reviewHtml}${linkedHtml}${reviewAction}
             </div>
             ${moreMenu ? `<div class="pr-rec-actions">${moreMenu}</div>` : ''}
           </div>
           ${photoHtml}
+          <div class="pr-rec-reviews">${reviewHtml}${linkedHtml}${reviewAction}</div>
         </div>`;
       }).join('');
 

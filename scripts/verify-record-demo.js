@@ -108,6 +108,16 @@ async function verifyNavigation(context) {
   await touchEvent('touchEnd');
   const november = datePanel.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
   await november.waitFor();
+  const assertPhotoBeforeReviews = async date => {
+    const record = date.locator('.pr-rec-row[data-id="801"]');
+    assert.ok(await record.evaluate(row => {
+      const photo = row.querySelector('.pr-rec-photo-wrap');
+      const reviews = row.querySelector('.pr-rec-reviews');
+      return photo && reviews?.querySelector('.pr-rec-review--linked') &&
+        Boolean(photo.compareDocumentPosition(reviews) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
+  };
+  await assertPhotoBeforeReviews(november);
   await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
   const tabsBottom = await datesPage.locator('.pr-tabs').evaluate(el => el.getBoundingClientRect().bottom);
   assert.ok(Math.abs((await november.boundingBox()).y - tabsBottom) < 3);
@@ -136,6 +146,7 @@ async function verifyNavigation(context) {
   await club.locator('.pr-session-toggle').click();
   const clubNovember = club.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
   assert.ok(await clubNovember.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
+  await assertPhotoBeforeReviews(clubNovember);
   const singlePhoto = clubNovember.locator('.pr-rec-photo-wrap').first();
   await singlePhoto.locator('img').first().evaluate(img => { img.style.width = '180px'; });
   assert.ok(await singlePhoto.evaluate(strip => strip.scrollWidth === strip.clientWidth));
