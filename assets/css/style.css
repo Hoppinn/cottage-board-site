@@ -4153,7 +4153,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   margin-top:10px;
   margin-bottom:10px;
 }
-.sheet-reaction-group{display:flex;flex-direction:column;flex:1;}
+.sheet-reaction-group{display:flex;flex-direction:column;flex:1;gap:6px;min-width:0;}
 .sheet-reaction-btn-wrap{border:1px solid var(--line-soft);border-radius:10px;overflow:hidden;background:var(--cream);}
 .sheet-reaction-btn-row{display:flex;align-items:stretch;}
 .sheet-reaction-btn-wrap .sheet-reaction-btn{border:none;border-radius:0;background:transparent;flex:1;}
@@ -4168,6 +4168,13 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .sheet-reaction-btn-wrap.has-users .sheet-reaction-expand-btn{display:flex;}
 .sheet-reaction-users-panel{display:none;flex-wrap:wrap;gap:4px;padding:6px 8px 8px;}
 .sheet-reaction-users-panel.is-open{display:flex;border-top:1px solid var(--line-soft);}
+#sheetPlayedBtnWrap.is-active { border-color: #8198a2; background: #e8eff2; }
+#sheetPlayedBtnWrap.is-active .sheet-reaction-btn { color: #304c57; }
+#sheetPlayedBtn:disabled[aria-pressed="true"] { cursor: default; opacity: 1; }
+.sheet-reaction-reason { margin: 0 8px 6px; color: var(--muted); font-size: 11px; text-align: center; }
+.sheet-reaction-error { width: 100%; margin: 0; color: var(--muted); font-size: 12px; }
+.sheet-feedback-reactions:has(.sheet-reaction-error:not([hidden])) { flex-wrap: wrap; }
+#sheetPlayedPanel.is-open { max-height: 180px; overflow: auto; }
 
 /* 게임 설명 + 더보기/접기 */
 .sheet-desc-wrap{
@@ -5037,6 +5044,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .taste-bio-save-btn{background:var(--green,#4caf50);color:#fff;border-color:var(--green,#4caf50);font-weight:700;}
 .taste-bio-cancel-btn{background:#fff;color:var(--muted);}
 .taste-game-list{display:flex;flex-direction:column;gap:2px;margin-bottom:8px;}
+.taste-game-open { display: flex; flex: none; padding: 0; border: 0; border-radius: 5px; background: none; cursor: pointer; }
+.taste-game-open:hover { opacity: .75; }
 .taste-game-item{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);}
 .taste-game-item:last-child{border-bottom:none;}
 .taste-game-item--clickable{cursor:pointer;}

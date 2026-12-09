@@ -1242,6 +1242,13 @@
         );
       }
 
+      window.addEventListener('cottage-game-status-changed', ({ detail }) => {
+        if (detail.reason !== 'record' && detail.userId !== String(window.getKakaoUser?.()?.id || '')) return;
+        // 다음에 피커를 열 때 변경된 두 목록을 다시 읽는다.
+        delete _pickerCache.like;
+        delete _pickerCache.curious;
+      });
+
       // 조회 실패·비로그인 시의 빈 값 — 키마다 모양이 다르다(배열 vs 섹션 객체)
       function emptyPickerValue(cacheKey) {
         if (cacheKey === 'meeting') return { want: [], rule: [] };
@@ -2305,8 +2312,9 @@
         const table      = type === 'want' ? 'game_likes' : 'game_curious';
         if (confirm(`"${name}"을(를) ${boardLabel}에도 추가할까요?`)) {
           try {
-            await window.CottageDB?.addGamePref(String(user.id), gameId ?? null, name, table);
-            _pickerCache[source].push({game_id: gameId ?? null, custom_name: name});
+            const result = await window.CottageDB.addGamePref(String(user.id), gameId ?? null, name, table);
+            if (result.error) { window.CottageDB.showGameStatusError(result.error); return; }
+
           } catch(e) { console.error('addGamePref 오류:', e); }
         }
       }

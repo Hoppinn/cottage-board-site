@@ -383,10 +383,11 @@ window.escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 
 | 이벤트 | 발화 | 수신 | detail |
 |--------|------|------|--------|
-| `cottage-likes-changed` | 좋아요/궁금해요 원천(game_likes/game_curious) 변경 시. 발화 지점: ①게임시트 버튼(game-sheet.js `emitLikesChanged`, `onSheetLike`/`onSheetCurious` — 상호배타로 반대 목록 제거 시에도 별도 발화) ②취향보드 추가/삭제(kakao-auth.js `_emitLikesChanged`) ③모임보드 "좋아하는 게임에도 추가"(kakao-auth.js) | 취향보드(열려있으면 목록 추가/삭제·카운트 갱신) / 모임보드(`_likedSlugSet`/`_curiousSlugSet` 갱신 후 `_renderWeekList`로 ❤️/👀 마커 즉시 반영) / **내 보드 패널(`window.__panelLikesHandler` — `_boardData`의 likedGames/curiousGames를 고치고 `_syncTasteCard()`로 취향 카드 요약을 다시 그린다. 멱등이라 이미 배열을 고친 발화 지점과 중복되지 않는다. 읽기전용 패널은 미등록)**. 수신 핸들러는 `window.__tasteLikesHandler`/`window.__mbLikesHandler`/`window.__panelLikesHandler`로 dedupe + DOM 이탈 시 self-remove | `{ table:'game_likes'\|'game_curious', gameId(슬러그 문자열\|null), customName(직접입력 이름\|null), added:bool }` |
+| `cottage-likes-changed` | 공통 게임 상태 저장 결과에서 좋아요 또는 궁금해요 값이 바뀐 경우, 해당 회원의 창에서 발화하는 호환 이벤트 | `{ table, gameId, customName, added }` |
+| `cottage-game-status-changed` | 센터모달·프로필/모임 보드·전체게임찾기가 재조회한다. 기록 생성·수정·삭제와 반응 저장에서 발생하며 같은 사이트의 탭과 iframe으로 전달한다. | `{ reason:'record' }` 또는 `{ reason:'reaction', userId, gameId, customName, before, state }` |
 | `cottage-meeting-changed` | 모임보드 이번주 게임 목록의 인원조건 select 변경 시(kakao-auth.js, `setMeetingVoteGameCondition` 성공 후) (2026-07-15) | index-page.js — 홈 "이번주 모임 진행 중" 미리보기는 `dayVotes`/`dayGames`를 초기 로드 시점 값으로 캐시해 렌더하므로(`openDateMeetingModal`이 실시간 DB 재조회 안 함) 이 신호 없이는 "이날 모임 한눈에 보기" 모달이 갱신되지 않음. 수신 시 `_meetingReload?.()`(=loadWeek) 호출. club-schedule.html은 아직 미구독(자체 reload 함수 부재, 후속 과제) | `{ reason:'condition' }` |
 
-> `gameId`는 항상 game_likes 슬러그이며, **직접입력 게임은 `gameId=null` + `customName`으로 온다**(개수 집계는 이것도 세야 맞아서 2026-07-21에 추가). 목록 DOM을 고치는 기존 수신부 둘은 `if (!gameId) return`으로 그대로 무시한다. 모임 수신부는 `_mbSlug()`로 정규화 후 슬러그 Set과 매칭. game-reviews.js(기록 iframe)의 `onPrMenuLike/Curious`는 별도 window 컨텍스트라 이 이벤트 미발화(Phase A 범위 밖).
+> 카탈로그 게임의 `gameId`는 슬러그다. 직접 입력 게임은 `gameId=null`과 `customName`으로 온다.
 
 ---
 
@@ -438,3 +439,13 @@ window.escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 - 관리자/로컬 제외 기준은 유지한다.
 
 `openProfilePanel`의 네 보드 서브시트와 별도 기능인 `수집 보드`도 특정 사용자 보드 내부 화면이므로 `_openSubSheet`의 공통 사용자 identity back header(대표 캐릭터+닉네임)를 사용한다. 하위 보드 header의 왼쪽 전체 `< 캐릭터 닉네임` 영역은 해당 사용자 내보드 메인으로 돌아가며, 수집 보드를 메인 보드 IA 메뉴에 추가하는 계약은 아니다. 내보드 메인은 큰 identity로 시작하고 스크롤 후에만 `내 보드` compact header를 표시한다.
+
+
+## 공통 게임 상태 · 037
+
+| CottageDB 함수 | 계약 |
+|---|---|
+| `getGameStatuses(gameId)` | 게임 한 종의 회원별 상태와 표시 닉네임을 반환한다. 슬러그와 BGG ID, 정확한 직접 입력명을 받는다. |
+| `getUserGameStatuses(userId)` | 지정 회원의 전체 게임별 상태를 일괄 반환한다. `played`, `liked`, `curious`, `has_record`, `played_at`을 사용한다. |
+| `getMyGameStatus(gameId, userId)` | 한 회원의 게임 상태를 반환한다. 반응과 기록이 모두 비어 있으면 `null`이다. |
+| `setMyGameStatus(userId, gameId, customName, reaction, enabled)` | 명시적인 상태를 서버에 저장하고 성공한 결과만 발행한다. 실패하면 `{error}`를 반환한다. 상태 키는 `liked`, `curious`, `played`다. |

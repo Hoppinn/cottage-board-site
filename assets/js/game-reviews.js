@@ -137,7 +137,14 @@
     const showConfirm = () => {
       t.innerHTML = `<button aria-label="알림 닫기" class="pr-toast-close-btn" type="button">✕</button><span style="font-size:13px"><b>${esc(gameName)}</b>을<br>좋아하는 게임에 추가할까요?</span><br><button class="pr-toast-action-btn">✓ 추가하기</button> <button class="pr-toast-cancel-btn" type="button">취소</button>`;
       t.querySelector('.pr-toast-action-btn')?.addEventListener('click', async () => {
-        await window.CottageDB?.toggleGameLike(gameId, userId);
+        const button = t.querySelector('.pr-toast-action-btn');
+        if (button) button.disabled = true;
+        const result = await window.CottageDB.setMyGameStatus(userId, gameId, null, 'liked', true);
+        if (result.error) {
+          window.CottageDB.showGameStatusError(result.error, showToast);
+          if (button) button.disabled = false;
+          return;
+        }
         t.classList.remove('has-action');
         t.textContent = '❤️ 좋아하는 게임에 추가됐어요!';
         setTimeout(resolve, 2000);
@@ -528,6 +535,12 @@
 
     let ok = true;
     let savedAny = false;
+    const curiousHits = [];
+    let curiousGames = [];
+    try {
+      curiousGames = await window.CottageDB.getUserCuriousGamesAll(user.id);
+    } catch (error) { console.error('[record reaction lookup]', error); }
+    const notedCuriosity = new Set();
     for (const e of entries) {
       let photoUrl = null;
       if (e.photoFiles?.length) {
@@ -548,6 +561,14 @@
       if (res?.success) {
         recordedGameIds.add(e.id);
         savedAny = true;
+        const key = getGameKeyById(e.id);
+        const isCurious = curiousGames.some(game => (key && game.game_id === key)
+          || (!game.game_id && game.custom_name?.normalize('NFC').trim().toLowerCase() === String(e.id).normalize('NFC').trim().toLowerCase()));
+        const hitKey = key || String(e.id);
+        if (isCurious && !notedCuriosity.has(hitKey)) {
+          notedCuriosity.add(hitKey);
+          curiousHits.push({ label: e.label, id: e.id });
+        }
       }
     }
     if (savedAny) refreshRecordedGames();
@@ -566,27 +587,14 @@
       const recTab = root.querySelector('[data-tab="records"]');
       if (recTab) recTab.click();
 
-      if (user) {
-        const userId = String(user.id);
-        const curiousHits = [];
-        for (const e of entries) {
-          if (!e.id) continue;
-          const _gid = String(e.id);
-          const isCurious = await window.CottageDB.hasUserCurious(_gid, userId);
-          if (isCurious) {
-            await window.CottageDB.toggleGameCurious(_gid, userId);
-            curiousHits.push({ label: e.label, id: _gid });
-          }
-        }
-        if (curiousHits.length) {
-          let idx = 0;
-          const showNext = () => {
-            if (idx >= curiousHits.length) return;
-            const g = curiousHits[idx++];
-            _showCuriousPlayedToast(g.label, g.id, userId, showNext);
-          };
-          setTimeout(showNext, 2400);
-        }
+      if (curiousHits.length) {
+        let idx = 0;
+        const showNext = () => {
+          if (idx >= curiousHits.length) return;
+          const game = curiousHits[idx++];
+          _showCuriousPlayedToast(game.label, game.id, String(user.id), showNext);
+        };
+        setTimeout(showNext, 2400);
       }
     } else {
       alert('일부 저장에 실패했어요. 다시 시도해주세요.');
@@ -1399,20 +1407,8 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         window.untrackMoreMenu?.();
         if (!isOpen) {
           more.classList.add('is-open');
-          // 좋아요/궁금해요 상태 lazy load
-          const _gkForState = more.querySelector('[data-game-id]')?.dataset.gameId;
-          if (_gkForState && window.CottageDB) {
-            const _cu = window.getKakaoUser?.();
-            if (_cu?.id) {
-              Promise.all([
-                window.CottageDB.hasUserLiked(_gkForState, String(_cu.id)),
-                window.CottageDB.hasUserCurious(_gkForState, String(_cu.id)),
-              ]).then(([liked, curious]) => {
-                more.querySelectorAll('.pr-rec-like-action').forEach(b => { b.textContent = liked ? '👍 좋아요 취소' : '👍 좋아요'; });
-                more.querySelectorAll('.pr-rec-curious-action').forEach(b => { b.textContent = curious ? '🤔 궁금해요 취소' : '🤔 궁금해요'; });
-              });
-            }
-          }
+          const gameId = more.querySelector('.pr-rec-like-action')?.dataset.gameId;
+          if (gameId) void loadRecordMenuStatus(more, gameId);
           // 위치 계산 + 스크롤 추종은 공용(play-records-utils.js trackMoreMenu)
           window.trackMoreMenu?.(btn, more.querySelector('.pr-rec-more-menu'));
         }
@@ -1935,45 +1931,68 @@ const toggle = hd?.querySelector('.pr-session-toggle');
 
 })();
 
-async function onPrMenuLike(btn) {
-  const gameKey = btn.dataset.gameId;
-  if (!gameKey || !window.CottageDB) return;
+function setRecordMenuStatus(more, status) {
+  for (const [reaction, selector, label] of [
+    ['liked', '.pr-rec-like-action', '👍 좋아요'],
+    ['curious', '.pr-rec-curious-action', '🤔 궁금해요'],
+  ]) {
+    const button = more.querySelector(selector);
+    if (!button) continue;
+    button.dataset.active = String(!!status?.[reaction]);
+    button.textContent = status?.[reaction] ? `${label} 취소` : label;
+  }
+}
+
+async function loadRecordMenuStatus(more, gameId) {
+  const userId = window.getKakaoUser?.()?.id;
+  if (!userId || !window.CottageDB) return;
+  const request = (more._reactionRequest || 0) + 1;
+  more._reactionRequest = request;
+  delete more.dataset.reactionUser;
+  try {
+    const state = await window.CottageDB.getMyGameStatus(gameId, userId);
+    if (more.isConnected && request === more._reactionRequest) {
+      setRecordMenuStatus(more, state);
+      more.dataset.reactionUser = String(userId);
+    }
+  } catch (error) { console.error('[record menu game status]', error); }
+}
+
+function onPrMenuReaction(btn, reaction) {
+  const gameId = btn.dataset.gameId;
+  const more = btn.closest('.pr-rec-more');
+  if (!gameId || !more || !window.CottageDB) return;
   requireLogin(async () => {
     const user = window.getKakaoUser?.();
-    if (!user?.id) return;
-    const result = await window.CottageDB.toggleGameLike(gameKey, String(user.id));
-    if (!result?.error) {
-      const more = btn.closest('.pr-rec-more');
-      more?.querySelectorAll('.pr-rec-like-action').forEach(b => { b.textContent = result.liked ? '👍 좋아요 취소' : '👍 좋아요'; });
-      if (result.liked) {
-        const wasCurious = await window.CottageDB.hasUserCurious(gameKey, String(user.id));
-        if (wasCurious) {
-          await window.CottageDB.toggleGameCurious(gameKey, String(user.id));
-          more?.querySelectorAll('.pr-rec-curious-action').forEach(b => { b.textContent = '🤔 궁금해요'; });
-          showToast('😊 궁금해요가 취소됐어요');
-        }
+    if (!user?.id || more._savingReaction) return;
+    more._savingReaction = true;
+    const buttons = more.querySelectorAll('.pr-rec-like-action, .pr-rec-curious-action');
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      if (more.dataset.reactionUser !== String(user.id)) await loadRecordMenuStatus(more, gameId);
+      if (more.dataset.reactionUser !== String(user.id)) {
+        window.CottageDB.showGameStatusError('unavailable');
+        return;
       }
+      const result = await window.CottageDB.setMyGameStatus(user.id, gameId, null, reaction, btn.dataset.active !== 'true');
+      if (result.error) {
+        window.CottageDB.showGameStatusError(result.error);
+        return;
+      }
+      setRecordMenuStatus(more, result.state);
+    } finally {
+      more._savingReaction = false;
+      buttons.forEach(button => { button.disabled = false; });
     }
   });
 }
 
-async function onPrMenuCurious(btn) {
-  const gameKey = btn.dataset.gameId;
-  if (!gameKey || !window.CottageDB) return;
-  requireLogin(async () => {
-    const user = window.getKakaoUser?.();
-    if (!user?.id) return;
-    const result = await window.CottageDB.toggleGameCurious(gameKey, String(user.id));
-    if (!result?.error) {
-      const more = btn.closest('.pr-rec-more');
-      more?.querySelectorAll('.pr-rec-curious-action').forEach(b => { b.textContent = result.curious ? '🤔 궁금해요 취소' : '🤔 궁금해요'; });
-      if (result.curious) {
-        const wasLiked = await window.CottageDB.hasUserLiked(gameKey, String(user.id));
-        if (wasLiked) {
-          await window.CottageDB.toggleGameLike(gameKey, String(user.id));
-          more?.querySelectorAll('.pr-rec-like-action').forEach(b => { b.textContent = '👍 좋아요'; });
-        }
-      }
-    }
-  });
-}
+function onPrMenuLike(btn) { onPrMenuReaction(btn, 'liked'); }
+function onPrMenuCurious(btn) { onPrMenuReaction(btn, 'curious'); }
+
+window.addEventListener('cottage-game-status-changed', () => {
+  for (const menu of document.querySelectorAll('.pr-rec-more.is-open')) {
+    const gameId = menu.querySelector('.pr-rec-like-action')?.dataset.gameId;
+    if (gameId && !menu._savingReaction) void loadRecordMenuStatus(menu, gameId);
+  }
+});
