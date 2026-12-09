@@ -8,13 +8,23 @@
 
   // ── helpers ─────────────────────────────────────────────────────
 
+  let indexedCatalogue;
+  let gamesById;
   function getGameName(id) {
     if (!id) return '알 수 없는 게임';
-    if (window.COTTAGE_GAMES) {
-      const g = window.COTTAGE_GAMES.find(g => String(g.bggId) === String(id) || g.id === id);
-      if (g) return g.display || g.titleKo || g.titleEn || id;
+    const catalogue = window.COTTAGE_GAMES;
+    if (!catalogue) return id;
+    if (catalogue !== indexedCatalogue) {
+      indexedCatalogue = catalogue;
+      gamesById = new Map();
+      for (const game of catalogue) {
+        for (const key of [game.id, String(game.bggId)]) {
+          if (!gamesById.has(key)) gamesById.set(key, game);
+        }
+      }
     }
-    return id;
+    const game = gamesById.get(String(id));
+    return game?.display || game?.titleKo || game?.titleEn || id;
   }
 
   function gameIdByName(name) {
@@ -1082,9 +1092,9 @@
     const autoAdvanceEnabled = autoAdvanceViews.get(currentView) ?? true;
     const autoAdvanceHtml = currentView === 'game' ? '' :
       `<button class="pr-auto-advance" data-view="${currentView}" type="button" role="switch" aria-checked="${autoAdvanceEnabled}">
-        <span>스크롤로 날짜 자동 펼치기</span><span class="pr-auto-advance-state" aria-hidden="true">${autoAdvanceEnabled ? '켜짐' : '꺼짐'}</span>
+        <span>스크롤로 날짜 자동 펼치기</span><span class="pr-switch-state pr-auto-advance-state" aria-hidden="true">${autoAdvanceEnabled ? '켜짐' : '꺼짐'}</span>
       </button>`;
-    const myToggle = `<button class="pr-my-records" type="button" role="switch" aria-checked="${onlyMyRecords}"><span>내 기록만</span><span class="pr-my-records-state" aria-hidden="true">${onlyMyRecords ? '켜짐' : '꺼짐'}</span></button>`;
+    const myToggle = `<button class="pr-my-records" type="button" role="switch" aria-checked="${onlyMyRecords}"><span>내 기록만</span><span class="pr-switch-state pr-my-records-state" aria-hidden="true">${onlyMyRecords ? '켜짐' : '꺼짐'}</span></button>`;
     panel.innerHTML = toggleHtml + `<div class="pr-view-options">${autoAdvanceHtml}${myToggle}</div>` + missingTarget + (data?.length ? contentHtml : '<p class="pr-empty">기록이 없어요.</p>');
     panel.querySelector('.pr-my-records').addEventListener('click', () => {
       if (!onlyMyRecords && !window.getKakaoUser?.()) { window.requireLogin?.(() => {}); return; }
@@ -1764,10 +1774,11 @@ const toggle = hd?.querySelector('.pr-session-toggle');
 
     // played_at NULL 기록이 Postgres NULLS FIRST로 앞에 오는 문제 → 렌더 단에서 정렬
     const latestOf = recs => Math.max(...recs.map(r => new Date(r.played_at || r.created_at).getTime()));
-    const sortedGames = [...games.entries()].sort(([, a], [, b]) => latestOf(b) - latestOf(a));
+    const sortedGames = [...games].map(([id, records]) => ({ id, records, latest: latestOf(records) }));
+    sortedGames.sort((a, b) => b.latest - a.latest);
 
     let html = '';
-    for (const [gameId, recs] of sortedGames) {
+    for (const { id: gameId, records: recs } of sortedGames) {
       const gameName = getGameName(gameId);
       const gKey = getGameKeyById(gameId) || gameId;
       const thumbUrl = window.gameData?.[gKey]?.images?.thumbnail || '';
@@ -1824,8 +1835,9 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         const photoUrls = parsePhotoUrls(r.photo_url);
         const canDelPhoto = photoUrls.length && (isMine || window.isOwner?.());
         const photoHtml = buildPhotoHtml(photoUrls, r.id, canDelPhoto);
-        const gameKey = getGameKeyById(r.game_id) || r.game_id;
-        const realThumb = getGameKeyById(r.game_id) ? (window.gameData?.[gameKey]?.images?.thumbnail || '') : '';
+        const catalogKey = getGameKeyById(r.game_id);
+        const gameKey = catalogKey || r.game_id;
+        const realThumb = catalogKey ? window.gameData[catalogKey].images?.thumbnail || '' : '';
         const _thumbKey = gameKey ? String(gameKey).replace(/'/g,"\\'") : '';
         const _thumbClick = _thumbKey ? `onclick="event.stopPropagation();openGameRecordSheet('${_thumbKey}')"` : '';
         const thumbHtml = realThumb

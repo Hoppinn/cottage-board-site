@@ -15,11 +15,21 @@
   // DB의 game_id(gameKey 슬러그 또는 BGG ID) → gameData 키.
   // openLightbox의 gameThumbs/gameKeys를 만들려면 호출부마다 필요해서 여기 둔다
   // (원래 kakao-auth.js 지역함수였음 — 사본을 늘리지 않고 단일 소스로 공유).
+  let indexedGameData;
+  let gameKeysByBggId;
   function getGameKeyById(gameId) {
-    if (!gameId || !window.gameData) return null;
-    if (window.gameData[gameId]) return gameId;
-    const entry = Object.entries(window.gameData).find(([, g]) => String(g.bgg?.id) === String(gameId));
-    return entry ? entry[0] : null;
+    const gameData = window.gameData;
+    if (!gameId || !gameData) return null;
+    if (gameData[gameId]) return gameId;
+    if (indexedGameData !== gameData) {
+      indexedGameData = gameData;
+      gameKeysByBggId = new Map();
+      for (const [key, game] of Object.entries(gameData)) {
+        const id = String(game.bgg?.id);
+        if (!gameKeysByBggId.has(id)) gameKeysByBggId.set(id, key);
+      }
+    }
+    return gameKeysByBggId.get(String(gameId)) ?? null;
   }
 
   function parsePhotoUrls(raw) {
@@ -931,32 +941,40 @@
     spacer.className = 'play-date-scroll-space';
     spacer.setAttribute('aria-hidden', 'true');
 
+    function mountControls(card) {
+      const entry = controls.get(card);
+      if (!entry || entry.nav) return entry?.nav;
+      const { cards, index } = entry;
+      const nav = document.createElement('div');
+      nav.className = 'play-date-controls';
+      const [leftLabel, rightLabel] = labels || (sheetControls
+        ? ['이전 게임', '다음 게임'] : ['다음 기록 날짜', '이전 기록 날짜']);
+      for (const [step, icon, label] of [[-1, '‹', leftLabel], [1, '›', rightLabel]]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'play-date-arrow';
+        button.dataset.step = step;
+        button.setAttribute('aria-label', label);
+        button.textContent = icon;
+        button.disabled = !cards[index + step];
+        button.addEventListener('click', () => {
+          if (settling || slide || button.disabled) return;
+          void settle(card, cards[index + step], step, document.activeElement === button);
+        }, options);
+        nav.append(button);
+      }
+      (sheetControls || card).append(nav);
+      entry.nav = nav;
+      return nav;
+    }
+
     for (const cards of groups) {
       if (cards.length < 2) continue;
       cards.forEach((card, index) => {
         if (!card.isConnected) return;
         card.classList.add('play-date-card');
-        const nav = document.createElement('div');
-        nav.className = 'play-date-controls';
-        const [leftLabel, rightLabel] = labels || (sheetControls
-          ? ['이전 게임', '다음 게임'] : ['다음 기록 날짜', '이전 기록 날짜']);
-        for (const [step, icon, label] of [[-1, '‹', leftLabel], [1, '›', rightLabel]]) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'play-date-arrow';
-          button.dataset.step = step;
-          button.setAttribute('aria-label', label);
-          button.textContent = icon;
-          button.disabled = !cards[index + step];
-          button.addEventListener('click', () => {
-            if (settling || slide || button.disabled) return;
-            const next = cards[index + step];
-            void settle(card, next, step, document.activeElement === button);
-          }, options);
-          nav.append(button);
-        }
-        (sheetControls || card).append(nav);
-        controls.set(card, { nav, cards, index });
+        controls.set(card, { cards, index, nav: null });
+        if (sheetControls || card.classList.contains('is-open')) mountControls(card);
       });
     }
 
@@ -990,7 +1008,7 @@
         const rect = card.getBoundingClientRect();
         const visibleTop = Math.max(rect.top, top);
         const visibleBottom = Math.min(rect.bottom, bottom);
-        const nav = controls.get(card).nav;
+        const nav = mountControls(card);
         nav.style.visibility = visibleBottom - visibleTop < 36 ? 'hidden' : '';
         nav.style.setProperty('--play-date-nav-y', `${(visibleTop + visibleBottom) / 2 - rect.top}px`);
       }
@@ -1099,7 +1117,7 @@
         const revealed = reveal(next) || next;
         if (!sheetControls && !keepScrollPosition && !events.signal.aborted) align(revealed);
         if (restoreFocus) {
-          const nav = (sheetControls || revealed).querySelector(':scope > .play-date-controls');
+          const nav = sheetControls ? sheetControls.querySelector(':scope > .play-date-controls') : mountControls(revealed);
           const button = nav?.querySelector(`[data-step="${step}"]:enabled`) || nav?.querySelector('button:enabled');
           button?.focus({ preventScroll: true });
         }
@@ -1108,14 +1126,73 @@
       settling = false;
     }
 
+    // Let the browser own a touch that starts on a sheet strip. At either
+    // edge, leave just the outward direction to the page gesture.
+    if (sheetControls) {
+      const directionalPan = CSS.supports('touch-action', 'pan-right pan-y pinch-zoom');
+      const updateStrip = strip => {
+        const max = strip.scrollWidth - strip.clientWidth;
+        const horizontalPan = max <= 1 ? '' : strip.scrollLeft <= 1 ? 'pan-right'
+          : strip.scrollLeft >= max - 1 ? 'pan-left' : 'pan-x';
+        const allowedPan = directionalPan || !horizontalPan ? horizontalPan : 'pan-x';
+        if ((strip.dataset.horizontalPan || '') !== allowedPan) strip.dataset.horizontalPan = allowedPan;
+      };
+      const updateStrips = () => scrollOwner.querySelectorAll(stripSelector).forEach(updateStrip);
+      const observer = new MutationObserver(updateStrips);
+      observer.observe(scrollOwner, { childList: true, subtree: true });
+      const resize = new ResizeObserver(updateStrips);
+      resize.observe(scrollOwner);
+      events.signal.addEventListener('abort', () => {
+        observer.disconnect();
+        resize.disconnect();
+      }, { once: true });
+      scrollOwner.addEventListener('scroll', event => {
+        if (event.target.matches?.(stripSelector)) updateStrip(event.target);
+      }, { ...options, passive: true, capture: true });
+      updateStrips();
+
+      // Safari lacks pan-left/pan-right. Cancel the browser's gesture only
+      // when the touch starts at an edge and moves out of the strip.
+      if (!directionalPan) {
+        let edgeTouch = null;
+        scrollOwner.addEventListener('touchstart', event => {
+          edgeTouch = null;
+          const strip = event.target.closest(stripSelector);
+          if (!strip || event.touches.length !== 1 || event.target.closest(editable)) return;
+          const max = strip.scrollWidth - strip.clientWidth;
+          if (max <= 1) return;
+          const outward = strip.scrollLeft <= 1 ? 1 : strip.scrollLeft >= max - 1 ? -1 : 0;
+          const { clientX, clientY } = event.touches[0];
+          if (outward) edgeTouch = { outward, clientX, clientY, claimed: false };
+        }, { ...options, passive: true });
+        scrollOwner.addEventListener('touchmove', event => {
+          if (!edgeTouch || event.touches.length !== 1) return;
+          if (!edgeTouch.claimed) {
+            const { clientX, clientY } = event.touches[0];
+            const dx = clientX - edgeTouch.clientX;
+            const dy = Math.abs(clientY - edgeTouch.clientY);
+            if (Math.max(Math.abs(dx), dy) < 9) return;
+            if (dx * edgeTouch.outward < dy * 1.5 || dx * edgeTouch.outward <= 0) {
+              edgeTouch = null;
+              return;
+            }
+            edgeTouch.claimed = true;
+          }
+          if (event.cancelable) event.preventDefault();
+        }, { ...options, passive: false });
+      }
+    }
+
     root.addEventListener('pointerdown', event => {
       suppressClick = false;
       if (event.pointerType !== 'touch' || !event.isPrimary || settling || event.target.closest(editable)) return;
       const card = event.target.closest('.play-date-card.is-open');
       if (!controls.has(card)) return;
+      const directStrip = event.target.closest(stripSelector);
       drag = {
         card, id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
-        strip: event.target.closest(stripSelector) ||
+        nativeStrip: !!(sheetControls && directStrip),
+        strip: directStrip ||
           event.target.closest('.sheet-preview-section, .sheet-same-designer')?.querySelector(stripSelector),
         owner: null,
       };
@@ -1136,19 +1213,16 @@
         const scrollMax = strip ? strip.scrollWidth - strip.clientWidth : 0;
         // 목록 끝에 닿으면 다음 스와이프부터 페이지를 넘긴다.
         const canScroll = scrollMax > 1 && (dx < 0 ? scrollLeft < scrollMax - 1 : scrollLeft > 1);
+        if (canScroll && drag.nativeStrip) {
+          drag = null;
+          return;
+        }
         drag.owner = canScroll ? 'strip' : 'card';
         if (canScroll) strip.classList.add('is-dragging');
         drag.scrollLeft = scrollLeft;
-        drag.lastX = event.clientX;
-        drag.lastTime = event.timeStamp;
-        drag.velocity = 0;
         root.setPointerCapture(event.pointerId);
       }
       if (drag.owner === 'strip') {
-        const elapsed = event.timeStamp - drag.lastTime;
-        if (elapsed > 0) drag.velocity = (event.clientX - drag.lastX) / elapsed;
-        drag.lastX = event.clientX;
-        drag.lastTime = event.timeStamp;
         drag.strip.scrollLeft = drag.scrollLeft - dx;
         return;
       }
@@ -1167,15 +1241,12 @@
 
     const endDrag = event => {
       if (!drag || drag.id !== event.pointerId) return;
-      const { card, owner, strip, x, time, velocity, lastTime } = drag;
+      const { card, owner, strip, x, time } = drag;
       drag = null;
       if (!owner) return;
       suppressClick = true;
       if (owner === 'strip') {
         strip.classList.remove('is-dragging');
-        if (event.type === 'pointerup' && event.timeStamp - lastTime < 100 && Math.abs(velocity) > 0.1) {
-          strip.scrollTo({ left: strip.scrollLeft - velocity * 220, behavior: motion.matches ? 'instant' : 'smooth' });
-        }
         return;
       }
       const dx = event.clientX - x;
@@ -1210,7 +1281,7 @@
       clearSlide();
       spacer.remove();
       for (const [card, { nav }] of controls) {
-        nav.remove();
+        nav?.remove();
         card.classList.remove('play-date-card');
       }
     };

@@ -46,6 +46,19 @@ async function verifyNavigation(context) {
 
   const myFilter = datePanel.getByRole('switch', { name: /내 기록만/ });
   assert.equal(await myFilter.getAttribute('aria-checked'), 'false');
+  await datesPage.setViewportSize({ width: 320, height: 844 });
+  const controlsFit = await datePanel.locator('.pr-view-options').evaluate(row => {
+    const buttons = [...row.querySelectorAll('button')];
+    return buttons.length === 2 && buttons[0].offsetTop === buttons[1].offsetTop &&
+      row.scrollWidth === row.clientWidth && buttons.every(button => {
+        const [label, state] = button.children;
+        const knob = getComputedStyle(button, '::after');
+        return button.scrollWidth === button.clientWidth && knob.gridRowStart === '1' &&
+          state.offsetTop > label.offsetTop && getComputedStyle(label).whiteSpace === 'nowrap';
+      });
+  });
+  assert.ok(controlsFit);
+  await datesPage.setViewportSize({ width: 390, height: 844 });
   await myFilter.click();
   assert.equal(await datePanel.getByRole('switch', { name: /내 기록만/ }).getAttribute('aria-checked'), 'true');
   assert.equal(await datePanel.locator('.pr-rec-row[data-id="902"]').count(), 0);
@@ -77,8 +90,10 @@ async function verifyNavigation(context) {
     el.append(item.cloneNode(true), item.cloneNode(true));
   });
   const assertPhotoStripAtEnd = async strip => {
-    const { left, max } = await strip.evaluate(el => ({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth }));
-    assert.ok(max > 0 && left === max);
+    await datesPage.waitForFunction(el => {
+      const max = el.scrollWidth - el.clientWidth;
+      return max > 0 && el.scrollLeft >= max - 1;
+    }, await strip.elementHandle());
   };
   const header = await december.locator('.pr-sub-hd').boundingBox();
   const contact = { x: header.x + header.width / 2, y: header.y + header.height / 2 };
@@ -750,11 +765,30 @@ async function verifyRecommendationSheets(context) {
     assert.ok(await strip.evaluate(el => el.scrollLeft > 0), await section.getAttribute('class'));
     assert.equal(await page.locator('.play-date-slide-layer').count(), 0);
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+    await strip.evaluate(el => el.scrollTo({ left: 0, behavior: 'instant' }));
+    await page.waitForFunction(el => el.dataset.horizontalPan === 'pan-right', await strip.elementHandle());
+    await strip.evaluate(el => el.addEventListener('pointercancel', () => {
+      el.dataset.nativeTouch = 'true';
+      el.addEventListener('scrollend', () => { el.dataset.nativeTouch = 'settled'; }, { once: true });
+    }, { once: true }));
+    const box = await strip.boundingBox();
+    const contact = { x: box.x + box.width * 0.8, y: box.y + box.height / 2 };
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [contact] });
+    for (const dx of [35, 80, 160]) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...contact, x: contact.x - dx }] });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForFunction(el => el.dataset.nativeTouch === 'settled', await strip.elementHandle());
+    assert.ok(await strip.evaluate(el => el.scrollLeft > 0));
+    assert.equal(await page.locator('.play-date-slide-layer').count(), 0);
   }
   const lastSection = sheet.locator('[id^=sheetPlayPreview-]').locator('..');
-  await lastSection.locator('.sheet-play-scroll').evaluate(el => { el.scrollLeft = el.scrollWidth; });
-  const header = await lastSection.locator('.sheet-preview-hd').boundingBox();
-  const start = { x: header.x + header.width * 0.8, y: header.y + header.height / 2 };
+  const lastStrip = lastSection.locator('.sheet-play-scroll');
+  await lastStrip.evaluate(el => el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }));
+  await page.waitForFunction(el => el.dataset.horizontalPan === 'pan-left', await lastStrip.elementHandle());
+  const edge = await lastStrip.boundingBox();
+  const start = { x: edge.x + edge.width * 0.8, y: edge.y + edge.height / 2 };
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x - 160, y: start.y }] });
   await page.locator('.play-date-slide-layer').waitFor();
