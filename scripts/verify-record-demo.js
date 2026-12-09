@@ -480,7 +480,9 @@ async function verifyNavigation(context) {
   }
   await recordsBoardPage.locator('.sheet-info-photos button')
     .filter({ has: recordsBoardPage.locator('img[src$="heavy_strategy.webp"]') }).press('Enter');
-  await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26.12.07(월)/).waitFor();
+  const photoCaption = recordsBoardPage.locator('.pr-lightbox-caption');
+  await photoCaption.waitFor();
+  assert.match(await photoCaption.textContent(), /26\.12\.07\(월\)/);
   await recordsBoardPage.close();
 }
 
