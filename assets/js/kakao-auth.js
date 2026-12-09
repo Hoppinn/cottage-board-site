@@ -2718,10 +2718,11 @@ const introVoucherCardHtml = _introVoucher
     const dateLabel = `${date.getMonth() + 1}/${date.getDate()}(${'일월화수목금토'[date.getDay()]})`;
     const sessionLabel = [meeting.starts_at?.slice(0, 5), meeting.session_label].filter(Boolean).join(' · ');
     const context = [meeting.group_name, sessionLabel].filter(Boolean).join(' · ');
-    const href = `/pages/game/game-reviews.html?meetingDate=${encodeURIComponent(meeting.meeting_date)}`;
+    const params = new URLSearchParams({ meetingDate: meeting.meeting_date, meetingGroup: meeting.group_name.trim() });
+    const href = `/pages/game/game-reviews.html?${escH(params)}`;
     return `<li class="meeting-play-session">
       <a class="mb-date-card mb-date-card--past meeting-date-open" href="${href}" aria-haspopup="dialog"
-        aria-label="${escH(`${dateLabel} ${context} 날짜 전체 기록 보기`)}">
+        aria-label="${escH(`${dateLabel} ${context} 모임 기록 보기`)}">
         <div class="mb-date-card-head">
           <span class="mb-date-card-main"><strong><time datetime="${escH(meeting.meeting_date)}" title="${escH(fmt(date))}">${escH(dateLabel)}</time></strong></span>
           <span class="mb-past-play-count">${meeting.plays.length}판</span>

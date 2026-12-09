@@ -201,6 +201,12 @@ async function verifyNavigation(context) {
   }
   await gameRecords.locator('.sheet-list-more-btn').click();
   await gameRecords.locator('.sheet-my-record-item').nth(1).getByText('26.11.28(토)', { exact: false }).waitFor();
+  assert.ok(await gameRecords.locator('.sheet-my-record-item').nth(1).evaluate(row => {
+    const previous = row.closest('.sheet-list-rest').previousElementSibling;
+    const style = getComputedStyle(row);
+    return style.borderRadius === '0px' && style.borderTopWidth === '1px' &&
+      style.borderLeftWidth === '0px' && Math.abs(previous.getBoundingClientRect().bottom - row.getBoundingClientRect().top) < 1;
+  }));
   assert.equal(await gameRecords.locator('.sheet-play-record-photos .pr-rec-photo').count(), 2);
   assert.equal(await gameRecords.locator('.sheet-comment-text').count(), 0);
   await gameRecords.scrollIntoViewIfNeeded();
@@ -1806,8 +1812,11 @@ async function main() {
       ['그린우드', '3명 · 테스트회원 첫 번째 기록자 샘플 참여자']);
     const afternoon = sessions.filter({ hasText: '오후 모임' });
     const morning = sessions.filter({ hasText: '오전 모임' });
-    assert.match(await morning.getAttribute('href'), /meetingDate=2026-11-28$/);
-    assert.match(await afternoon.getAttribute('href'), /meetingDate=2026-11-28$/);
+    for (const session of [morning, afternoon]) {
+      const params = new URL(await session.getAttribute('href'), origin).searchParams;
+      assert.equal(params.get('meetingDate'), '2026-11-28');
+      assert.equal(params.get('meetingGroup'), '코티지보드 동호회');
+    }
     const registrationGroup = sessions.filter({ hasText: '날짜 미입력 모임' });
     assert.equal(await registrationGroup.locator('time').getAttribute('datetime'), '2026-11-27');
     await meetingHistory.getByRole('button', { name: '전체보기 ▼', exact: true }).click();
@@ -1818,12 +1827,14 @@ async function main() {
     assert.equal(await missingInfo.locator('.profile-activity-item').count(), 1);
     assert.ok(await missingInfo.getByText('26.11.30(월) (등록일 기준)', { exact: true }).isVisible());
     const boardUrl = page.url();
-    for (const [session, selector, date, recordIds] of [
-      [afternoon, 'time', '2026-11-28', ['801', '802', '806', '811']],
-      [morning, 'img', '2026-11-28', ['801', '802', '806', '811']],
-      [sessions.filter({ hasText: '회차 미확인' }), '.mb-past-group', '2026-11-28', ['801', '802', '806', '811']],
-      [savedGroup, null, '2026-11-29', ['803', '804', '805', '810']],
-      [registrationGroup, '.taste-game-name', '2026-11-27', ['808', '809']],
+    const otherGroup = sessions.filter({ hasText: '다른 모임' });
+    for (const [session, selector, date, group, recordIds] of [
+      [afternoon, 'time', '2026-11-28', '코티지보드 동호회', ['801', '802', '806', '811']],
+      [morning, 'img', '2026-11-28', '코티지보드 동호회', ['801', '802', '806', '811']],
+      [sessions.filter({ hasText: '회차 미확인' }), '.mb-past-group', '2026-11-28', '코티지보드 동호회', ['801', '802', '806', '811']],
+      [savedGroup, null, '2026-11-29', '코티지보드 동호회', ['803', '804', '810']],
+      [otherGroup, 'time', '2026-11-29', '다른 모임', ['805']],
+      [registrationGroup, '.taste-game-name', '2026-11-27', '날짜 미입력 모임', ['808', '809']],
     ]) {
       if (selector) await session.locator(selector).first().click();
       else await session.press('Enter');
@@ -1831,19 +1842,21 @@ async function main() {
       await recordDialog.waitFor();
       const frame = recordDialog.frameLocator('iframe');
       const recordPanel = frame.locator('#prPanelRecords');
-      const openDate = recordPanel.locator(`.pr-session--bydate.is-open .pr-sub-session.is-open.is-record-target-date[data-date="${date}"]`);
-      await openDate.waitFor();
+      const openDate = recordPanel.locator(`.pr-session--bydate.is-open .pr-sub-session.is-open[data-date="${date}"]`);
+      const highlighted = openDate.locator('.pr-group-card.is-record-target-card');
+      await highlighted.waitFor();
+      assert.equal(await highlighted.getAttribute('data-record-group'), group);
       assert.ok(await frame.getByRole('button', { name: '기록 보기', exact: true }).isVisible());
-      assert.equal(await recordPanel.locator('.is-record-target, .is-record-target-card').count(), 0);
-      assert.equal(await openDate.evaluate(card => getComputedStyle(card).outlineWidth), '2px');
+      assert.equal(await recordPanel.locator('.is-record-target').count(), 0);
+      assert.equal(await openDate.evaluate(card => getComputedStyle(card).outlineStyle), 'none');
+      assert.equal(await highlighted.evaluate(card => getComputedStyle(card).outlineWidth), '2px');
+      assert.deepEqual(await highlighted.locator('.pr-rec-row').evaluateAll(rows => rows.map(row => row.dataset.id).sort()), recordIds);
       await openDate.locator('.play-date-controls').waitFor({ state: 'attached' });
-      const dateHeader = openDate.locator('.pr-sub-hd');
-      assert.ok(await dateHeader.evaluate(header => {
+      assert.ok(await highlighted.evaluate(card => {
         const tabs = document.querySelector('.pr-tabs');
-        return Math.abs(header.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom) < 3;
+        return Math.abs(card.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom) < 3;
       }));
       assert.ok(await recordPanel.locator('.pr-sub-session:not(.is-open)').count() > 0);
-      for (const id of recordIds) assert.ok(await openDate.locator(`.pr-rec-row[data-id="${id}"]`).isVisible());
       assert.equal(page.url(), boardUrl);
       await recordDialog.getByRole('button', { name: '플레이 기록 닫기' }).click();
       await recordDialog.waitFor({ state: 'detached' });
@@ -1872,7 +1885,7 @@ async function main() {
       if (!result.ok) throw new Error('Could not add the older focus fixture');
       const comment = await window.fetch('https://record-demo.invalid/rest/v1/game_comments', {
         method: 'POST', body: JSON.stringify({
-          game_key: '페야의늪', record_id: '811', user_id: '603', nickname: '샘플 참여자',
+          game_key: '페야의늪', record_id: String(old.id), user_id: '603', nickname: '샘플 참여자',
           comment_text: '이전 달의 게임평입니다.',
         }),
       });

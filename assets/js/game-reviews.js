@@ -253,6 +253,7 @@
     const recordParam = params.get('record') ?? hashParams.get('record');
     const meetingDate = params.get('meetingDate');
     focusedMeetingDate = recordParam === null && /^\d{4}-\d{2}-\d{2}$/.test(meetingDate || '') ? meetingDate : '';
+    focusedMeetingGroup = focusedMeetingDate ? params.get('meetingGroup')?.trim() || '' : '';
     recordTargetRequested = recordParam !== null;
     alignHomeRecord = embedded && hashParams.get('align') === 'home';
     focusedRecordId = /^\d+$/.test(recordParam || '') ? recordParam : '';
@@ -598,7 +599,8 @@
   let currentView = 'date';
   let focusedRecordId = '';
   let focusedMeetingDate = '';
-  let linkedMeetingRecordIds = new Set();
+  let focusedMeetingGroup = '';
+  let linkedMeetingGroups = new Map();
   let recordTargetRequested = false;
   let recordTargetShown = false;
   let alignHomeRecord = false;
@@ -674,7 +676,7 @@
       ]);
       if (load !== latestRecordsLoad) return;
       // 기록과 게임평을 함께 반영해 겹친 새로고침에서 댓글이 섞이지 않게 한다.
-      const meetingRecords = loadLinkedMeetingRecordIds(_recs, focusedMeetingDate);
+      const meetingRecords = loadLinkedMeetingGroups(_recs, focusedMeetingDate, focusedMeetingGroup);
       const commentsByRecord = new Map();
       try {
         const _recIds = (_recs || []).map(r => r.id).filter(id => id != null);
@@ -685,10 +687,10 @@
           commentsByRecord.get(k).push(c);
         }
       } catch (e) { console.error('[loadRecords:recordComments]', e); }
-      const meetingRecordIds = await meetingRecords;
+      const meetingGroups = await meetingRecords;
       if (load !== latestRecordsLoad) return;
       recordsData = _recs;
-      linkedMeetingRecordIds = meetingRecordIds;
+      linkedMeetingGroups = meetingGroups;
       _profileNickMap = buildPlayParticipantNickMap(_profiles);
       _recordCommentsMap = commentsByRecord;
     } catch (err) {
@@ -699,31 +701,35 @@
     }
   }
 
-  async function loadLinkedMeetingRecordIds(records, meetingDate) {
-    const ids = new Set();
+  async function loadLinkedMeetingGroups(records, meetingDate, meetingGroup) {
+    const groups = new Map();
     const db = window._cottageSupabaseDb;
-    if (!meetingDate || !db) return ids;
-    // Only undated plays can take their date from a confirmed meeting link.
-    const candidates = records.filter(record => !record.played_at).map(record => record.id);
+    if (!meetingDate || !db) return groups;
+    // A confirmed session supplies the group for plays on this date and the date for undated plays.
+    const candidates = records.filter(record => !record.played_at ||
+      (meetingGroup && record.played_at === meetingDate && record.group_name?.trim() !== meetingGroup))
+      .map(record => record.id);
     try {
       for (let offset = 0; offset < candidates.length; offset += 100) {
         const { data, error } = await db.from('play_meeting_records')
-          .select('record_id, session:play_meeting_sessions(meeting_date)')
+          .select('record_id, session:play_meeting_sessions(meeting_date, group_name)')
           .in('record_id', candidates.slice(offset, offset + 100));
         if (error) {
           if (!['42P01', 'PGRST205'].includes(error.code)) console.error('[loadRecords:meetingDate]', error);
           break;
         }
         for (const link of data || []) {
-          if (link.session?.meeting_date === meetingDate) ids.add(String(link.record_id));
+          if (link.session?.meeting_date === meetingDate) {
+            groups.set(String(link.record_id), link.session.group_name?.trim() || '');
+          }
         }
       }
     } catch (error) { console.error('[loadRecords:meetingDate]', error); }
-    return ids;
+    return groups;
   }
 
   function dateForRecordBoard(record) {
-    if (focusedMeetingDate && linkedMeetingRecordIds.has(String(record.id))) return focusedMeetingDate;
+    if (!record.played_at && focusedMeetingDate && linkedMeetingGroups.has(String(record.id))) return focusedMeetingDate;
     return window.CottageDB.playRecordSortDate(record);
   }
 
@@ -1138,17 +1144,20 @@
       onlyMyRecords = !onlyMyRecords;
       recordTargetRequested = false;
       focusedMeetingDate = '';
+      focusedMeetingGroup = '';
       alignHomeRecord = false;
       renderRecords(recordsData);
       panel.querySelector('.pr-my-records')?.focus({ preventScroll: true });
     });
     let initialAnchor;
     if (targetDate) {
-      const dateCard = panel.querySelector('.pr-sub-session[data-date="' + targetDate + '"]');
-      dateCard?.classList.add('is-record-target-date');
+      const dateCard = panel.querySelector(`.pr-sub-session[data-date="${targetDate}"]`);
+      const meetingCard = focusedMeetingGroup && dateCard && Array.from(dateCard.querySelectorAll('.pr-group-card--moim'))
+        .find(card => card.dataset.recordGroup === focusedMeetingGroup);
+      if (meetingCard) meetingCard.classList.add('is-record-target-card');
       if (dateCard && !recordTargetShown) {
         recordTargetShown = true;
-        initialAnchor = dateCard.querySelector('.pr-sub-hd');
+        initialAnchor = meetingCard || dateCard.querySelector('.pr-sub-hd');
       }
     }
     if (targetRecord) {
@@ -1746,7 +1755,8 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     for (const r of data) {
       const d = dateForRecordBoard(r) || '?';
       const ym = d.length >= 7 ? d.slice(0, 7) : '?';
-      const g = r.group_name || '';
+      const linkedGroup = d === focusedMeetingDate ? linkedMeetingGroups.get(String(r.id)) : '';
+      const g = linkedGroup || r.group_name?.trim() || '';
       if (!months.has(ym)) months.set(ym, new Map());
       const dateMap = months.get(ym);
       if (!dateMap.has(d)) dateMap.set(d, new Map());
@@ -1931,7 +1941,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
       const _inner = _sections.map(s => `<div class="pr-moim-section">${s}</div>`).join('');
       // 날짜별 탭: 이 카드가 곧 「그 날짜 + 그 모임」이므로 헤더의 ⋯가 그 범위 캡션을 담당한다.
       const _moimCaptionMenu = _dayCaption ? `<div class="pr-rec-more pr-hd-caption-menu"><button class="pr-rec-more-btn" type="button" title="더보기">···</button><div class="pr-rec-more-menu"><button class="pr-rec-caption-action" data-caption="${_dayCaption}" type="button">📋 캡션 복사</button></div></div>` : '';
-      return `<div class="pr-group-card pr-group-card--moim"><div class="pr-moim-header"><span class="pr-moim-header-label">${escH(moimLabel)}</span>${_moimCaptionMenu}</div>${_inner}</div>`;
+      return `<div class="pr-group-card pr-group-card--moim" data-record-group="${escH(moimLabel)}"><div class="pr-moim-header"><span class="pr-moim-header-label">${escH(moimLabel)}</span>${_moimCaptionMenu}</div>${_inner}</div>`;
     }
     return _sections.map(s => `<div class="pr-group-card">${s}</div>`).join('');
   }
