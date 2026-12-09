@@ -808,9 +808,13 @@ async function verifyRecommendationSheets(context) {
   assert.equal((await photoPreview.innerText()).trim(), '');
   assert.ok(await photoPreview.evaluate(el => {
     const strip = el.firstElementChild;
+    const firstPhoto = strip.firstElementChild.getBoundingClientRect();
     const nextPhoto = strip.children[1]?.getBoundingClientRect();
     const stripBounds = strip.getBoundingClientRect();
-    return el.previousElementSibling?.classList.contains('sheet-summary') &&
+    const summary = el.nextElementSibling?.querySelector('.sheet-summary');
+    return el.previousElementSibling?.classList.contains('sheet-sticky-bar') &&
+      summary && Math.abs(firstPhoto.left - summary.getBoundingClientRect().left) < 1 &&
+      Math.abs(firstPhoto.width - Math.min(stripBounds.width * 0.64, 230)) < 1 &&
       nextPhoto && nextPhoto.left < stripBounds.right && nextPhoto.right > stripBounds.right;
   }));
   const sections = sheet.locator('.sheet-same-designer, .sheet-info-photos, .sheet-records-group .sheet-preview-section');
@@ -1052,6 +1056,7 @@ async function main() {
           first,
           distance: Math.round(anchor.getBoundingClientRect().top - document.querySelector('.pr-tabs').getBoundingClientRect().bottom),
           rowOutline: getComputedStyle(row).outlineStyle,
+          rowOutlineWidth: getComputedStyle(row).outlineWidth,
           groupOutline: getComputedStyle(row.closest('.pr-group-card')).outlineStyle,
           start: row.closest('.pr-record-target-start')?.className ?? null,
         };
@@ -1062,11 +1067,11 @@ async function main() {
       assert.equal(position.start, firstOfDate ? 'pr-record-target-start' : null);
       if (firstOfDate) {
         const start = hub.locator('.pr-record-target-start');
-        assert.equal(await start.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
+        assert.equal(await start.evaluate(el => getComputedStyle(el).outline), 'rgb(180, 129, 97) solid 1px');
         assert.equal(await start.locator('> .pr-moim-header').count(), 1);
         assert.equal(await start.locator('> .pr-player-header .pr-tag-count').count(), 1);
         assert.equal(await start.locator('.pr-rec-row').count(), 1);
-      }
+      } else assert.equal(position.rowOutlineWidth, '1px');
       assert.equal(await hub.locator('.is-record-target').count(), 1);
       assert.equal(await hub.locator('.is-record-target-card').count(), 0);
       assert.ok(Math.abs(position.distance) <= 2, `record ${recordId} is ${position.distance}px below the tabs`);
@@ -1849,7 +1854,7 @@ async function main() {
       assert.ok(await frame.getByRole('button', { name: '기록 보기', exact: true }).isVisible());
       assert.equal(await recordPanel.locator('.is-record-target').count(), 0);
       assert.equal(await openDate.evaluate(card => getComputedStyle(card).outlineStyle), 'none');
-      assert.equal(await highlighted.evaluate(card => getComputedStyle(card).outlineWidth), '2px');
+      assert.equal(await highlighted.evaluate(card => getComputedStyle(card).outline), 'rgb(180, 129, 97) solid 1px');
       assert.deepEqual(await highlighted.locator('.pr-rec-row').evaluateAll(rows => rows.map(row => row.dataset.id).sort()), recordIds);
       await openDate.locator('.play-date-controls').waitFor({ state: 'attached' });
       assert.ok(await highlighted.evaluate(card => {
