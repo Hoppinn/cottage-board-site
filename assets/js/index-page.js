@@ -609,7 +609,7 @@ function selectCourse(courseId){
 
   _selectedCourseId = courseId;
   coursePickerRow.hidden = false;
-  courseChangeButton.textContent = `${course.name} 변경`;
+  document.getElementById('courseChangeName').textContent = course.name;
   courseChipGrid.hidden = true;
   courseCaption.hidden = true;
   courseListHint.classList.remove('is-hidden');

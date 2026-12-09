@@ -1812,6 +1812,10 @@ body.recommend-page main{
   background:#f4e9d8;
   color:#3a2010;
 }
+.course-change-button small{
+  font-size:11px;
+  font-weight:400;
+}
 .course-change-button::after{ content:"▾" / ""; }
 
 /* 코스 리스트 — 책자 순서를 그대로 세로로, 가로형 카드 */
