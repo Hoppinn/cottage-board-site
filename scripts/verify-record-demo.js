@@ -558,8 +558,11 @@ async function verifyRecommendationSheets(context) {
   assert.deepEqual(await keysOf(course), courseKeys);
 
   await page.getByRole('button', { name: '인원으로 게임 더 찾기', exact: true }).click();
-  assert.equal(await page.locator('[data-toggle-filter="players"]').getAttribute('aria-expanded'), 'true');
-  await page.locator('[data-inline-type="players"][data-inline-value="2"]').click();
+  const playerPicker = page.locator('[data-toggle-filter="players"]');
+  const twoPlayers = page.locator('[data-inline-type="players"][data-inline-value="2"]');
+  assert.ok(!(await twoPlayers.isVisible()));
+  await playerPicker.click();
+  await twoPlayers.click();
   const cards = page.locator('#gameScroll .game-card');
   const resultKeys = await keysOf(cards);
   assert.ok(resultKeys.length > 1);

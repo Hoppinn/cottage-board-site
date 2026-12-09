@@ -11,8 +11,8 @@ function renderGameCards(){
   }
 
   const playerValue = recommendState.players;
-  const levelValue = recommendState.level;
-  const moodValue = recommendState.mood;
+const levelValue = recommendState.level;
+const moodValue = recommendState.mood;
 
  if(
   !playerValue &&
@@ -20,7 +20,7 @@ function renderGameCards(){
   !moodValue
 ){
   gameScroll.style.cssText = 'max-width:720px;margin:0 auto;padding:10px 16px;box-sizing:border-box;display:block;';
-  gameScroll.innerHTML = `<p class="recommend-empty recommend-empty--prompt" style="max-width:480px;width:100%;margin:0 auto;display:block;text-align:center;">조건을 고르면 추천 게임이 여기에 보여요.</p>`;
+  gameScroll.innerHTML = `<p class="recommend-empty" style="max-width:480px;width:100%;margin:0 auto;display:block;text-align:center;">하나만 골라도, 맞는 게임이 보여요.</p>`;
 
   return;
 }
@@ -394,9 +394,9 @@ window.testBoardBackdrop = function (mode) {
 };
 
 /* =========================
-   # RECOMMEND TABS (기본 입문 코스 / 인원으로 게임 더 찾기)
+   # RECOMMEND TABS (추천 코스 / 게임 더 찾기)
    2026-08 — 책자 연동. 기본 탭은 항상 '추천 코스'(히어로·헤더메뉴·QR 전부 동일 진입).
-   '인원으로 게임 더 찾기'는 인라인 recommendFilter와 gameScroll을 사용한다 — 죽어 있던
+   '게임 더 찾기'는 기존 recommendFilter+gameScroll을 그대로 옮긴 것 — 죽어 있던
    recommendModal은 되살리지 않는다(PROJECT_STATE 2026-08 기획 합의).
 ========================= */
 
@@ -787,51 +787,22 @@ const moodShortMap = {
   murder: "🔍 머더미스터리"
 };
 
-function setRecommendOpenGroups(openGroups) {
-  recommendFilter.querySelectorAll('.recommend-step').forEach(step => {
-    const open = openGroups.has(step.dataset.filterGroup);
-    step.classList.toggle('is-open', open);
-    step.querySelector('[data-toggle-filter]').setAttribute('aria-expanded', String(open));
-  });
-}
-
-function updateRecommendFilterText(openGroups){
+function updateRecommendFilterText(){
   if(!recommendFilter){
     return;
   }
 
-  if (!openGroups) {
-    const steps = [...recommendFilter.querySelectorAll('.recommend-step')];
-    openGroups = new Set(steps.length
-      ? steps.filter(step => step.classList.contains('is-open')).map(step => step.dataset.filterGroup)
-      : ['players']);
-  }
   const playerValue = recommendState.players;
-  const levelValue = recommendState.level;
-  const moodValue = recommendState.mood;
+const levelValue = recommendState.level;
+const moodValue = recommendState.mood;
 
   recommendFilter.innerHTML = `
     <div class="recommend-filter-card recommend-filter-card-v3">
       <div class="recommend-steps-row">
         <div class="recommend-step" data-filter-group="players">
           <button class="recommend-step-head${playerValue ? ' is-selected' : ''}" type="button" data-toggle-filter="players">
-            ${playerValue ? playerTextMap[playerValue] + ' 플레이' : '몇 명이서 플레이하나요?'} <span aria-hidden="true">▾</span>
+            ${playerValue ? playerTextMap[playerValue] : '인원'} ▾
           </button>
-          <div class="recommend-options-area" data-options-group="players">
-            ${ ['group','5','6','7','8','9+'].includes(playerValue)
-              ? `${renderInlineOption("players", "", "← 뒤로", playerValue)}
-                 ${renderInlineOption("players","5","5인",playerValue)}
-                 ${renderInlineOption("players","6","6인",playerValue)}
-                 ${renderInlineOption("players","7","7인",playerValue)}
-                 ${renderInlineOption("players","8","8인",playerValue)}
-                 ${renderInlineOption("players","9+","9인+",playerValue)}`
-              : `${playerValue !== "2" ? renderInlineOption("players", "2", "2인", playerValue) : ""}
-                 ${playerValue !== "3" ? renderInlineOption("players", "3", "3인", playerValue) : ""}
-                 ${playerValue !== "4" ? renderInlineOption("players", "4", "4인", playerValue) : ""}
-                 ${playerValue !== "group" ? renderInlineOption("players", "group", "단체", playerValue) : ""}
-                 ${playerValue !== "1" ? renderInlineOption("players", "1", "1인", playerValue) : ""}
-                 ${renderInlineOption("players", "", "상관없음", playerValue)}` }
-          </div>
         </div>
         <div class="recommend-step" data-filter-group="level">
           <button class="recommend-step-head${levelValue ? ' is-selected' : ''}" type="button" data-toggle-filter="level">
@@ -843,6 +814,22 @@ function updateRecommendFilterText(openGroups){
             ${moodValue ? moodShortMap[moodValue] : '게임방식'} ▾
           </button>
         </div>
+      </div>
+
+      <div class="recommend-options-area" data-options-group="players">
+        ${ ['group','5','6','7','8','9+'].includes(playerValue)
+          ? `${renderInlineOption("players", "", "← 뒤로", playerValue)}
+             ${renderInlineOption("players","5","5인",playerValue)}
+             ${renderInlineOption("players","6","6인",playerValue)}
+             ${renderInlineOption("players","7","7인",playerValue)}
+             ${renderInlineOption("players","8","8인",playerValue)}
+             ${renderInlineOption("players","9+","9인+",playerValue)}`
+          : `${playerValue !== "2" ? renderInlineOption("players", "2", "2인", playerValue) : ""}
+             ${playerValue !== "3" ? renderInlineOption("players", "3", "3인", playerValue) : ""}
+             ${playerValue !== "4" ? renderInlineOption("players", "4", "4인", playerValue) : ""}
+             ${playerValue !== "group" ? renderInlineOption("players", "group", "단체", playerValue) : ""}
+             ${playerValue !== "1" ? renderInlineOption("players", "1", "1인", playerValue) : ""}
+             ${renderInlineOption("players", "", "상관없음", playerValue)}` }
       </div>
 
       <div class="recommend-options-area" data-options-group="level">
@@ -876,7 +863,6 @@ function updateRecommendFilterText(openGroups){
 
     </div>
   `;
-  setRecommendOpenGroups(openGroups);
 }
 
 if(recommendFilter){
@@ -893,7 +879,8 @@ if(recommendFilter){
 
         if(group){
           const wasOpen = group.classList.contains('is-open');
-          setRecommendOpenGroups(new Set(wasOpen ? [] : [group.dataset.filterGroup]));
+          recommendFilter.querySelectorAll('.recommend-step.is-open').forEach(s => s.classList.remove('is-open'));
+          if(!wasOpen) group.classList.add('is-open');
         }
 
         return;
@@ -938,7 +925,15 @@ if(recommendFilter){
       }
 
       recommendState[type] = value;
-      updateRecommendFilterText(openGroups);
+      updateRecommendFilterText();
+
+      // is-open 상태 복원
+      recommendFilter.querySelectorAll('.recommend-step').forEach(s => {
+        if(openGroups.has(s.dataset.filterGroup)){
+          s.classList.add('is-open');
+        }
+      });
+
       renderGameCards();
     }
   );

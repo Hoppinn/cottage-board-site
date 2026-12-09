@@ -327,7 +327,7 @@ assets/js/
 │                               #   진입. '인원으로 게임 더 찾기' 탭은 recommendFilter와 gameScroll을 사용한다.
 │                               #   ⚠️ recommendModal(전체화면 조건선택 모달)은 죽은 코드 —
 │                               #   여는 버튼이 DOM에 없다(2026-08 확인). 되살리지 말 것,
-│                               #   인라인 recommendFilter에서 인원 선택을 기본으로 열고 난이도·게임방식 조건을 제공한다.
+│                               #   인라인 recommendFilter에서 인원·난이도·게임방식 조건을 제공한다.
 │                               # ⚠️ initHeroStats 블록을 정리할 때 주의 — 그 finally에
 │                               #   index.html#recommend 딥링크 자동 열기가 얹혀 있다.
 │                               #   히어로 통계 요소가 없으면 조기 return 하지만
