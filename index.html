@@ -127,7 +127,7 @@
   <h2 id="recommendTitle">
     추천 게임 찾기
   </h2>
-  <p class="recommend-header-sub">함께 빠져들 게임을 골라보세요</p>
+  <p class="recommend-header-sub">최적 인원에 맞춰, 함께 빠져들 게임을 골라보세요.</p>
 
 </div>
 
@@ -145,8 +145,8 @@
       ========================== -->
 
       <div class="rec-tab-row" id="recTabRow">
-        <button class="rec-tab-btn is-active" type="button" data-rec-tab="course">기본 입문 코스</button>
-        <button class="rec-tab-btn" type="button" data-rec-tab="filter">게임 더 찾기</button>
+        <button class="rec-tab-btn is-active" type="button" data-rec-tab="course" aria-pressed="true" aria-controls="recTabCourse">기본 입문 코스</button>
+        <button class="rec-tab-btn" type="button" data-rec-tab="filter" aria-pressed="false" aria-controls="recTabFilter">인원으로 게임 더 찾기</button>
       </div>
 
       <!-- =========================
@@ -206,11 +206,11 @@
 
       <!-- 난이도 안내 -->
       <div class="difficulty-guide">
-        <p class="dg-note">처음이라면 🌱 입문·추천부터 가볍게 시작해보세요.</p>
         <button class="dg-toggle" id="dgToggle" type="button" aria-expanded="false">
           보드게임 난이도 안내 <span class="dg-toggle-icon">▾</span>
         </button>
         <div class="dg-body" id="dgBody" hidden>
+        <p class="dg-note">처음이라면 🌱 입문·추천부터 가볍게 시작해보세요.</p>
         <div class="dg-cards">
           <div class="dg-card dg-kids">
             <span class="dg-icon">😊</span>

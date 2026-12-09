@@ -40,7 +40,7 @@
 
 추천 조건에 맞는 게임을 한 번에 목록으로 보는 화면이다. `전체 N개 더보기`를 눌렀을 때 열린다.
 
-- 사용자가 만나는 곳: 홈의 게임 더 찾기 영역
+- 사용자가 만나는 곳: 홈의 인원으로 게임 더 찾기 탭
 - 실제 화면 표시명: 필터 조건과 게임 개수, 기본 제목은 추천 게임 전체보기
 - 주요 코드 대응: `assets/js/index-page.js`의 `openRecommendOverlay()` / `#recommendOverlay` / `.recommend-overlay-panel`
 - 구분: `#recommendModal` / `.recommend-modal`은 별도의 레거시 추천 조건 모달이며 이 화면과 같은 것으로 취급하지 않는다.

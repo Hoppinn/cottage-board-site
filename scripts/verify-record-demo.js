@@ -279,10 +279,20 @@ async function verifyNavigation(context) {
 
   await datesPage.goto(route + '?view=owned');
   await datesPage.setViewportSize({ width: 380, height: 640 });
+  const toolbarToggle = datesPage.locator('#ownedToolsToggle');
+  const toolbar = datesPage.locator('#ownedToolbar');
+  await toolbar.waitFor();
+  assert.equal(await toolbarToggle.getAttribute('aria-expanded'), 'true');
+  await toolbarToggle.click();
+  await toolbar.waitFor({ state: 'hidden' });
+  assert.equal(await toolbarToggle.getAttribute('aria-expanded'), 'false');
+  await toolbarToggle.click();
+  await toolbar.waitFor();
   const ownedList = datesPage.locator('#ownedGameList');
   const pagination = datesPage.locator('#ownedPagination');
   const firstOwned = ownedList.locator('.owned-game-item').first();
   await firstOwned.waitFor();
+  await firstOwned.scrollIntoViewIfNeeded();
   const firstGameKey = await firstOwned.getAttribute('data-game');
   assert.ok(await ownedList.getByRole('button', { name: '이전 페이지' }).isDisabled());
   await swipe(firstOwned, -116);
@@ -318,7 +328,7 @@ async function verifyNavigation(context) {
     }
   });
   await datesPage.reload();
-  await datesPage.locator('#ownedToolsToggle').click();
+  await toolbar.waitFor();
   const filter = datesPage.locator('#ownedPlayFilter');
   assert.match(await filter.getAttribute('aria-label'), /전체 게임.+안 해본 게임/);
   await filter.click();
@@ -547,8 +557,8 @@ async function verifyRecommendationSheets(context) {
   await close();
   assert.deepEqual(await keysOf(course), courseKeys);
 
-  await page.getByRole('button', { name: '게임 더 찾기', exact: true }).click();
-  await page.locator('[data-toggle-filter="players"]').click();
+  await page.getByRole('button', { name: '인원으로 게임 더 찾기', exact: true }).click();
+  assert.equal(await page.locator('[data-toggle-filter="players"]').getAttribute('aria-expanded'), 'true');
   await page.locator('[data-inline-type="players"][data-inline-value="2"]').click();
   const cards = page.locator('#gameScroll .game-card');
   const resultKeys = await keysOf(cards);

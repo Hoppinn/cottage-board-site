@@ -975,10 +975,8 @@ if(ownedToolsToggle && ownedToolbar){
     const isCollapsed =
       ownedToolbar.classList.contains("is-collapsed");
 
-    ownedToolsToggle.textContent =
-      isCollapsed
-        ? "▼ 정렬·필터"
-        : "▲ 접기";
+    ownedToolsToggle.textContent = isCollapsed ? "▼ 정렬·필터" : "▲ 정렬·필터";
+    ownedToolsToggle.setAttribute("aria-expanded", String(!isCollapsed));
 
   });
 

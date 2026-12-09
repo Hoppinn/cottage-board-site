@@ -321,13 +321,13 @@ assets/js/
 │                               #   코스별 그룹)이 이 데이터로 검색 없이 게임을 고를 수 있게 함(2026-08-10)
 ├── index-page.js               # 메인 페이지 전용 (추천게임, 인기게임, 홈 모임 미리보기)
 │                               # day-detail.js 함수 호출 (openDateMeetingModal)
-│                               # 🎲 추천 섹션(#recommend)은 '추천 코스'/'게임 더 찾기' 2탭(2026-08).
+│                               # 🎲 추천 섹션(#recommend)은 '기본 입문 코스'/'인원으로 게임 더 찾기' 2탭.
 │                               #   기본 탭은 항상 추천 코스 — 히어로 버튼·헤더메뉴·QR
 │                               #   (/qr-game-recommend) 전부 openRecommendSectionOnTab('course')로
-│                               #   진입. '게임 더 찾기' 탭은 기존 recommendFilter+gameScroll 그대로.
+│                               #   진입. '인원으로 게임 더 찾기' 탭은 recommendFilter와 gameScroll을 사용한다.
 │                               #   ⚠️ recommendModal(전체화면 조건선택 모달)은 죽은 코드 —
 │                               #   여는 버튼이 DOM에 없다(2026-08 확인). 되살리지 말 것,
-│                               #   '게임 더 찾기' 탭은 인라인 recommendFilter를 그대로 쓴다.
+│                               #   인라인 recommendFilter에서 인원 선택을 기본으로 열고 난이도·게임방식 조건을 제공한다.
 │                               # ⚠️ initHeroStats 블록을 정리할 때 주의 — 그 finally에
 │                               #   index.html#recommend 딥링크 자동 열기가 얹혀 있다.
 │                               #   히어로 통계 요소가 없으면 조기 return 하지만
