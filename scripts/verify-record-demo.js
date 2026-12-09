@@ -37,6 +37,30 @@ async function verifyNavigation(context) {
     });
     if (!response.ok) throw new Error('Could not add navigation dates');
   });
+  for (const count of [0, 1]) {
+    await datesPage.evaluate(count => {
+      const key = 'cottage_record_demo_data_v2';
+      const data = JSON.parse(sessionStorage.getItem(key));
+      const now = new Date();
+      const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+        .map(part => String(part).padStart(2, '0')).join('-');
+      data.meeting_votes = count ? [{
+        vote_date: today, user_id: '501', nickname: '테스트회원', time_start: 12, time_end: 15,
+      }] : [];
+      sessionStorage.setItem(key, JSON.stringify(data));
+    }, count);
+    await datesPage.goto(route + '?view=home&focus=meeting');
+    const preview = datesPage.locator('#meetingPreview');
+    await preview.locator(count ? '.meeting-preview-card' : '.meeting-preview-empty').waitFor();
+    await datesPage.waitForFunction(() => {
+      const top = document.querySelector('#meeting').getBoundingClientRect().top;
+      return Math.abs(top - document.querySelector('.site-header').offsetHeight) < 2;
+    });
+    await datesPage.locator('#recentPlayBody .rp-rich-card').first().waitFor({ state: 'attached' });
+    assert.ok(await datesPage.evaluate(() =>
+      Math.abs(document.querySelector('#meeting').getBoundingClientRect().top -
+        document.querySelector('.site-header').offsetHeight) < 2));
+  }
   await datesPage.goto(route + '?embed=1');
   const datePanel = datesPage.locator('#prPanelRecords');
   const december = datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]');
@@ -53,10 +77,11 @@ async function verifyNavigation(context) {
       row.scrollWidth === row.clientWidth && buttons.every(button => {
         const [label, state] = button.children;
         const knob = getComputedStyle(button, '::after');
+        const center = element => element.offsetTop + element.offsetHeight / 2;
         return button.scrollWidth === button.clientWidth && knob.gridRowStart === '1' &&
-          state.offsetTop > label.offsetTop && getComputedStyle(label).whiteSpace === 'nowrap' &&
+          Math.abs(center(state) - center(label)) <= 1 && getComputedStyle(label).whiteSpace === 'nowrap' &&
           button.offsetHeight <= 34 && knob.width === '24px' && knob.height === '12px' &&
-          getComputedStyle(state).fontSize === '9px';
+          getComputedStyle(state).fontSize === '10px';
       });
   });
   assert.ok(controlsFit);
@@ -1052,8 +1077,9 @@ async function main() {
     await card.locator('.pr-rec-review').first().waitFor();
     await card.locator('.pr-rec-photo').first().waitFor();
     await card.getByText(/테스트회원/).first().waitFor();
-    assert.ok(await card.locator('.pr-rec-review').first().evaluate(el =>
-      !!(el.compareDocumentPosition(el.closest('.pr-rec-row').querySelector('.pr-rec-photo')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    assert.ok(await card.locator('.pr-rec-reviews').first().evaluate(el =>
+      getComputedStyle(el).marginInlineStart === '12px' && getComputedStyle(el).overflowWrap === 'anywhere' &&
+      Boolean(el.previousElementSibling?.classList.contains('pr-rec-photo-wrap'))));
     const firstTitle = card.getByRole('button', { name: '페야의늪', exact: true });
     const firstThumb = card.getByRole('button', { name: '페야의늪 기록 열기', exact: true });
     assert.ok(await firstTitle.getAttribute('data-game-key'));

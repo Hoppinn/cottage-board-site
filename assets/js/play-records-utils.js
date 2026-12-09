@@ -62,6 +62,24 @@
     </div>`;
   }
 
+  function buildPlayRecordReviewHtml(review, { recordId, canManage = false } = {}) {
+    const linked = recordId != null;
+    const text = linked ? review.comment_text : review.review_text;
+    if (!text) return '';
+    const esc = window.escH;
+    const identity = review.user_id ? ` data-user-id="${esc(review.user_id)}" data-identity-user-id="${esc(review.user_id)}"` : '';
+    const name = review.nickname ? `<span class="pr-rec-reviewer"${identity}>${esc(review.nickname)}</span> ` : '';
+    const menu = canManage ? '<span class="pr-rev-menu-wrap"><button class="pr-rev-menu-btn" type="button" aria-label="게임평 수정·삭제">⋯</button><span class="pr-rev-menu"><button class="pr-rev-edit" type="button">✏️ 수정</button><button class="pr-rev-del" type="button">✕ 삭제</button></span></span>' : '';
+    const attributes = linked ? ` data-comment-id="${esc(review.id)}" data-record-id="${esc(recordId)}"` : '';
+    const content = linked ? `<span class="pr-rev-text">${esc(text)}</span>` : esc(text);
+    return `<p class="pr-rec-review${linked ? ' pr-rec-review--linked' : ''}${canManage ? ' pr-rec-review--managed' : ''}"${attributes}>${menu}${name}${content}</p>`;
+  }
+
+  function buildPlayRecordDetailsHtml(record, reviewsHtml, canDeletePhoto = false) {
+    const photos = buildPhotoHtml(parsePhotoUrls(record.photo_url), record.id, canDeletePhoto);
+    return `${photos}<div class="pr-rec-reviews">${reviewsHtml}</div>`;
+  }
+
   // 공유 기록 썸네일만 새 요청으로 재시도한다. 라이트박스는 data-urls의 원본을 사용한다.
   document.addEventListener('error', event => {
     const img = event.target;
@@ -1313,6 +1331,8 @@
   window.parsePhotoUrls = parsePhotoUrls;
   window.formatPlayDateLabel = formatPlayDateLabel;
   window.buildPhotoHtml = buildPhotoHtml;
+  window.buildPlayRecordReviewHtml = buildPlayRecordReviewHtml;
+  window.buildPlayRecordDetailsHtml = buildPlayRecordDetailsHtml;
   window.openLightbox = openLightbox;
   window.toInitials = toInitials;
   window.hangulMatch = hangulMatch;

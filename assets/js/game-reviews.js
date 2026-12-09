@@ -708,9 +708,7 @@
   // 게임 시트 쪽 게임평 목록(game-sheet.js initSheetComments)으로 옮겼다. 사진 삭제 canDelPhoto은 별개 유지).
   function _linkedReviewHtml(c, recordId, user) {
     const canManage = !!(user && c.user_id && String(c.user_id) === String(user.id));
-    const menuHtml = canManage ? `<span class="pr-rev-menu-wrap"><button class="pr-rev-menu-btn" type="button" aria-label="게임평 수정·삭제">⋯</button><span class="pr-rev-menu"><button class="pr-rev-edit" type="button">✏️ 수정</button><button class="pr-rev-del" type="button">✕ 삭제</button></span></span>` : '';
-    const nameHtml = c.nickname ? `<span class="pr-rec-reviewer"${c.user_id ? ` data-user-id="${escH(String(c.user_id))}" data-identity-user-id="${escH(String(c.user_id))}"` : ''}>${escH(c.nickname)}</span> ` : '';
-    return `<p class="pr-rec-review pr-rec-review--linked${canManage ? ' pr-rec-review--managed' : ''}" data-comment-id="${escH(String(c.id))}" data-record-id="${escH(String(recordId))}">${menuHtml}${nameHtml}<span class="pr-rev-text">${escH(c.comment_text)}</span></p>`;
+    return window.buildPlayRecordReviewHtml(c, { recordId, canManage });
   }
   // 삽입/재렌더 공통 바인딩: 작성자 이름 클릭 + ⋯ 메뉴(토글/수정/삭제)
   function _bindLinkedReview(scope) {
@@ -1826,15 +1824,14 @@ const toggle = hd?.querySelector('.pr-session-toggle');
           (r.user_id && String(r.user_id) === String(user.id)) ||
           (!r.user_id && r.nickname && r.nickname === (user.nickname || user.kakaoNickname))
         );
-        const reviewHtml = r.review_text ? `<p class="pr-rec-review">${r.nickname ? `<span class="pr-rec-reviewer"${r.user_id ? ` data-user-id="${r.user_id}" data-identity-user-id="${r.user_id}"` : ''}>${escH(r.nickname)}</span> ` : ''}${escH(r.review_text)}</p>` : '';
+        const reviewHtml = window.buildPlayRecordReviewHtml(r);
         // (014) 이 기록에 매인 남의 게임평 — 기록 주인 후기(review_text)와 같은 형식으로 뒤에 잇는다.
         const linkedComments = _recordCommentsMap.get(String(r.id)) || [];
         const linkedHtml = linkedComments.map(c => _linkedReviewHtml(c, r.id, user)).join('');
         const canContribute = canWriteRecordReview(r, user, _profileNickMap);
         const reviewAction = buildRecordReviewAction(r, linkedComments, user, _profileNickMap);
-        const photoUrls = parsePhotoUrls(r.photo_url);
-        const canDelPhoto = photoUrls.length && (isMine || window.isOwner?.());
-        const photoHtml = buildPhotoHtml(photoUrls, r.id, canDelPhoto);
+        const detailsHtml = window.buildPlayRecordDetailsHtml(r, reviewHtml + linkedHtml + reviewAction,
+          !!r.photo_url && (isMine || window.isOwner?.()));
         const catalogKey = getGameKeyById(r.game_id);
         const gameKey = catalogKey || r.game_id;
         const realThumb = catalogKey ? window.gameData[catalogKey].images?.thumbnail || '' : '';
@@ -1870,8 +1867,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
             </div>
             ${moreMenu ? `<div class="pr-rec-actions">${moreMenu}</div>` : ''}
           </div>
-          ${photoHtml}
-          <div class="pr-rec-reviews">${reviewHtml}${linkedHtml}${reviewAction}</div>
+          ${detailsHtml}
         </div>`;
       }).join('');
 

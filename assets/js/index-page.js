@@ -1264,7 +1264,7 @@ function toDateStr(d) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
-(async function initHeroStats() {
+const heroStatsReady = (async function initHeroStats() {
   const recEl = document.getElementById("heroRecommendCount");
   const playEl = document.getElementById("heroPlayCount");
   try {
@@ -1445,18 +1445,11 @@ async function initRecentPlay() {
         ? `<div class="pr-rec-meta"><span class="pr-rec-dateline play-record-meta-muted">${timeParts.join(' · ')}</span></div>`
         : '';
 
-      const reviewHtml = r.review_text
-        ? `<p class="pr-rec-review">${r.nickname ? `<span class="pr-rec-reviewer"${r.user_id ? ` data-user-id="${esc(r.user_id)}" data-identity-user-id="${esc(r.user_id)}"` : ''}>${esc(r.nickname)}</span> ` : ''}${esc(r.review_text)}</p>`
-        : '';
-      // 기록 작성자 본인 후기와 같은 형식으로 뒤에 잇는다 — game-reviews.js buildSessionBody와 동일 패턴.
+      const reviewHtml = window.buildPlayRecordReviewHtml(r);
       const linkedHtml = linkedComments.map(c =>
-        `<p class="pr-rec-review pr-rec-review--linked">${c.nickname ? `<span class="pr-rec-reviewer"${c.user_id ? ` data-user-id="${esc(c.user_id)}" data-identity-user-id="${esc(c.user_id)}"` : ''}>${esc(c.nickname)}</span> ` : ''}${esc(c.comment_text)}</p>`
+        window.buildPlayRecordReviewHtml(c, { recordId: r.id })
       ).join('');
-
-      const photoUrls = window.parsePhotoUrls?.(r.photo_url) || [];
-      const photoHtml = photoUrls.length
-        ? (window.buildPhotoHtml?.(photoUrls, r.id, false) || '')
-        : '';
+      const reviewAction = buildRecordReviewAction(r, linkedComments, _me, profileNickMap);
 
       return `
         <div class="rp-rich-card" data-record-id="${esc(r.id)}">
@@ -1469,11 +1462,9 @@ async function initRecentPlay() {
                 <span class="pr-rec-game">${titleHtml}</span>
                 ${playerHtml}
                 ${metaHtml}
-                ${reviewHtml}${linkedHtml}
-                ${buildRecordReviewAction(r, linkedComments, _me, profileNickMap)}
               </div>
             </div>
-            ${photoHtml}
+            ${window.buildPlayRecordDetailsHtml(r, reviewHtml + linkedHtml + reviewAction)}
           </div>
         </div>`;
     }).join('');
@@ -1579,7 +1570,7 @@ const refreshRecentPlayNavigation = (() => {
   };
 })();
 
-initRecentPlay();
+const recentPlayReady = initRecentPlay();
 // 기록 추가/수정/삭제 후 재조회 — 같은 창에서 직접 호출된 경우(window 이벤트)와
 // record 모달이 iframe으로 열린 경우(message) 둘 다 온다. 아래 initRecordModal의
 // message 리스너에서도 같은 타입을 받아 한 번 더 호출하지만 초기화 순서가 갈릴 수 있어
@@ -1776,26 +1767,6 @@ window.addEventListener('cottage-auth-changed', () => {
 
 let _meetingDirty  = false;    // 플래너에서 저장 완료 신호 수신 → closeModal 시 재조회
 let _meetingReload = null;     // initMeetingSection이 loadWeek 참조를 주입
-
-// 모임 보드의 「코티지 모임 미리보기 페이지」 진입은 비동기 카드 렌더가 끝난 뒤에만
-// 초점을 맞춘다. 미리 렌더 전 section으로 이동하면 뒤이어 카드 높이가 확정되면서
-// 브라우저의 복원 위치가 남아 최근 플레이처럼 엉뚱한 곳에 보일 수 있다.
-let _meetingPreviewFocusPending = new URLSearchParams(location.search).get('focus') === 'meeting';
-function focusMeetingPreviewFromBoard() {
-  if (!_meetingPreviewFocusPending) return;
-  const target = document.getElementById('meeting');
-  if (!target) return;
-  _meetingPreviewFocusPending = false;
-  // 비동기 렌더 뒤 브라우저의 기본 복원 위치가 확정된 다음, 홈 「코티지 모임」
-  // 섹션 시작점을 현재 고정 헤더 바로 아래로 맞춘다.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const headerHeight = document.querySelector('.site-header')?.offsetHeight || 0;
-    const previousBehavior = document.documentElement.style.scrollBehavior;
-    document.documentElement.style.scrollBehavior = 'auto';
-    window.scrollTo(0, Math.max(0, window.scrollY + target.getBoundingClientRect().top - headerHeight));
-    document.documentElement.style.scrollBehavior = previousBehavior;
-  }));
-}
 
 // 모임보드 게임 목록 인원조건 select(kakao-auth.js)에서 바로 반영 — 홈 미리보기는
 // dayVotes/dayGames를 초기 로드 시점 값으로만 렌더해 별도 갱신 신호 없이는 갱신 안 됨.
@@ -2021,6 +1992,8 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
   const track = viewport?.querySelector('.meeting-week-track');
   let activePanel = track?.firstElementChild;
   if (!activePanel) return;
+  const focusMeeting = new URLSearchParams(location.search).get('focus') === 'meeting' || location.hash === '#meeting';
+  if (focusMeeting) sectionEl.parentElement.classList.add('is-direct-entry');
 
   const panelIds = {
     meetingStatus: '.meeting-status',
@@ -2575,7 +2548,6 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
       const selectedDate = panel.querySelector('.meeting-day-chip.is-selected')?.dataset.date;
       renderWeek(panel, offset, data, selectedDate);
       prefetchNearbyWeeks();
-      focusMeetingPreviewFromBoard();
     } catch (err) {
       if (load === weekLoad && panel === activePanel) showWeekError(panel, err);
     }
@@ -2583,5 +2555,9 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
 
   renderNav(activePanel, weekOffset);
   _meetingReload = reloadWeek;
-  await reloadWeek();
+  const meetingReady = reloadWeek();
+  if (focusMeeting) {
+    await Promise.allSettled([meetingReady, heroStatsReady, recentPlayReady, document.fonts?.ready]);
+    sectionEl.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
 })();
