@@ -178,39 +178,23 @@
       ========================== -->
 
       <div class="rec-tab-panel is-hidden" id="recTabFilter" data-rec-panel="filter">
+        <div class="recommend-start" id="recommendStart">
+          <h3>몇 명이서 플레이하나요?</h3>
+          <p>인원만 골라도 추천 게임을 볼 수 있어요.</p>
+        </div>
 
-    <!-- =========================
-     # RECOMMEND FILTER
-========================== -->
+        <div class="recommend-filter" id="recommendFilter"></div>
 
-<div
-  class="recommend-filter"
-  id="recommendFilter"
->
-  <!-- script.js에서 선택 조건을 자동 렌더링함 -->
-</div>
-
-
-
-
-
-      <!-- =========================
-           # GAME CARD SCROLL
-      ========================== -->
-
-      <div
-        class="game-scroll"
-        id="gameScroll"
-      >
-      </div>
+        <h3 class="recommend-results-title" id="recommendResultsTitle" hidden></h3>
+        <div class="game-scroll" id="gameScroll" hidden></div>
 
       <!-- 난이도 안내 -->
       <div class="difficulty-guide">
-        <p class="dg-note">처음이라면 🌱 입문·추천부터 가볍게 시작해보세요.</p>
         <button class="dg-toggle" id="dgToggle" type="button" aria-expanded="false">
           보드게임 난이도 안내 <span class="dg-toggle-icon">▾</span>
         </button>
         <div class="dg-body" id="dgBody" hidden>
+        <p class="dg-note">처음이라면 🌱 입문·추천부터 가볍게 시작해보세요.</p>
         <div class="dg-cards">
           <div class="dg-card dg-kids">
             <span class="dg-icon">😊</span>

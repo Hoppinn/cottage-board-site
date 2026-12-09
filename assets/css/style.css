@@ -1674,6 +1674,52 @@ body.recommend-page main{
   display:none;
 }
 
+#recTabFilter .recommend-start,
+#recTabFilter .recommend-results-title{
+  max-width:684px;
+  margin:0 auto 10px;
+  text-align:center;
+}
+#recTabFilter .recommend-start h3,
+#recTabFilter .recommend-results-title{
+  color:#5a3418;
+  font-size:17px;
+  font-weight:750;
+  line-height:1.35;
+}
+#recTabFilter .recommend-start h3{ margin:0 0 4px; }
+#recTabFilter .recommend-start p{
+  margin:0;
+  color:var(--text-info);
+  font-size:13px;
+  line-height:1.5;
+}
+#recTabFilter #recommendFilter{
+  box-sizing:border-box;
+  max-width:684px;
+  margin:0 auto;
+  padding:0 8px;
+}
+#recTabFilter .recommend-step-head{
+  min-height:42px;
+  color:#655543;
+  box-shadow:none;
+}
+#recTabFilter [data-toggle-filter="players"]{
+  border-color:var(--line-strong);
+  background:#f4e9d8;
+  color:#57371f;
+  font-weight:750;
+}
+#recTabFilter .recommend-weight-cap-row{ justify-content:center; }
+#recTabFilter .recommend-results-title{ margin:14px auto 0; }
+#recTabFilter #gameScroll[hidden]{ display:none; }
+#recTabFilter .difficulty-guide{
+  max-width:684px;
+  margin:12px auto 0;
+  padding-top:10px;
+}
+
 .course-chip-caption{
   max-width:480px;
   margin:0 auto 12px;
