@@ -478,7 +478,8 @@ async function verifyNavigation(context) {
     await dates.first().waitFor();
     assert.ok((await dates.allTextContents()).every(text => dateWithWeekday.test(text)));
   }
-  await recordsBoardPage.locator('.sheet-info-photos button').first().press('Enter');
+  await recordsBoardPage.locator('.sheet-info-photos button')
+    .filter({ has: recordsBoardPage.locator('img[src$="heavy_strategy.webp"]') }).press('Enter');
   await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26.12.07(월)/).waitFor();
   await recordsBoardPage.close();
 }
