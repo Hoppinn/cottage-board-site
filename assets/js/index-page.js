@@ -24,7 +24,13 @@ function renderGameCards(){
     return;
   }
 
-  resultsTitle.textContent = playerValue ? `${playerTextMap[playerValue]} 추천 게임` : '조건에 맞는 추천 게임';
+  document.getElementById('recommendResultsHeading').textContent =
+    playerValue ? `${playerTextMap[playerValue]} 추천 게임` : '조건에 맞는 추천 게임';
+  document.getElementById('recommendResultsSummary').textContent = [
+    levelShortMap[levelValue],
+    moodShortMap[moodValue],
+    isRecommendWeightCapApplied(playerValue, levelValue) && '난이도 필터 적용',
+  ].filter(Boolean).join(' · ');
   gameScroll.style.cssText = '';
 
   
@@ -353,6 +359,8 @@ const goHomeLogo =
 
 const recommendFilter =
   document.querySelector('#recommendFilter');
+const recommendFilterButtons = document.getElementById('recommendFilterButtons');
+const recommendFilterDropdown = document.getElementById('recommendFilterDropdown');
 const recommendFilterOptions = document.getElementById('recommendFilterOptions');
 const recommendDifficultyTools = document.getElementById('recommendDifficultyTools');
 
@@ -397,6 +405,7 @@ window.testBoardBackdrop = function (mode) {
 ========================= */
 
 function switchRecTab(tabName){
+  if (tabName !== 'filter' && recommendFilter) setRecommendOpenFilter();
   document.querySelectorAll('.rec-tab-btn').forEach(btn=>{
     const active = btn.dataset.recTab === tabName;
     btn.classList.toggle('is-active', active);
@@ -775,31 +784,36 @@ const moodTextMap = {
 };
 
 const levelShortMap = {
-  kids: "😊 아이도", beginner: "🌱 입문", light: "라이트·패밀리", heavy: "🧠 헤비", hardcore: "😈 하드코어"
+  kids: "아이도 가능", beginner: "입문 추천", light: "라이트·패밀리", heavy: "헤비·매니아", hardcore: "하드코어"
 };
 const moodShortMap = {
-  talk: "💬 말·이야기", luck: "🍀 운", guess: "🎯 추론", bluff: "🃏 심리전",
-  active: "⚡ 몸", dice: "🎲 주사위", card: "🎴 카드", brain: "🧠 전략", coop: "🤝 협력", team: "⚔️ 팀",
-  murder: "🔍 머더미스터리"
+  talk: "말·이야기", luck: "운", guess: "추론", bluff: "심리전",
+  active: "몸·반응속도", dice: "주사위", card: "카드", brain: "전략", coop: "협력", team: "팀 대항전",
+  murder: "머더미스터리"
 };
 
-function setRecommendOpenFilters(openGroups) {
-  recommendFilter.querySelectorAll('.recommend-step').forEach(step => {
-    const open = openGroups.has(step.dataset.filterGroup);
+function setRecommendOpenFilter(group = '') {
+  recommendFilterButtons.querySelectorAll('.recommend-step').forEach(step => {
+    const open = step.dataset.filterGroup === group;
     step.classList.toggle('is-open', open);
     step.querySelector('[data-toggle-filter]').setAttribute('aria-expanded', String(open));
   });
-  recommendDifficultyTools.hidden = !openGroups.has('level');
+  recommendFilterOptions.querySelectorAll('[data-options-group]').forEach(options => {
+    options.hidden = options.dataset.optionsGroup !== group;
+  });
+  recommendDifficultyTools.hidden = group !== 'level';
+  recommendFilterDropdown.hidden = !group;
+  recommendFilterDropdown.scrollTop = 0;
 }
 
-function syncRecommendWeightCapStatus() {
+function syncRecommendDifficultyValue() {
   const { players, level } = recommendState;
-  recommendFilterOptions.querySelector('.recommend-level-status').hidden =
-    !isRecommendWeightCapApplied(players, level);
+  recommendFilterButtons.querySelector('#recommendLevelValue').textContent =
+    levelShortMap[level] || (isRecommendWeightCapApplied(players, level) ? '헤비·하드코어 제외' : '');
 }
 
-function updateRecommendFilterText(openGroups = new Set()){
-  if(!recommendFilterOptions){
+function updateRecommendFilterText(openGroup = ''){
+  if(!recommendFilterButtons){
     return;
   }
 
@@ -807,28 +821,30 @@ function updateRecommendFilterText(openGroups = new Set()){
   const levelValue = recommendState.level;
   const moodValue = recommendState.mood;
 
-  recommendFilterOptions.innerHTML = `
-    <div class="recommend-filter-card recommend-filter-card-v3">
+  recommendFilterButtons.innerHTML = `
       <div class="recommend-steps-row">
         <div class="recommend-step" data-filter-group="players">
           <button class="recommend-step-head${playerValue ? ' is-selected' : ''}" type="button" data-toggle-filter="players" aria-controls="recommendPlayers">
             인원 ▾
-            <small class="recommend-player-value">${playerTextMap[playerValue] || ''}</small>
+            <small class="recommend-filter-value">${playerTextMap[playerValue] || ''}</small>
           </button>
         </div>
         <div class="recommend-step" data-filter-group="level">
           <button class="recommend-step-head${levelValue ? ' is-selected' : ''}" type="button" data-toggle-filter="level" aria-controls="recommendLevel recommendDifficultyTools">
-            ${levelValue ? levelShortMap[levelValue] : '난이도'} ▾
-            <small class="recommend-level-status" hidden>헤비·하드코어 제외</small>
+            난이도 ▾
+            <small class="recommend-filter-value" id="recommendLevelValue"></small>
           </button>
         </div>
         <div class="recommend-step" data-filter-group="mood">
           <button class="recommend-step-head${moodValue ? ' is-selected' : ''}" type="button" data-toggle-filter="mood" aria-controls="recommendMood">
-            ${moodValue ? moodShortMap[moodValue] : '게임방식'} ▾
+            게임방식 ▾
+            <small class="recommend-filter-value">${moodShortMap[moodValue] || ''}</small>
           </button>
         </div>
       </div>
+  `;
 
+  recommendFilterOptions.innerHTML = `
       <div class="recommend-options-area" id="recommendPlayers" data-options-group="players">
         ${ ['group','5','6','7','8','9+'].includes(playerValue)
           ? `${renderInlineOption("players", "", "← 뒤로", playerValue)}
@@ -867,12 +883,9 @@ function updateRecommendFilterText(openGroups = new Set()){
         ${moodValue !== "team"   ? renderInlineOption("mood", "team",   "⚔️ 팀 대항전",         moodValue) : ""}
         ${renderInlineOption("mood", "", "상관없어요", moodValue)}
       </div>
-
-
-    </div>
   `;
-  syncRecommendWeightCapStatus();
-  setRecommendOpenFilters(openGroups);
+  syncRecommendDifficultyValue();
+  setRecommendOpenFilter(openGroup);
 }
 
 if(recommendFilter){
@@ -884,14 +897,8 @@ if(recommendFilter){
         event.target.closest('[data-toggle-filter]');
 
       if(toggleButton){
-        const group =
-          toggleButton.closest('.recommend-step');
-
-        if(group){
-          const wasOpen = group.classList.contains('is-open');
-          setRecommendOpenFilters(new Set(wasOpen ? [] : [group.dataset.filterGroup]));
-        }
-
+        const wasOpen = toggleButton.getAttribute('aria-expanded') === 'true';
+        setRecommendOpenFilter(wasOpen ? '' : toggleButton.dataset.toggleFilter);
         return;
       }
 
@@ -902,7 +909,7 @@ if(recommendFilter){
         weightCapBtn.setAttribute('aria-pressed', String(enabled));
         weightCapBtn.classList.toggle('is-on', enabled);
         weightCapBtn.classList.toggle('is-off', !enabled);
-        syncRecommendWeightCapStatus();
+        syncRecommendDifficultyValue();
         renderGameCards();
         return;
       }
@@ -915,33 +922,26 @@ if(recommendFilter){
       const type  = optionButton.dataset.inlineType;
       const value = optionButton.dataset.inlineValue || "";
 
-      // 재빌드 전 열린 step 저장
-      const openGroups = new Set();
-      recommendFilter.querySelectorAll('.recommend-step.is-open').forEach(s => {
-        openGroups.add(s.dataset.filterGroup);
-      });
-
-      // step 열림/닫힘 제어
-      if(type === 'players'){
-        const wasGroupMode = ['group','5','6','7','8','9+'].includes(recommendState.players);
-        if(value === 'group'){
-          openGroups.add('players');       // 단체 클릭 → 유지 (서브버튼 표시)
-        } else if(['5','6','7','8','9+'].includes(value)){
-          openGroups.delete('players');    // 서브버튼 선택 → 닫힘
-        } else if(value === '' && wasGroupMode){
-          openGroups.add('players');       // 뒤로 클릭 → 유지 (기본 버튼 복원)
-        } else {
-          openGroups.delete('players');    // 1인/2인/3인/4인/상관없음 → 닫힘
-        }
-      } else {
-        openGroups.delete(type);           // 난이도/게임방식 선택 → 닫힘
-      }
-
+      const wasGroupMode = ['group','5','6','7','8','9+'].includes(recommendState.players);
+      const keepPlayersOpen = type === 'players' && (value === 'group' || (!value && wasGroupMode));
       recommendState[type] = value;
-      updateRecommendFilterText(openGroups);
+      updateRecommendFilterText(keepPlayersOpen ? 'players' : '');
+      recommendFilterButtons.querySelector(`[data-toggle-filter="${type}"]`).focus({ preventScroll: true });
       renderGameCards();
     }
   );
+  recommendFilter.addEventListener('keydown', event => {
+    const expanded = recommendFilterButtons.querySelector('[aria-expanded="true"]');
+    if (event.key !== 'Escape' || !expanded) return;
+    event.stopPropagation();
+    setRecommendOpenFilter();
+    expanded.focus({ preventScroll: true });
+  });
+  document.addEventListener('click', event => {
+    if (!recommendFilterDropdown.hidden && !event.composedPath().includes(recommendFilter)) {
+      setRecommendOpenFilter();
+    }
+  });
 }
 
 
