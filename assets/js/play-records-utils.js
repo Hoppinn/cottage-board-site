@@ -1139,9 +1139,16 @@
         drag.owner = canScroll ? 'strip' : 'card';
         if (canScroll) strip.classList.add('is-dragging');
         drag.scrollLeft = scrollLeft;
+        drag.lastX = event.clientX;
+        drag.lastTime = event.timeStamp;
+        drag.velocity = 0;
         root.setPointerCapture(event.pointerId);
       }
       if (drag.owner === 'strip') {
+        const elapsed = event.timeStamp - drag.lastTime;
+        if (elapsed > 0) drag.velocity = (event.clientX - drag.lastX) / elapsed;
+        drag.lastX = event.clientX;
+        drag.lastTime = event.timeStamp;
         drag.strip.scrollLeft = drag.scrollLeft - dx;
         return;
       }
@@ -1160,12 +1167,15 @@
 
     const endDrag = event => {
       if (!drag || drag.id !== event.pointerId) return;
-      const { card, owner, strip, x, time } = drag;
+      const { card, owner, strip, x, time, velocity, lastTime } = drag;
       drag = null;
       if (!owner) return;
       suppressClick = true;
       if (owner === 'strip') {
         strip.classList.remove('is-dragging');
+        if (event.type === 'pointerup' && event.timeStamp - lastTime < 100 && Math.abs(velocity) > 0.1) {
+          strip.scrollTo({ left: strip.scrollLeft - velocity * 220, behavior: motion.matches ? 'instant' : 'smooth' });
+        }
         return;
       }
       const dx = event.clientX - x;

@@ -10557,9 +10557,22 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
 .pr-view-options{display:flex;gap:8px;margin-bottom:12px;}
 .pr-view-options .pr-auto-advance,.pr-my-records{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;margin:0;padding:6px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--green);font:inherit;font-size:12px;font-weight:600;cursor:pointer;}
-.pr-my-records-state{font-size:11px;color:var(--text-info);}
+.pr-my-records-state{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text-info);}
+.pr-my-records-state::before{content:"";display:block;width:30px;height:16px;border-radius:999px;background:radial-gradient(circle at 8px center,#fff 5px,transparent 6px),#817668;}
+.pr-my-records[aria-checked="true"] .pr-my-records-state{color:var(--green);}
+.pr-my-records[aria-checked="true"] .pr-my-records-state::before{background:radial-gradient(circle at 22px center,#fff 5px,transparent 6px),var(--green);}
+.pr-view-options .pr-auto-advance > span:first-child,.pr-my-records > span:first-child{white-space:nowrap;font-size:clamp(10px,3vw,12px);}
+.pr-my-records:focus-visible{outline:2px solid var(--green);outline-offset:2px;}
 
 .pr-view-options .pr-auto-advance[hidden]{display:none;}
 .sheet-my-record-item > .pr-rec-review{flex-basis:100%;width:100%;box-sizing:border-box;}
 .sheet-my-record-item > .sheet-play-record-photos{flex-basis:100%;width:100%;}
 .sheet-social-group > .sheet-comments-area{border-top:1px solid var(--line-soft);margin-top:14px;padding-top:12px;}
+
+.sheet-play-box .sheet-my-record-item{background:var(--card-bg);border-color:var(--line);border-radius:12px;padding:0;gap:0;}
+.sheet-my-record-item .sheet-record-info{padding:10px 14px 8px;min-width:0;}
+.sheet-my-record-item .sheet-record-nickname{font-weight:700;color:var(--green);}
+.sheet-my-record-item .sheet-play-record-actions{padding:10px 12px 0;}
+.sheet-my-record-item > .pr-rec-review{margin:8px 14px 4px;width:calc(100% - 28px);flex-basis:calc(100% - 28px);}
+.sheet-my-record-item > .sheet-play-record-photos{padding:0 14px 12px;box-sizing:border-box;}
+.sheet-my-record-item > .sheet-rec-more-actions{margin:0 14px 8px;}
