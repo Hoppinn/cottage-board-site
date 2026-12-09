@@ -1139,7 +1139,9 @@
       };
       const updateStrips = () => scrollOwner.querySelectorAll(stripSelector).forEach(updateStrip);
       const observer = new MutationObserver(updateStrips);
-      observer.observe(scrollOwner, { childList: true, subtree: true });
+      observer.observe(scrollOwner, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'],
+      });
       const resize = new ResizeObserver(updateStrips);
       resize.observe(scrollOwner);
       events.signal.addEventListener('abort', () => {
@@ -1191,7 +1193,7 @@
       const directStrip = event.target.closest(stripSelector);
       drag = {
         card, id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
-        nativeStrip: !!(sheetControls && directStrip),
+        nativeStrip: !!(sheetControls && directStrip?.dataset.horizontalPan),
         strip: directStrip ||
           event.target.closest('.sheet-preview-section, .sheet-same-designer')?.querySelector(stripSelector),
         owner: null,
