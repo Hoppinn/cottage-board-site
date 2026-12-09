@@ -545,8 +545,8 @@ async function verifyRecommendationSheets(context) {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
 
-  const catalogLink = page.getByRole('link', { name: '전체 게임 페이지로 이동', exact: true });
-  assert.equal(await catalogLink.locator('#recommendCatalogHint').innerText(), '안 해본·궁금한 게임 필터');
+  const catalogLink = page.getByRole('link', { name: '전체 게임 페이지로', exact: true });
+  assert.equal(await catalogLink.locator('#recommendCatalogHint').innerText(), '안 해본 게임 필터');
   const catalogUrl = new URL(await catalogLink.getAttribute('href'), origin);
   assert.equal(catalogUrl.pathname, '/pages/game/owned-games.html');
   assert.equal(catalogUrl.search, '');
