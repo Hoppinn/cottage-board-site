@@ -5,7 +5,7 @@
 //            window.initTagInput / window.buildPhotoItemAdder / window.revokePhotoGridBlobs
 //            window.getGameKeyById / window.renderCrossBackLink / window.normalizeNick
 //            window.buildRecordCaption / window.copyCaption / window.trackMoreMenu
-//            window.buildPlayPeopleHtml
+//            window.buildPlayPeopleHtml / window.bindPlayRecordPeople
 
 (function () {
   function _escAttr(s) {
@@ -31,6 +31,27 @@
     }
     return gameKeysByBggId.get(String(gameId)) ?? null;
   }
+
+  function openRecordGameInfo(gameId, gameKeys = []) {
+    if (!gameId) return;
+    window.ensureGameSheet?.();
+    window.openGameSheet?.(getGameKeyById(gameId) || gameId, false, null, false, { gameKeys });
+  }
+
+  function openRecordGameDetail(gameId) {
+    if (!gameId) return;
+    window.ensureGameSheet?.();
+    window.openGameRecordSheet?.(getGameKeyById(gameId) || gameId);
+  }
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('button[data-record-game-info]');
+    if (!button) return;
+    const list = button.closest('[data-record-game-list]');
+    const gameKeys = list ? [...new Set(Array.from(list.querySelectorAll('[data-record-game-info]'), item =>
+      getGameKeyById(item.dataset.recordGameInfo) || item.dataset.recordGameInfo).filter(Boolean))] : [];
+    openRecordGameInfo(button.dataset.recordGameInfo, gameKeys);
+  });
 
   function parsePhotoUrls(raw) {
     if (!raw) return [];
@@ -113,13 +134,30 @@
       return true;
     });
     const person = (nickname, userId, isAuthor) => {
-      const identity = userId ? ` data-identity-user-id="${_escAttr(userId)}" data-identity-icon-variant="participant"` : '';
-      return `<span class="pr-rec-tag pr-tag-who pr-rec-recorder${isAuthor ? ' pr-tag-who-first' : ''}" data-nick="${_escAttr(nickname)}"${identity}>${esc(nickname)}</span>`;
+      const resolvedId = userId || opts.interactiveNames?.get(window.normalizeNick(nickname));
+      const identity = resolvedId ? ` data-identity-user-id="${_escAttr(resolvedId)}" data-identity-icon-variant="participant"` : '';
+      const tag = opts.interactiveNames && resolvedId ? 'button' : 'span';
+      const action = tag === 'button' ? ` type="button" aria-haspopup="dialog" aria-label="${_escAttr(nickname)}"` : '';
+      return `<${tag}${action} class="pr-rec-tag pr-tag-who pr-rec-recorder${isAuthor ? ' pr-tag-who-first' : ''}" data-nick="${_escAttr(nickname)}"${identity}>${esc(nickname)}</${tag}>`;
     };
     return [
       authorNickname ? person(authorNickname, authorUserId, true) : '',
       ...names.map(nickname => person(nickname, '', false)),
     ].filter(Boolean).join('');
+  }
+
+  function bindPlayRecordPeople(root, nickUserMap, openProfile = userId => window.openOtherProfileSheet?.(userId)) {
+    root.querySelectorAll('.pr-tag-who[data-nick]').forEach(host => {
+      const userId = host.dataset.identityUserId || nickUserMap.get(window.normalizeNick(host.dataset.nick));
+      if (!userId) return;
+      host.dataset.identityUserId = String(userId);
+      host.dataset.identityIconVariant = 'participant';
+      host.style.cursor = 'pointer';
+      host.addEventListener('click', event => {
+        event.stopPropagation();
+        openProfile(userId);
+      });
+    });
   }
 
   // 플레이기록 점수 표시의 기존 게시판 규칙을 공용화한다. 숫자로만 이뤄진 여러 점수는
@@ -138,7 +176,7 @@
   // 기록 허브·동호회 기록이 공유. 한 기록의 사진만 띄우므로 게임·소유권이 전 장에 동일 →
   // gameThumbs/gameKeys는 같은 값으로 채운다.
   // 필요 DOM: wrap[data-urls] · row[data-id][data-record] (record에 gameId·mine 포함)
-  // opts: { buildCaption?: (rec) => string, onAfterDelete?: (recId, newPhotoUrl) => void }
+  // opts: { buildCaption?: (rec) => string, onAfterDelete?: (recId, newPhotoUrl) => void, gameInfo?: boolean }
   function openRecordLightbox(wrap, row, startIdx, opts) {
     let urls = [];
     try { urls = JSON.parse(wrap?.dataset.urls || '[]'); } catch (e) { console.error('[openRecordLightbox] urls 파싱', e); }
@@ -153,7 +191,7 @@
       caption: opts?.buildCaption?.(rec) || '',
       gameThumbs: urls.map(() => thumb),
       gameKeys: urls.map(() => gameKey),
-      onGameClick: key => { if (!key) return; window.ensureGameSheet?.(); window.openGameRecordSheet?.(key); },
+      onGameClick: opts?.gameInfo ? openRecordGameInfo : openRecordGameDetail,
     };
 
     // deletable을 생략하면 openLightbox가 '전부 삭제 가능'으로 처리하므로,
@@ -198,6 +236,17 @@
 
     const cap = (opts?.captions || opts?.caption) ? document.createElement('div') : null;
     if (cap) cap.className = 'pr-lightbox-caption';
+    const recordLink = cap && opts?.showRecordLink ? document.createElement('button') : null;
+    if (recordLink) {
+      recordLink.type = 'button';
+      recordLink.className = 'pr-lightbox-record';
+      recordLink.setAttribute('aria-haspopup', 'dialog');
+      recordLink.addEventListener('click', () => {
+        closeLb();
+        openRecordGameDetail(opts.gameKeys[cur]);
+      });
+      cap.append(recordLink);
+    }
 
     const delBtn = opts?.onDelete ? document.createElement('button') : null;
     if (delBtn) {
@@ -206,17 +255,22 @@
       delBtn.textContent = '삭제';
     }
 
-    // 좌하단 게임 썸네일 (사진별 해당 게임 표지) — 클릭 시 opts.onGameClick(gameKey)
-    const gameThumb = opts?.gameThumbs ? document.createElement('img') : null;
+    // 좌하단 게임 썸네일은 기본으로 게임정보를 연다. 기록 행 라이트박스는 기존 기록 진입을 유지한다.
+    const gameThumb = opts?.gameThumbs ? document.createElement('button') : null;
+    const gameThumbImage = gameThumb ? document.createElement('img') : null;
     if (gameThumb) {
+      gameThumb.type = 'button';
       gameThumb.className = 'pr-lightbox-game-thumb';
-      gameThumb.alt = '';
-      gameThumb.addEventListener('click', e => {
-        e.stopPropagation();
+      gameThumb.setAttribute('aria-label', opts.onGameClick === openRecordGameDetail ? '게임 기록 열기' : '게임 정보 열기');
+      gameThumb.setAttribute('aria-haspopup', 'dialog');
+      gameThumbImage.alt = '';
+      gameThumb.append(gameThumbImage);
+      gameThumb.addEventListener('click', () => {
         const key = opts.gameKeys ? opts.gameKeys[cur] : null;
         if (!key) return;
         closeLb();
-        opts.onGameClick?.(key);
+        const openGame = opts.onGameClick || openRecordGameInfo;
+        openGame(key);
       });
     }
 
@@ -229,7 +283,8 @@
       counter.textContent = multi ? `${cur + 1} / ${urls.length}` : '';
       if (cap) {
         const text = opts.captions ? (opts.captions[cur] || '') : (opts.caption || '');
-        cap.innerHTML = text;
+        (recordLink || cap).innerHTML = text;
+        if (recordLink) recordLink.disabled = !opts.gameKeys?.[cur];
       }
       if (delBtn) {
         const canDel = !opts.deletable || opts.deletable[cur];
@@ -237,7 +292,7 @@
       }
       if (gameThumb) {
         const turl = opts.gameThumbs[cur];
-        if (turl) { gameThumb.src = turl; gameThumb.style.display = ''; }
+        if (turl) { gameThumbImage.src = turl; gameThumb.style.display = ''; }
         else gameThumb.style.display = 'none';
       }
     }
@@ -1326,6 +1381,7 @@
   window.escAttr = _escAttr;   // 속성값 이스케이프(& 와 ")는 escH가 안 해준다
   window.buildRecordCaption = buildRecordCaption;
   window.buildPlayPeopleHtml = buildPlayPeopleHtml;
+  window.bindPlayRecordPeople = bindPlayRecordPeople;
   window.formatPlayScore = formatPlayScore;
   window.copyCaption = copyCaption;
   window.trackMoreMenu = trackMoreMenu;

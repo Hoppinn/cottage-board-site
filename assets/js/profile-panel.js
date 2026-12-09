@@ -388,15 +388,22 @@ const CottageProfilePanel = (() => {
   const openActivityList = html => html.replace('class="profile-activity-list is-collapsed"', 'class="profile-activity-list"');
   const emptyActivityList = msg => `<ul class="profile-activity-list"><li class="profile-gamelist-empty">${msg}</li></ul>`;
 
-  function _getGameThumbKey(gameId) {
-    if (!gameId || !window.gameData) return null;
-    if (window.gameData[gameId]) return gameId;
-    const entry = Object.entries(window.gameData).find(([, g]) => String(g.bgg?.id) === String(gameId));
-    return entry ? entry[0] : null;
-  }
-
-  function createRecordBoard({ stats, photoCount, readOnly, getGameName, getGameKeyById, openFrame }) {
+  function createRecordBoard({ stats, photoCount, readOnly, getGameName, openFrame }) {
     const _boardPlayDate = window.CottageDB.playRecordSortDate;
+    function buildRecordGameLinks(gameId, isReview = false) {
+      const name = escH(getGameName(gameId));
+      const key = window.getGameKeyById?.(gameId);
+      const thumb = window.gameData?.[key]?.images?.thumbnail;
+      const image = `<img class="profile-record-thumb${isReview ? ' profile-record-thumb--review' : ''}${thumb ? '' : ' profile-record-thumb--placeholder'}" src="${escH(thumb || '/assets/images/main/hero.png')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
+      if (!gameId) return image + name;
+      const action = `type="button" data-record-game-info="${escH(gameId)}" aria-haspopup="dialog"`;
+      return `<button class="record-game-thumb-link" ${action} aria-label="${name} 게임 정보 열기">${image}</button><button class="profile-game-link${isReview ? '' : ' profile-game-link--light'}" ${action}>${name}</button>`;
+    }
+    function buildRecordAction(gameId, recordId, commentId) {
+      const label = escH(getGameName(gameId));
+      const destination = recordId ? `data-play-id="${escH(recordId)}"` : `data-comment-id="${escH(commentId)}" data-game-id="${escH(gameId)}"`;
+      return `<button type="button" data-open-play-record ${destination} aria-haspopup="dialog" aria-label="${label} ${recordId ? '플레이 기록' : '게임평'} 열기"></button>`;
+    }
     // game_id별 날짜순 누적 플레이 순서 계산 (표시용)
     const _playOrderMap = new Map();
     {
@@ -426,10 +433,7 @@ const CottageProfilePanel = (() => {
         const isFirst = gi === 0;
         const dateHtml = isFirst && dateKey ? `<span class="profile-play-date">${window.formatPlayDateLabel(dateKey)}</span>` : '';
         const sepHtml = (isFirst && newGroup) ? '<li class="profile-date-group-sep" aria-hidden="true"></li>' : '';
-        const _thumbKey = _getGameThumbKey(r.game_id);
-        const _thumbUrl = _thumbKey ? window.gameData[_thumbKey]?.images?.thumbnail : null;
-        const _thumbHtml = `<img class="profile-record-thumb${_thumbUrl ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_thumbUrl || '/assets/images/main/hero.png')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
-        const itemHtml = `${sepHtml}<li class="profile-activity-item" data-game-id="${escH(String(r.game_id || ''))}">${_thumbHtml}<button class="profile-game-link profile-game-link--light" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}${dateHtml}</li>`;
+        const itemHtml = `${sepHtml}<li class="profile-activity-item" data-profile-record>${buildRecordAction(r.game_id, r.id)}${buildRecordGameLinks(r.game_id)}${pLabel}${dateHtml}</li>`;
         if (_playVisCnt < 3) { _playVisHtml += itemHtml; _playVisCnt++; }
         else _playHidHtml += itemHtml;
       }
@@ -445,7 +449,7 @@ const CottageProfilePanel = (() => {
     // game_comments도 게임평 섹션에 통합 (game_key = 한글명 또는 BGG ID 모두 getGameName으로 처리)
     const _commentsAsReviews = stats.comments.map(c => ({
       _isComment: true, game_id: c.game_key, review_text: c.comment_text,
-      played_at: c.played_at, created_at: c.created_at,
+      played_at: c.played_at, created_at: c.created_at, record_id: c.record_id, comment_id: c.id,
     }));
     const _allReviews = [..._playsWithReview, ..._commentsAsReviews].sort((a, b) =>
       _boardPlayDate(b).localeCompare(_boardPlayDate(a)) || (b.created_at || '').localeCompare(a.created_at || '')
@@ -453,10 +457,8 @@ const CottageProfilePanel = (() => {
     const reviewListHtml = buildActivityList(_allReviews, r => {
       const pn = r._isComment ? 0 : _playOrderMap.get(r.id);
       const pLabel = pn >= 2 ? ` <span class="pr-play-order">(${pn}번째 플레이)</span>` : '';
-      const _thumbKey = _getGameThumbKey(r.game_id);
-      const _thumbUrl = _thumbKey ? window.gameData[_thumbKey]?.images?.thumbnail : null;
-      const _thumbHtml = `<img class="profile-record-thumb profile-record-thumb--review${_thumbUrl ? '' : ' profile-record-thumb--placeholder'}" src="${escH(_thumbUrl || '/assets/images/main/hero.png')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/assets/images/main/hero.png'">`;
-      return `<li class="profile-activity-item profile-activity-item--review" data-game-id="${escH(String(r.game_id || ''))}"><div class="profile-review-header"><span class="profile-review-left">${_thumbHtml}<button class="profile-game-link" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}</span><span class="profile-review-date">${window.formatPlayDateLabel(r.played_at || r.created_at)}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
+      const action = buildRecordAction(r.game_id, r._isComment ? r.record_id : r.id, r.comment_id);
+      return `<li class="profile-activity-item profile-activity-item--review" data-profile-record>${action}<div class="profile-review-header"><span class="profile-review-left">${buildRecordGameLinks(r.game_id, true)}${pLabel}</span><span class="profile-review-date">${window.formatPlayDateLabel(r.played_at || r.created_at)}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
     }, 1);
 
     // 기록 보드: 플레이기록/사진/게임평 3섹션 토글 (항상 표시, 기본 열림)
@@ -474,7 +476,7 @@ const CottageProfilePanel = (() => {
       ? `<ul class="profile-activity-list"><li style="display:block;padding:4px 0"><div class="record-photo-grid">${_allPhotoData.map((d, i) => `<img class="record-photo-thumb${i >= _PHOTO_SHOW ? ' record-photo-hidden' : ''}"${i >= _PHOTO_SHOW ? ' data-profile-section-more' : ''} src="${escH(d.url)}" alt="" data-photo-idx="${i}">`).join('')}</div></li></ul>`
       : emptyActivityList('아직 사진이 없어요');
     let _recordInnerHtml = `
-      <div class="profile-activity-group profile-activity-group--plays">
+      <div class="profile-activity-group profile-activity-group--plays" data-record-game-list>
         <div class="profile-activity-header">🎲 플레이 기록 <span class="profile-activity-count">${stats.plays.length}건</span></div>
         ${stats.plays.length ? openActivityList(playListHtml) : emptyActivityList('아직 플레이 기록이 없어요')}
       </div>
@@ -507,26 +509,26 @@ const CottageProfilePanel = (() => {
         });
       });
       bindActivityTogglesAndMore(subBody);
+      subBody.querySelectorAll('[data-profile-record]').forEach(row => {
+        const action = row.querySelector('[data-open-play-record]');
+        row.addEventListener('click', event => {
+          if (event.target.closest('button, a') && event.target !== action) return;
+          if (event.detail && window.getSelection()?.toString()) return;
+          const { playId, commentId, gameId } = action.dataset;
+          if (playId) {
+            const params = new URLSearchParams({ embed: '1', record: playId, align: 'home' });
+            if (!readOnly && row.closest('.profile-activity-group--plays')) params.set('myRecords', '1');
+            openFrame({ src: '/pages/game/game-reviews.html?' + params, title: '플레이 기록', source: action });
+          } else if (gameId && commentId) {
+            const gameKey = window.getGameKeyById?.(gameId) || gameId;
+            window.ensureGameSheet?.();
+            window.openGameRecordSheet?.(gameKey, { commentId });
+          }
+        });
+      });
       // 게임평 텍스트: 2줄로 자르고 항목별 "더보기"를 붙이던 방식은 2026-07-30 제거 —
       // 대부분 짧은 글인데 거의 매 항목마다 잘려서 "더보기"가 반복되니 오히려 산만하고,
       // 텍스트와 떨어진 줄에 떠서 어느 리뷰 것인지도 헷갈렸다(사용자 지적). 그냥 전문 표시.
-      // 게임명 + 썸네일 클릭 → 플레이 기록 페이지와 같은 공통 game identity resolver를 거친 기록 시트
-      subBody.querySelectorAll('.profile-activity-item[data-game-id]').forEach(li => {
-        const gameId = li.dataset.gameId;
-        if (!gameId) return;
-        const openSheet = () => {
-          // gameData에 없는 비보유 게임도 기록 페이지는 raw game_id로 연다.
-          // 플레이 기록 게시판과 같은 "해결된 key 또는 원본 ID" 계약이다.
-          const key = window.getGameKeyById?.(gameId) || gameId;
-          if (!key) return;
-          window.ensureGameSheet?.();
-          const playItems = [...subBody.querySelectorAll('.profile-activity-group--plays .profile-activity-item[data-game-id]')];
-          const gameKeys = [...new Set(playItems.map(item => window.getGameKeyById?.(item.dataset.gameId) || item.dataset.gameId).filter(Boolean))];
-          window.openGameRecordSheet?.(key, { gameKeys: li.closest('.profile-activity-group--plays') ? gameKeys : [] });
-        };
-        li.querySelector('.profile-game-link')?.addEventListener('click', openSheet);
-        li.querySelector('.profile-record-thumb, .profile-record-thumb-empty')?.addEventListener('click', openSheet);
-      });
       // 사진 클릭 → 라이트박스 (캡션+삭제 포함)
       if (window.openLightbox && _allPhotoData.length) {
         const _myId = String(window.getKakaoUser?.()?.id || '');
@@ -544,14 +546,13 @@ const CottageProfilePanel = (() => {
         const _photoUrls = _allPhotoData.map(d => d.url);
         const _photoCaptions = _allPhotoData.map(_buildPhotoCaption);
         const _deletable = _allPhotoData.map(d => !!(_myId && d.user_id && String(d.user_id) === _myId));
-        // 라이트박스 좌하단 게임 썸네일 — 사진별 해당 게임 표지 + 클릭 시 게임 기록 시트
-        const _photoGameKeys = _allPhotoData.map(d => d.game_id ? getGameKeyById(d.game_id) : null);
+        const _photoGameKeys = _allPhotoData.map(d => window.getGameKeyById?.(d.game_id) || d.game_id);
         const _photoGameThumbs = _photoGameKeys.map(k => k ? (window.gameData?.[k]?.images?.thumbnail || null) : null);
         const _lbOpts = {
           captions: _photoCaptions,
           gameThumbs: _photoGameThumbs,
           gameKeys: _photoGameKeys,
-          onGameClick: key => { if (!key) return; window.ensureGameSheet?.(); window.openGameRecordSheet?.(key); },
+          showRecordLink: true,
         };
         if (_deletable.some(Boolean)) {
           _lbOpts.deletable = _deletable;
