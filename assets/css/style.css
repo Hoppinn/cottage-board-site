@@ -1813,10 +1813,17 @@ body.recommend-page main{
   color:#3a2010;
 }
 .course-change-button small{
+  margin-inline-start:7px;
   font-size:11px;
   font-weight:400;
+  white-space:nowrap;
 }
-.course-change-button::after{ content:"▾" / ""; }
+.course-change-button::after{ content:none; }
+.course-change-button small::after{
+  content:"▾" / "";
+  margin-inline-start:2px;
+  color:var(--green);
+}
 
 /* 코스 리스트 — 책자 순서를 그대로 세로로, 가로형 카드 */
 .course-list{
