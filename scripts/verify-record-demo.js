@@ -557,24 +557,21 @@ async function verifyRecommendationSheets(context) {
     (await courseBox(courseChips.last())).y + initialCourseBox.height);
   const courseNames = await courseChips.allTextContents();
   assert.equal(courseNames.length, 6);
-  await courseChips.first().click();
   const course = page.locator('#courseList [data-game]');
-  const firstCourseBox = await courseBox(course.first());
-  assert.deepEqual(await courseBox(changeCourse), initialCourseBox);
-  await changeCourse.click();
-  assert.equal(await changeCourse.getAttribute('aria-expanded'), 'true');
-  assert.ok(await courseGrid.isVisible());
-  assert.deepEqual(await courseBox(course.first()), firstCourseBox);
-  await changeCourse.press('Escape');
-  await courseGrid.waitFor({ state: 'hidden' });
   for (const [index, name] of courseNames.entries()) {
-    await changeCourse.click();
     await courseChips.nth(index).click();
     assert.equal(await changeCourse.textContent(), `${name} 변경`);
     assert.deepEqual(await courseBox(changeCourse), initialCourseBox);
     assert.ok(!(await courseGrid.isVisible()));
+    await course.first().waitFor();
+    await changeCourse.click();
+    await courseGrid.waitFor();
+    assert.ok(!(await changeCourse.isVisible()));
+    assert.equal(await course.count(), 0);
+    assert.ok(await page.locator('#courseChipCaption').isVisible());
+    assert.deepEqual(await courseChips.allTextContents(), courseNames);
+    assert.deepEqual(await courseBox(courseChips.first()), initialCourseBox);
   }
-  await changeCourse.click();
   await courseChips.first().click();
   const courseKeys = await keysOf(course);
   assert.ok(courseKeys.length > 1);

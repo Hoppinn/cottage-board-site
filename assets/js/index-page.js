@@ -406,7 +406,6 @@ window.testBoardBackdrop = function (mode) {
 
 function switchRecTab(tabName){
   if (tabName !== 'filter' && recommendFilter) setRecommendOpenFilter();
-  if (tabName !== 'course' && _selectedCourseId) setCoursePickerOpen(false);
   document.querySelectorAll('.rec-tab-btn').forEach(btn=>{
     const active = btn.dataset.recTab === tabName;
     btn.classList.toggle('is-active', active);
@@ -591,9 +590,11 @@ window.addEventListener('resize', () => {
   if(document.querySelector('.course-flow-arrow')) positionCourseFlowArrows();
 });
 
-const coursePicker = document.getElementById('coursePicker');
+const coursePickerRow = document.getElementById('coursePickerRow');
 const courseChipGrid = document.getElementById('courseChipGrid');
 const courseChangeButton = document.getElementById('courseChangeButton');
+const courseCaption = document.getElementById('courseChipCaption');
+const courseListHint = document.getElementById('courseListHint');
 
 function renderCourseChips(){
   if(!courseChipGrid || !window.BOOKLET_COURSES) return;
@@ -602,54 +603,44 @@ function renderCourseChips(){
     .join('');
 }
 
-function setCoursePickerOpen(open) {
-  courseChipGrid.hidden = !open;
-  courseChangeButton.setAttribute('aria-expanded', String(open));
-}
-
 function selectCourse(courseId){
   const course = window.BOOKLET_COURSES?.find(c => c.id === courseId);
   if(!course) return;
 
-  const changed = _selectedCourseId !== courseId;
   _selectedCourseId = courseId;
-  coursePicker.classList.add('has-selection');
-  document.getElementById('coursePickerRow').hidden = false;
+  coursePickerRow.hidden = false;
   courseChangeButton.textContent = `${course.name} 변경`;
-  courseChipGrid.querySelectorAll('[data-course]').forEach(chip => {
-    if (chip.dataset.course === courseId) chip.setAttribute('aria-current', 'true');
-    else chip.removeAttribute('aria-current');
-  });
-  setCoursePickerOpen(false);
-  document.getElementById('courseChipCaption').hidden = true;
-  document.getElementById('courseListHint')?.classList.remove('is-hidden');
+  courseChipGrid.hidden = true;
+  courseCaption.hidden = true;
+  courseListHint.classList.remove('is-hidden');
   courseChangeButton.focus({ preventScroll: true });
 
-  if (changed) renderCourseList(course);
+  renderCourseList(course);
   window.CottageDB?.trackEvent('home_recommend_course_select', { course: courseId });
 }
 
-if(coursePicker){
+if(courseChipGrid){
   courseChipGrid.addEventListener('click', (event)=>{
     const chip = event.target.closest('[data-course]');
     if(!chip) return;
     selectCourse(chip.dataset.course);
   });
-  courseChangeButton.addEventListener('click', () => setCoursePickerOpen(courseChipGrid.hidden));
-  coursePicker.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !_selectedCourseId || courseChipGrid.hidden) return;
-    event.stopPropagation();
-    setCoursePickerOpen(false);
-    courseChangeButton.focus({ preventScroll: true });
-  });
-  document.addEventListener('click', event => {
-    if (_selectedCourseId && !courseChipGrid.hidden && !coursePicker.contains(event.target)) {
-      setCoursePickerOpen(false);
-    }
-  });
 }
 
 const courseListEl = document.getElementById('courseList');
+if(courseChangeButton){
+  courseChangeButton.addEventListener('click', () => {
+    const selectedChip = courseChipGrid.querySelector(`[data-course="${_selectedCourseId}"]`);
+    _selectedCourseId = null;
+    coursePickerRow.hidden = true;
+    courseChipGrid.hidden = false;
+    courseCaption.hidden = false;
+    courseListHint.classList.add('is-hidden');
+    courseListEl.replaceChildren();
+    selectedChip?.focus({ preventScroll: true });
+  });
+}
+
 if(courseListEl){
   courseListEl.addEventListener('click', (event)=>{
     const card = event.target.closest('[data-game]');
