@@ -1097,6 +1097,13 @@ async function main() {
       ['sheetPlayWidget', 'sheetPhotosCount', 'sheetCommentsCount']);
     const recordsSection = sections.locator('[id^=sheetPlayWidget]');
     assert.match(await recordsSection.innerText(), /다른 전략/);
+    assert.ok(await recordsSection.locator('.sheet-my-record-item').first().evaluate(card => {
+      const photo = card.querySelector('.sheet-play-record-photos .pr-rec-photo-wrap');
+      const review = card.querySelector('.pr-rec-review');
+      return photo && review && photo.getBoundingClientRect().left === review.getBoundingClientRect().left &&
+        Boolean(photo.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        getComputedStyle(card).backgroundColor === getComputedStyle(card.closest('.sheet-play-box')).backgroundColor;
+    }));
     const photoButton = sections.getByRole('button', { name: '📷 남기기', exact: true });
     const photoPicker = sections.getByRole('group', { name: '사진을 남길 기록 선택' });
     const photoModal = page.getByRole('dialog', { name: '사진 남기기' });

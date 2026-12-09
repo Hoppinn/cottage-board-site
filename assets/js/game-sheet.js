@@ -3151,13 +3151,14 @@ async function initPlayWidget(gameKey) {
   if (allRecords.length) {
     const items = allRecords.map(record => {
       const photos = window.buildPhotoHtml(window.parsePhotoUrls(record.photo_url), String(record.id), false);
-      const reviews = [
-        record.review_text ? { nickname: record.nickname, user_id: record.user_id, text: record.review_text } : null,
-        ...comments.filter(comment => String(comment.record_id) === String(record.id)).map(comment => ({
-          nickname: comment.nickname, user_id: comment.user_id, text: comment.comment_text,
-        })),
-      ].filter(Boolean).map(review => `<p class="pr-rec-review">${review.nickname ? `<span class="pr-rec-reviewer"${review.user_id ? ` data-user-id="${window.escAttr(review.user_id)}" data-identity-user-id="${window.escAttr(review.user_id)}"` : ''}>${window.escH(review.nickname)}</span> ` : ''}${window.escH(review.text)}</p>`).join('');
-      return renderRecord(record, reviews + (photos ? `<div class="sheet-play-record-photos" data-photo-record-id="${window.escAttr(record.id)}">${photos}</div>` : ''));
+      const photoSection = photos
+        ? `<div class="sheet-play-record-photos" data-photo-record-id="${window.escAttr(record.id)}">${photos}</div>`
+        : '';
+      const linkedReviews = comments
+        .filter(comment => String(comment.record_id) === String(record.id))
+        .map(comment => window.buildPlayRecordReviewHtml(comment, { recordId: record.id }))
+        .join('');
+      return renderRecord(record, photoSection + window.buildPlayRecordReviewHtml(record) + linkedReviews);
     });
     const [firstItem, ...rest] = items;
     const restItems = rest.join('');
