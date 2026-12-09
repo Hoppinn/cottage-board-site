@@ -8909,6 +8909,19 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
 /* photo thumbnails in record row */
 .pr-rec-photo-wrap { display: flex; flex-wrap: nowrap; gap: 8px; margin-top: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; min-width: 0; max-width: 100%; }
+.sheet-info-photos { margin: 10px 0 12px; }
+.sheet-info-photos .pr-rec-photo-wrap { margin: 0; scrollbar-width: thin; }
+.sheet-info-photo-button {
+  flex: 0 0 min(76%, 260px);
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  background: var(--paper);
+  cursor: pointer;
+}
+.sheet-info-photo-button:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.sheet-info-photo-button .pr-rec-photo { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
 .pr-rec-photo-item { position: relative; flex-shrink: 0; }
 .pr-rec-photo { height: 80px; width: auto; border-radius: 6px; display: block; cursor: pointer; }
 .pr-rec-photo.is-photo-unavailable { width: 106px; background: var(--bg); color: transparent; }

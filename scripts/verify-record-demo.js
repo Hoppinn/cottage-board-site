@@ -473,11 +473,16 @@ async function verifyNavigation(context) {
   await recordsBoardPage.reload();
   await recordsBoardPage.evaluate(() => window.openGameSheet('페야의늪'));
   const dateWithWeekday = /^26\.\d{2}\.\d{2}\([일월화수목금토]\)$/;
-  for (const section of ['sheetCommentsPreview', 'sheetPhotoPreview', 'sheetPlayPreview']) {
+  for (const section of ['sheetCommentsPreview', 'sheetPlayPreview']) {
     const dates = recordsBoardPage.locator(`[id^="${section}-"] .sheet-comment-date`);
     await dates.first().waitFor();
     assert.ok((await dates.allTextContents()).every(text => dateWithWeekday.test(text)));
   }
+  await recordsBoardPage.locator('.sheet-info-photos button')
+    .filter({ has: recordsBoardPage.locator('img[src$="heavy_strategy.webp"]') }).press('Enter');
+  const photoCaption = recordsBoardPage.locator('.pr-lightbox-caption');
+  await photoCaption.waitFor();
+  assert.match(await photoCaption.textContent(), /26\.12\.07\(월\)/);
   await recordsBoardPage.close();
 }
 
@@ -791,23 +796,36 @@ async function verifyRecommendationSheets(context) {
   assert.ok(await next.isEnabled());
   assert.deepEqual(await sheet.locator('.sheet-records-group .sheet-preview-label').evaluateAll(labels =>
     labels.map(label => label.id.split('-')[0])),
-  ['sheetPreviewPhotoLabel', 'sheetPreviewCommentLabel', 'sheetPreviewPlayLabel']);
-  const sections = sheet.locator('.sheet-same-designer, .sheet-records-group .sheet-preview-section');
+  ['sheetPreviewCommentLabel', 'sheetPreviewPlayLabel']);
+  const photoPreview = sheet.locator('.sheet-info-photos');
+  await photoPreview.waitFor();
+  assert.equal((await photoPreview.innerText()).trim(), '');
+  assert.ok(await photoPreview.evaluate(el => {
+    const strip = el.firstElementChild;
+    const nextPhoto = strip.children[1]?.getBoundingClientRect();
+    const stripBounds = strip.getBoundingClientRect();
+    return el.previousElementSibling?.classList.contains('sheet-summary') &&
+      nextPhoto && nextPhoto.left < stripBounds.right && nextPhoto.right > stripBounds.right;
+  }));
+  const sections = sheet.locator('.sheet-same-designer, .sheet-info-photos, .sheet-records-group .sheet-preview-section');
   for (const section of await sections.all()) {
     const strip = section.locator('.sheet-play-scroll, .pr-rec-photo-wrap, .sheet-same-design-scroll');
     await strip.waitFor();
     await strip.evaluate(el => {
       const item = el.firstElementChild;
       while (el.children.length < 6) el.append(item.cloneNode(true));
-      el.closest('.sheet-preview-section, .sheet-same-designer').scrollIntoView({ block: 'center', behavior: 'instant' });
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
-    const header = await section.locator('.sheet-preview-hd, .sheet-meta-label').boundingBox();
-    const start = { x: header.x + header.width * 0.8, y: header.y + header.height / 2 };
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x - 160, y: start.y }] });
-    assert.ok(await strip.evaluate(el => el.scrollLeft > 0), await section.getAttribute('class'));
-    assert.equal(await page.locator('.play-date-slide-layer').count(), 0);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const heading = section.locator('.sheet-preview-hd, .sheet-meta-label');
+    if (await heading.count()) {
+      const header = await heading.boundingBox();
+      const start = { x: header.x + header.width * 0.8, y: header.y + header.height / 2 };
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x - 160, y: start.y }] });
+      assert.ok(await strip.evaluate(el => el.scrollLeft > 0), await section.getAttribute('class'));
+      assert.equal(await page.locator('.play-date-slide-layer').count(), 0);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
 
     await strip.evaluate(el => el.scrollTo({ left: 0, behavior: 'instant' }));
     await page.waitForFunction(el => el.dataset.horizontalPan === 'pan-right', await strip.elementHandle());
@@ -837,6 +855,7 @@ async function verifyRecommendationSheets(context) {
   await page.locator('.play-date-slide-layer').waitFor();
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expectGame(resultKeys[0]);
+  await photoPreview.waitFor({ state: 'detached' });
   await close();
 
   await cards.last().click();
