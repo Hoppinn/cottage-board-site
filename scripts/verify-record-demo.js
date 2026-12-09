@@ -796,9 +796,41 @@ async function verifyRecommendationSheets(context) {
     gameKeys: ['페야의늪', nextKey],
   }), resultKeys);
   await expectGame('페야의늪');
-  await sheet.locator('.sheet-same-design-card').first().click();
+  await sheet.locator('.sheet-info-photos').waitFor();
+  const designerFixtureStyle = await page.addStyleTag({
+    content: '#gameSheetContent .sheet-same-design-scroll { max-width: 65px; }',
+  });
+  const designerStrip = sheet.locator('.sheet-same-design-scroll');
+  const designerPosition = await designerStrip.evaluate(strip => {
+    strip.scrollIntoView({ block: 'center', behavior: 'instant' });
+    strip.scrollLeft = Math.min(44, strip.scrollWidth - strip.clientWidth);
+    const panel = strip.closest('.game-sheet-scroll');
+    return { top: strip.getBoundingClientRect().top - panel.getBoundingClientRect().top, left: strip.scrollLeft };
+  });
+  assert.ok(designerPosition.left > 0);
+  // Clicking through Playwright's auto-scroll would alter the position we're testing.
+  await designerStrip.locator('.sheet-same-design-card').first().evaluate(card => card.click());
+  await page.evaluate(() => {
+    const db = window.CottageDB;
+    const getRecords = db.getGamePlayRecords;
+    db.getGamePlayRecords = async (...args) => {
+      if (args[1] !== 50 || !args[0].includes('페야의늪')) return getRecords(...args);
+      db.getGamePlayRecords = getRecords;
+      const records = await getRecords(...args);
+      await new Promise(resolve => setTimeout(resolve, 200));
+      return records;
+    };
+  });
   await sheet.locator('.sheet-back-btn--hist').click();
   await expectGame('페야의늪');
+  await sheet.locator('.sheet-info-photos').waitFor();
+  await page.waitForFunction(({ top, left }) => {
+    const strip = document.querySelector('#gameSheetContent .sheet-same-design-scroll');
+    const panel = strip.closest('.game-sheet-scroll');
+    const offset = strip.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    return Math.abs(offset - top) < 2 && Math.abs(strip.scrollLeft - left) < 2;
+  }, designerPosition);
+  await designerFixtureStyle.evaluate(style => style.remove());
   assert.ok(await next.isEnabled());
   assert.deepEqual(await sheet.locator('.sheet-records-group .sheet-preview-label').evaluateAll(labels =>
     labels.map(label => label.id.split('-')[0])),

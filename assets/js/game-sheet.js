@@ -620,12 +620,12 @@ function goBackGameSheet() {
   if (_gameSheetHistory.length === 0) return;
   const prev = _gameSheetHistory.pop();
   _gameSheetNavBack = true;
-  openGameSheet(prev.gameKey, false, null, true, { gameKeys: prev.gameKeys });
+  openGameSheet(prev.gameKey, false, null, true, { gameKeys: prev.gameKeys, designerPosition: prev.designerPosition });
 }
 
 // 같은 디자이너 다른 게임 — gameData 전체를 훑어 designer 교집합을 찾는다.
 // 시트 표시 + 스크롤 복원 + 서브위젯 초기화 (openGameSheet의 마지막 단계)
-function _openAndInitSheet(gameKey, restoreScroll, noAnim) {
+function _openAndInitSheet(gameKey, restoreScroll, noAnim, designerPosition) {
   _savedBodyScrollY = window.scrollY;
   // noAnim: 뒤로가기 복귀(backTo)는 "원래 있던 시트로 돌아가는" 것이라 sheetUp(아래에서 올라옴)을
   // 재생하면 새 시트가 열리는 것처럼 보인다. 시트는 display:none↔block이라 켤 때마다 애니메이션이
@@ -637,20 +637,42 @@ function _openAndInitSheet(gameKey, restoreScroll, noAnim) {
   _ensureGameSheetViewToken();
 
   const _panel = gameSheet.querySelector('.game-sheet-scroll');
-  requestAnimationFrame(() => {
-    if (_panel) _panel.scrollTop = restoreScroll ? _savedSheetScrollTop : 0;
-  });
+  const renderedHeader = gameSheetContent.firstElementChild;
+  const designerStrip = designerPosition && gameSheetContent.querySelector('.sheet-same-design-scroll');
+  const initialTop = designerPosition?.scrollTop ?? (restoreScroll ? _savedSheetScrollTop : 0);
+  const applyScrollPosition = () => {
+    if (!_panel || !renderedHeader?.isConnected || !gameSheet.classList.contains('is-active')) return;
+    if (designerStrip && designerPosition.designerTop != null) {
+      const offset = designerStrip.getBoundingClientRect().top - _panel.getBoundingClientRect().top;
+      _panel.scrollTop += offset - designerPosition.designerTop;
+      designerStrip.scrollLeft = designerPosition.scrollLeft;
+    } else {
+      _panel.scrollTop = initialTop;
+    }
+  };
+  requestAnimationFrame(applyScrollPosition);
 
   if (window.CottageDB) window.CottageDB.trackView(gameKey);
   initStickyBar();
   initSheetDescToggle();
   initSheetMechsToggle();
   // 래퍼가 쿼리 오류는 내부에서 로그함(2단계). 여기 catch는 init 함수 렌더 로직의 JS 예외를 삼키던 자리
-  initSheetLikes(gameKey).catch(err => console.error('[initSheetLikes]', err));
-  initSheetCommentsPreview(gameKey).catch(err => console.error('[initSheetCommentsPreview]', err));
-  initSheetPlayPreview(gameKey).catch(err => console.error('[initSheetPlayPreview]', err));
-  initSheetPhotoPreview(gameKey).catch(err => console.error('[initSheetPhotoPreview]', err));
-  initSheetOrganizerContent(gameKey).catch(err => console.error('[initSheetOrganizerContent]', err));
+  const likesReady = initSheetLikes(gameKey).catch(err => console.error('[initSheetLikes]', err));
+  const commentsReady = initSheetCommentsPreview(gameKey).catch(err => console.error('[initSheetCommentsPreview]', err));
+  const playsReady = initSheetPlayPreview(gameKey).catch(err => console.error('[initSheetPlayPreview]', err));
+  const photosReady = initSheetPhotoPreview(gameKey).catch(err => console.error('[initSheetPhotoPreview]', err));
+  const organizerReady = initSheetOrganizerContent(gameKey).catch(err => console.error('[initSheetOrganizerContent]', err));
+  if (designerStrip && _panel) {
+    // Late content can move the strip or change the scrollable range.
+    const restore = new AbortController();
+    for (const type of ['pointerdown', 'wheel', 'keydown']) {
+      _panel.addEventListener(type, () => restore.abort(), { signal: restore.signal, passive: true });
+    }
+    void Promise.allSettled([likesReady, commentsReady, playsReady, photosReady, organizerReady]).then(() => {
+      if (!restore.signal.aborted) applyScrollPosition();
+      restore.abort();
+    });
+  }
 
   // ?scroll=comments → 코멘트 섹션으로 스크롤
   const _scrollParam = new URLSearchParams(location.search).get('scroll');
@@ -801,7 +823,7 @@ function buildGameInfoHeader(detail) {
   `.trim();
 }
 
-function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = false, { gameKeys } = {}) {
+function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = false, { gameKeys, designerPosition } = {}) {
   const guideGame = window.gameData?.[gameKey];
   if (_requestAncestorFunctionalSurface('game-sheet', { mode: 'info', gameKey, restoreScroll, fromKey, noAnim, gameKeys })) return;
   if (_requestModalStack(guideGame ? 'game-info' : 'game-record', { game: String(gameKey || '') }, { presentation: 'overlay' })) return;
@@ -809,7 +831,17 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
   if (_gameSheetNavBack) {
     _gameSheetNavBack = false;
   } else if (fromKey) {
-    _gameSheetHistory.push({ gameKey: fromKey, gameKeys: _gameSheetInfoRoute?.gameKeys });
+    const scroller = gameSheetContent?.closest('.game-sheet-scroll');
+    const strip = scroller?.querySelector('.sheet-same-design-scroll');
+    _gameSheetHistory.push({
+      gameKey: fromKey,
+      gameKeys: _gameSheetInfoRoute?.gameKeys,
+      designerPosition: {
+        scrollTop: scroller?.scrollTop ?? 0,
+        scrollLeft: strip?.scrollLeft ?? 0,
+        designerTop: strip ? strip.getBoundingClientRect().top - scroller.getBoundingClientRect().top : null,
+      },
+    });
   } else if (!restoreScroll) {
     _gameSheetHistory = [];
   }
@@ -987,7 +1019,7 @@ function openGameSheet(gameKey, restoreScroll = false, fromKey = null, noAnim = 
     _locationReturn?.returnToShelf();
   });
 
-  _openAndInitSheet(gameKey, restoreScroll, noAnim);
+  _openAndInitSheet(gameKey, restoreScroll, noAnim, designerPosition);
   if (gameKeys.includes(gameKey)) {
     bindGameSheetNavigation(gameSheetContent.closest('.game-sheet-scroll'), gameKey, gameKeys, true);
   }
