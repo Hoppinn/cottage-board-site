@@ -545,12 +545,10 @@ async function verifyRecommendationSheets(context) {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
 
-  const catalogLink = page.getByRole('link', { name: '전체 게임 페이지로', exact: true });
-  assert.equal(await catalogLink.locator('#recommendCatalogHint').innerText(), '안 해본 게임 필터');
-  const catalogUrl = new URL(await catalogLink.getAttribute('href'), origin);
-  assert.equal(catalogUrl.pathname, '/pages/game/owned-games.html');
-  assert.equal(catalogUrl.search, '');
-  assert.equal(catalogUrl.hash, '');
+  const banner = page.locator('#recommend .recommend-header');
+  await banner.getByRole('heading', { name: '추천 게임 찾기' }).waitFor();
+  assert.equal(await banner.locator('a[href*="owned-games"]').count(), 0);
+
   const catalogPage = await context.newPage();
   await catalogPage.goto(route + '?view=owned');
   const catalogToggle = catalogPage.locator('#ownedToolsToggle[aria-expanded="false"]');
@@ -560,17 +558,6 @@ async function verifyRecommendationSheets(context) {
   await catalogToggle.click();
   await catalogPage.locator('#ownedPlayFilter:enabled').waitFor();
   await catalogPage.close();
-  const defaultViewport = page.viewportSize();
-  for (const width of [320, 360, 390, 1280]) {
-    await page.setViewportSize({ width, height: defaultViewport.height });
-    const bannerTitle = await page.locator('#recommendTitle').boundingBox();
-    const cta = await catalogLink.boundingBox();
-    const banner = await page.locator('#recommend .recommend-header').boundingBox();
-    assert.ok(cta.y + cta.height <= bannerTitle.y, `banner title overlaps at ${width}px`);
-    assert.ok(cta.height >= 44 && cta.x + cta.width < banner.x + banner.width);
-  }
-  await page.setViewportSize(defaultViewport);
-
   const returnFromRecord = async key => {
     await sheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' }).click();
     await sheet.getByRole('button', { name: '← 게임 정보' }).click();
