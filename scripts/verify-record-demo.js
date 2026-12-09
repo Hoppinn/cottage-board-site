@@ -54,7 +54,9 @@ async function verifyNavigation(context) {
         const [label, state] = button.children;
         const knob = getComputedStyle(button, '::after');
         return button.scrollWidth === button.clientWidth && knob.gridRowStart === '1' &&
-          state.offsetTop > label.offsetTop && getComputedStyle(label).whiteSpace === 'nowrap';
+          state.offsetTop > label.offsetTop && getComputedStyle(label).whiteSpace === 'nowrap' &&
+          button.offsetHeight <= 34 && knob.width === '24px' && knob.height === '12px' &&
+          getComputedStyle(state).fontSize === '9px';
       });
   });
   assert.ok(controlsFit);
@@ -156,7 +158,7 @@ async function verifyNavigation(context) {
   await social.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
   const gameRecords = social.locator('.sheet-my-records-list');
   await gameRecords.locator('.sheet-my-record-item').first().getByText('26.12.01(화)', { exact: false }).waitFor();
-  for (const [index, label] of ['플레이기록', '게임평', '사진'].entries()) {
+  for (const [index, label] of ['플레이기록', '사진', '게임평'].entries()) {
     assert.ok((await social.locator(':scope > div').nth(index).innerText()).startsWith(label));
   }
   await gameRecords.locator('.sheet-list-more-btn').click();
@@ -401,7 +403,7 @@ async function verifyNavigation(context) {
   const recordsBoard = recordsBoardPage.locator('#profileSubSheet');
   await recordsBoard.locator('.record-photo-thumb').first().waitFor();
   const headers = await recordsBoard.locator('.profile-activity-header').allTextContents();
-  assert.deepEqual(headers.slice(0, 3).map(text => text.trim().split(' ')[1]), ['플레이', '게임평', '사진']);
+  assert.deepEqual(headers.slice(0, 3).map(text => text.trim().split(' ')[1]), ['플레이', '사진', '게임평']);
   assert.ok(await recordsBoard.locator('.profile-activity-group--plays .profile-activity-item:visible').count() <= 3);
   assert.deepEqual(await recordsBoard.locator('.profile-play-date').allTextContents(),
     ['26.12.07(월)', '26.12.01(화)']);
@@ -749,6 +751,9 @@ async function verifyRecommendationSheets(context) {
   await sheet.locator('.sheet-back-btn--hist').click();
   await expectGame('페야의늪');
   assert.ok(await next.isEnabled());
+  assert.deepEqual(await sheet.locator('.sheet-records-group .sheet-preview-label').evaluateAll(labels =>
+    labels.map(label => label.id.split('-')[0])),
+  ['sheetPreviewPhotoLabel', 'sheetPreviewCommentLabel', 'sheetPreviewPlayLabel']);
   const sections = sheet.locator('.sheet-same-designer, .sheet-records-group .sheet-preview-section');
   for (const section of await sections.all()) {
     const strip = section.locator('.sheet-play-scroll, .pr-rec-photo-wrap, .sheet-same-design-scroll');
@@ -1049,7 +1054,7 @@ async function main() {
     await page.locator('.sheet-my-record-item').first().waitFor();
     const sections = page.locator('.sheet-social-group');
     assert.deepEqual(await sections.locator('[id^=sheetCommentsCount], [id^=sheetPhotosCount], [id^=sheetPlayWidget]').evaluateAll(els => els.map(el => el.id.split('-')[0])),
-      ['sheetPlayWidget', 'sheetCommentsCount', 'sheetPhotosCount']);
+      ['sheetPlayWidget', 'sheetPhotosCount', 'sheetCommentsCount']);
     const recordsSection = sections.locator('[id^=sheetPlayWidget]');
     assert.match(await recordsSection.innerText(), /다른 전략/);
     const photoButton = sections.getByRole('button', { name: '📷 남기기', exact: true });

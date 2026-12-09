@@ -443,7 +443,7 @@ const CottageProfilePanel = (() => {
       return `<li class="profile-activity-item profile-activity-item--review" data-game-id="${escH(String(r.game_id || ''))}"><div class="profile-review-header"><span class="profile-review-left">${_thumbHtml}<button class="profile-game-link" type="button">${escH(getGameName(r.game_id))}</button>${pLabel}</span><span class="profile-review-date">${window.formatPlayDateLabel(r.played_at || r.created_at)}</span></div><p class="profile-review-text">${escH(r.review_text)}</p></li>`;
     }, 1);
 
-    // 기록 보드: 플레이기록/게임평/사진 3섹션 토글 (항상 표시, 기본 열림)
+    // 기록 보드: 플레이기록/사진/게임평 3섹션 토글 (항상 표시, 기본 열림)
     // 사진 전체 목록 (photo_url: JSON 배열 or 단일 URL) — record 컨텍스트 포함
     const _allPhotoData = [];
     for (const p of stats.plays) {
@@ -462,13 +462,13 @@ const CottageProfilePanel = (() => {
         <div class="profile-activity-header">🎲 플레이 기록 <span class="profile-activity-count">${stats.plays.length}건</span></div>
         ${stats.plays.length ? openActivityList(playListHtml) : emptyActivityList('아직 플레이 기록이 없어요')}
       </div>
-      <div class="profile-activity-group profile-activity-group--review">
-        <div class="profile-activity-header">💬 게임평 <span class="profile-activity-count">${_allReviews.length}개</span></div>
-        ${_allReviews.length ? openActivityList(reviewListHtml) : emptyActivityList('아직 게임평이 없어요')}
-      </div>
       <div class="profile-activity-group">
         <div class="profile-activity-header">📸 사진 <span class="profile-activity-count">${photoCount}장</span>${_allPhotoData.length > _PHOTO_SHOW ? '<button class="profile-section-more-btn" type="button" aria-expanded="false">전체보기 ▼</button>' : ''}</div>
         ${_recentPhotoHtml}
+      </div>
+      <div class="profile-activity-group profile-activity-group--review">
+        <div class="profile-activity-header">💬 게임평 <span class="profile-activity-count">${_allReviews.length}개</span></div>
+        ${_allReviews.length ? openActivityList(reviewListHtml) : emptyActivityList('아직 게임평이 없어요')}
       </div>`;
     function bindRecordSubsheet(subBody) {
       if (!subBody.querySelector('.profile-record-action-row')) {

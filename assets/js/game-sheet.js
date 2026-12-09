@@ -669,22 +669,22 @@ function _buildSheetRecordsHtml(gameKey) {
     <!-- 기록 섹션 그룹 -->
     <div class="sheet-records-group">
 
-      <!-- 게임평 미리보기 -->
-      <div class="sheet-preview-section">
-        <div class="sheet-preview-hd">
-          <span class="sheet-preview-label" id="sheetPreviewCommentLabel-${gameKey}">게임평</span>
-        </div>
-        <div class="sheet-preview-body" id="sheetCommentsPreview-${gameKey}">
-          <span class="sheet-comments-empty">불러오는 중...</span>
-        </div>
-      </div>
-
       <!-- 사진 미리보기 -->
       <div class="sheet-preview-section">
         <div class="sheet-preview-hd">
           <span class="sheet-preview-label" id="sheetPreviewPhotoLabel-${gameKey}">사진</span>
         </div>
         <div class="sheet-preview-body" id="sheetPhotoPreview-${gameKey}">
+          <span class="sheet-comments-empty">불러오는 중...</span>
+        </div>
+      </div>
+
+      <!-- 게임평 미리보기 -->
+      <div class="sheet-preview-section">
+        <div class="sheet-preview-hd">
+          <span class="sheet-preview-label" id="sheetPreviewCommentLabel-${gameKey}">게임평</span>
+        </div>
+        <div class="sheet-preview-body" id="sheetCommentsPreview-${gameKey}">
           <span class="sheet-comments-empty">불러오는 중...</span>
         </div>
       </div>
@@ -1258,6 +1258,16 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false } = {}
     ${_buildSheetReactionsHtml(gameKey)}
     <div class="sheet-social-group">
       ${playWidget}
+      <div class="sheet-play-section">
+        <div class="sheet-comments-area">
+          <div class="sheet-comments-header">
+            <span class="sheet-comments-count-label" id="sheetPhotosCount-${gameKey}">사진</span>
+            <button class="sheet-comment-write-btn" data-game-id="${gameKey}" onclick="onOpenPhotoInput(this)" type="button" aria-expanded="false" aria-controls="sheetPhotoRecordPicker">📷 남기기</button>
+          </div>
+          <div id="sheetPhotoRecordPicker" class="sheet-review-record-picker" role="group" aria-label="사진을 남길 기록 선택" hidden></div>
+          <div id="sheetPhotosArea-${gameKey}"><span class="sheet-comments-empty">불러오는 중...</span></div>
+        </div>
+      </div>
       <div class="sheet-comments-area">
         <div class="sheet-comments-header">
           <span class="sheet-comments-count-label" id="sheetCommentsCount-${gameKey}">게임평</span>
@@ -1268,16 +1278,6 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false } = {}
         <div id="sheetReviewRecordPicker" class="sheet-review-record-picker" role="group" aria-label="게임평을 남길 곳 선택" hidden></div>
         <div class="sheet-comments-list" id="sheetCommentsList-${gameKey}">
           <span class="sheet-comments-empty">불러오는 중...</span>
-        </div>
-      </div>
-      <div class="sheet-play-section">
-        <div class="sheet-comments-area">
-          <div class="sheet-comments-header">
-            <span class="sheet-comments-count-label" id="sheetPhotosCount-${gameKey}">사진</span>
-            <button class="sheet-comment-write-btn" data-game-id="${gameKey}" onclick="onOpenPhotoInput(this)" type="button" aria-expanded="false" aria-controls="sheetPhotoRecordPicker">📷 남기기</button>
-          </div>
-          <div id="sheetPhotoRecordPicker" class="sheet-review-record-picker" role="group" aria-label="사진을 남길 기록 선택" hidden></div>
-          <div id="sheetPhotosArea-${gameKey}"><span class="sheet-comments-empty">불러오는 중...</span></div>
         </div>
       </div>
     </div>

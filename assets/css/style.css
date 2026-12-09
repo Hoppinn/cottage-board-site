@@ -8939,8 +8939,9 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   grid-template-columns: auto auto;
   justify-content: center;
   align-items: center;
-  gap: 2px 5px;
-  padding: 6px 5px;
+  gap: 1px 5px;
+  min-height: 34px;
+  padding: 2px 5px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
@@ -8948,7 +8949,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   font: inherit;
   font-size: clamp(10px, 3.2vw, 13px);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -8957,19 +8958,20 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   grid-area: 2 / 2;
   text-align: center;
   color: var(--text-info);
-  font-size: 10px;
+  font-size: 9px;
+  line-height: 1.1;
 }
 .pr-view-options > button::after {
   content: "";
   grid-area: 1 / 2;
-  width: 30px;
-  height: 16px;
+  width: 24px;
+  height: 12px;
   border-radius: 999px;
-  background: radial-gradient(circle at 8px center, #fff 5px, transparent 6px), #817668;
+  background: radial-gradient(circle at 6px center, #fff 3.5px, transparent 4.5px), #817668;
 }
 .pr-view-options > button[aria-checked="true"] .pr-switch-state { color: var(--green); }
 .pr-view-options > button[aria-checked="true"]::after {
-  background: radial-gradient(circle at 22px center, #fff 5px, transparent 6px), var(--green);
+  background: radial-gradient(circle at 18px center, #fff 3.5px, transparent 4.5px), var(--green);
 }
 .pr-view-options > button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
