@@ -475,24 +475,36 @@ function renderOwnedAccordionSummary(){
   }
 }
 
-function updateOwnedGames(){
+const ownedPageVisits = new Map();
+
+function updateOwnedGames({ preserveVisits = false, pageVisit = null } = {}){
+  if (!preserveVisits) ownedPageVisits.clear();
   updateSortOptionLabels();
   renderOwnedAccordionSummary();
-  renderOwnedGameList();
+  renderOwnedGameList(pageVisit);
 }
 
 function goToOwnedPage(page) {
   const scroller = document.scrollingElement;
-  const top = scroller.scrollTop;
+  const currentTop = scroller.scrollTop;
+  const list = document.getElementById('ownedGameList');
+  const pageVisit = ownedPageVisits.get(page);
+  const top = pageVisit?.top ?? currentTop;
+  if (list && page !== ownedPageState.page) {
+    const content = document.createDocumentFragment();
+    content.append(...list.childNodes);
+    ownedPageVisits.set(ownedPageState.page, { top: currentTop, content });
+    ownedPageVisits.delete(page);
+  }
   ownedPageState.page = page;
-  updateOwnedGames();
+  updateOwnedGames({ preserveVisits: true, pageVisit });
   const viewport = document.getElementById('ownedGameListViewport');
   const shortfall = top + scroller.clientHeight - scroller.scrollHeight;
   if (shortfall > 0) viewport.style.minHeight = `${viewport.offsetHeight + shortfall}px`;
   scroller.scrollTo({ top, behavior: 'instant' });
 }
 
-function renderOwnedGameList(){
+function renderOwnedGameList(pageVisit){
   const ownedGameList =
     document.getElementById("ownedGameList");
 
@@ -545,7 +557,8 @@ function renderOwnedGameList(){
   const gamesOnPage = page => sortedGames.slice(
     (page - 1) * ownedPageState.perPage, page * ownedPageState.perPage
   );
-  ownedGameList.innerHTML = renderOwnedPageCards(gamesOnPage(ownedPageState.page));
+  if (pageVisit) ownedGameList.replaceChildren(pageVisit.content);
+  else ownedGameList.innerHTML = renderOwnedPageCards(gamesOnPage(ownedPageState.page));
   renderOwnedPagination(totalPages);
   if (totalPages < 2) return;
 
@@ -564,6 +577,19 @@ function renderOwnedGameList(){
     labels: ['이전 페이지', '다음 페이지'],
     keepScrollPosition: true,
     scrollOwner: document.scrollingElement,
+    getIncomingPreview: card => {
+      const saved = ownedPageVisits.get(Number(card.dataset.page));
+      if (!saved) return null;
+      const element = card.cloneNode(false);
+      element.append(saved.content.cloneNode(true));
+      return {
+        element,
+        restore: incoming => {
+          const delta = document.scrollingElement.scrollTop - saved.top;
+          incoming.style.top = `${parseFloat(incoming.style.top) + delta}px`;
+        },
+      };
+    },
     viewport: () => {
       const rect = ownedGameList.getBoundingClientRect();
       const headerBottom = document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0;

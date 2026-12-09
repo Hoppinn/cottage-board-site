@@ -208,6 +208,8 @@ async function verifyNavigation(context) {
       style.borderLeftWidth === '0px' && Math.abs(previous.getBoundingClientRect().bottom - row.getBoundingClientRect().top) < 1;
   }));
   assert.equal(await gameRecords.locator('.sheet-play-record-photos .pr-rec-photo').count(), 2);
+  assert.equal(await gameRecords.locator('.sheet-play-record-photos .pr-rec-photo').first()
+    .evaluate(photo => getComputedStyle(photo).height), '96px');
   assert.equal(await gameRecords.locator('.sheet-comment-text').count(), 0);
   await gameRecords.scrollIntoViewIfNeeded();
   await gameSheet.locator('.game-sheet-scroll').evaluate(el => {
@@ -222,6 +224,7 @@ async function verifyNavigation(context) {
   }
 
   const nextRecordedTitle = await datePanel.locator('.pr-game-card-name').nth(1).innerText();
+  const recordedTop = await sheetPanel.locator('.game-sheet-scroll').evaluate(el => el.scrollTop);
   await nextGame.click();
   await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
   assert.equal(await sheetPanel.locator('.game-sheet-scroll').evaluate(el => el.scrollTop), 0);
@@ -233,11 +236,12 @@ async function verifyNavigation(context) {
   const incomingGame = datesPage.locator('.play-date-slide-layer--sheet [data-game-key]');
   await incomingGame.waitFor({ state: 'attached' });
   assert.match(await incomingGame.textContent(), /페야의늪 기록/);
+  assert.equal(await incomingGame.evaluate(panel => panel.scrollTop), recordedTop);
   await touchEvent('touchMove', { ...gameContact, x: gameContact.x + 116 });
   await touchEvent('touchEnd');
   await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
   await social.locator('.sheet-comments-list').getByText('12월에 남긴 게임평').waitFor();
-  await gameRecords.locator('.sheet-list-more-btn').getByText('3건 더보기 ▾').waitFor();
+  await gameRecords.getByRole('button', { name: '접기 ▴' }).waitFor();
   for (const target of [
     social.locator('.sheet-photo-grid .pr-rec-photo').first(),
     gameRecords.locator('.sheet-list-more-btn'),
@@ -249,7 +253,6 @@ async function verifyNavigation(context) {
     await previousGame.click();
     await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
   }
-  await gameRecords.locator('.sheet-list-more-btn').click();
   const sheetPhotos = gameRecords.locator('.sheet-play-record-photos .pr-rec-photo-wrap').first();
   await makePhotoStripOverflow(sheetPhotos);
   await swipe(sheetPhotos.locator('img').first(), -116);
@@ -569,11 +572,13 @@ async function verifyMemberProfiles(context) {
     window.releaseMemberProfile();
   });
   await profileBody.getByText('베르디의 소개', { exact: true }).waitFor();
+  await profileBody.evaluate(body => { body.firstElementChild.dataset.resumeTest = 'visited-profile'; });
   await nextMember.click();
   await profile.getByText('린내의 소개', { exact: true }).waitFor();
   assert.ok(await nextMember.isDisabled());
   await previousMember.click();
   await profile.getByText('베르디의 소개', { exact: true }).waitFor();
+  assert.equal(await profileBody.locator('[data-resume-test="visited-profile"]').count(), 1);
   const memberPanel = membersPage.locator('#profilePanel');
   assert.ok(await memberPanel.evaluate(panel => panel.inert && panel.getAttribute('aria-hidden') === 'true'));
   await membersPage.keyboard.press('Escape');
@@ -639,11 +644,39 @@ async function verifyRecommendationSheets(context) {
   await catalogPage.locator('#ownedToolbar').waitFor({ state: 'hidden' });
   await catalogToggle.click();
   await catalogPage.locator('#ownedPlayFilter:enabled').waitFor();
+  const ownedList = catalogPage.locator('#ownedGameList');
+  const catalogTop = await ownedList.evaluate(list => {
+    list.firstElementChild.dataset.resumeTest = 'owned-page';
+    window.scrollTo({ top: window.scrollY + list.getBoundingClientRect().top + 100, behavior: 'instant' });
+    return window.scrollY;
+  });
+  await catalogPage.getByRole('button', { name: '다음 페이지', exact: true }).evaluate(button => button.click());
+  await catalogPage.locator('#ownedPagination .is-active[data-page="2"]').waitFor();
+  await catalogPage.evaluate(() => window.scrollBy({ top: 120, behavior: 'instant' }));
+  await catalogPage.getByRole('button', { name: '이전 페이지', exact: true }).evaluate(button => button.click());
+  await catalogPage.locator('.play-date-slide-layer [data-resume-test="owned-page"]').waitFor({ state: 'attached' });
+  await catalogPage.locator('#ownedPagination .is-active[data-page="1"]').waitFor();
+  assert.equal(await ownedList.locator('[data-resume-test="owned-page"]').count(), 1);
+  assert.ok(Math.abs(await catalogPage.evaluate(() => window.scrollY) - catalogTop) < 2);
   await catalogPage.close();
   const returnFromRecord = async key => {
-    await sheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' }).click();
-    await sheet.getByRole('button', { name: '← 게임 정보' }).click();
+    const recordLink = sheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' });
+    await recordLink.scrollIntoViewIfNeeded();
+    const before = await recordLink.evaluate(link => {
+      link.dataset.resumeTest = 'record-origin';
+      return link.closest('.game-sheet-scroll').scrollTop;
+    });
+    await recordLink.evaluate(link => link.click());
+    assert.equal(await next.count(), 0);
+    await sheet.getByRole('button', { name: '게임 정보로 돌아가기' }).click();
+    const incoming = page.locator('.play-date-slide-layer .game-sheet-scroll')
+      .filter({ has: page.locator('[data-resume-test="record-origin"]') });
+    await incoming.waitFor();
+    assert.ok(await incoming.evaluate(panel => panel.scrollTop > 0));
     await expectGame(key);
+    assert.equal(await recordLink.getAttribute('data-resume-test'), 'record-origin');
+    assert.ok(await recordLink.evaluate((link, top) =>
+      Math.abs(link.closest('.game-sheet-scroll').scrollTop - top) < 2, before));
     assert.ok(await next.isEnabled());
   };
 
@@ -798,10 +831,11 @@ async function verifyRecommendationSheets(context) {
   await expectGame('페야의늪');
   await sheet.locator('.sheet-info-photos').waitFor();
   const designerFixtureStyle = await page.addStyleTag({
-    content: '#gameSheetContent .sheet-same-design-scroll { max-width: 65px; }',
+    content: '.sheet-same-design-scroll { max-width: 65px; }',
   });
   const designerStrip = sheet.locator('.sheet-same-design-scroll');
   const designerPosition = await designerStrip.evaluate(strip => {
+    strip.dataset.resumeTest = 'designer-origin';
     strip.scrollIntoView({ block: 'center', behavior: 'instant' });
     strip.scrollLeft = Math.min(44, strip.scrollWidth - strip.clientWidth);
     const panel = strip.closest('.game-sheet-scroll');
@@ -831,20 +865,16 @@ async function verifyRecommendationSheets(context) {
   await page.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
   assert.equal(await title.innerText(), firstDesignerTitle);
   assert.equal(await next.count(), 0);
-  await page.evaluate(() => {
-    const db = window.CottageDB;
-    const getRecords = db.getGamePlayRecords;
-    db.getGamePlayRecords = async (...args) => {
-      if (args[1] !== 50 || !args[0].includes('페야의늪')) return getRecords(...args);
-      db.getGamePlayRecords = getRecords;
-      const records = await getRecords(...args);
-      await new Promise(resolve => setTimeout(resolve, 200));
-      return records;
-    };
-  });
   await historyBack.click();
-  await page.locator('.play-date-slide-layer .sheet-sticky-title').filter({ hasText: '페야의늪' }).waitFor();
+  const designerIncoming = page.locator('.play-date-slide-layer [data-resume-test="designer-origin"]');
+  await designerIncoming.waitFor();
+  assert.ok(await designerIncoming.evaluate((strip, { top, left }) => {
+    const panel = strip.closest('.game-sheet-scroll');
+    return Math.abs(strip.getBoundingClientRect().top - panel.getBoundingClientRect().top - top) < 2 &&
+      Math.abs(strip.scrollLeft - left) < 2;
+  }, designerPosition));
   await expectGame('페야의늪');
+  assert.equal(await designerStrip.getAttribute('data-resume-test'), 'designer-origin');
   await sheet.locator('.sheet-info-photos').waitFor();
   await page.waitForFunction(({ top, left }) => {
     const strip = document.querySelector('#gameSheetContent .sheet-same-design-scroll');

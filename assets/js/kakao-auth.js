@@ -2072,6 +2072,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   const _SUBSHEET_LOADING_HTML = '<p class="taste-game-empty">불러오는 중…</p>';
   let _boardData = canonicalProfile || _emptyBoardData; // 패널 오픈 시 값이 최초의 '직전 값'
   let incomingProfile = prefetchedProfile;
+  const profileVisits = opts.profileVisits || new Map();
   async function _refreshBoardData() {
     const mp = await (window.CottageDB?.getProfileBoardData?.(String(user.id)) || window.CottageDB?.getMeetingProfile?.(String(user.id)) || Promise.resolve(null))
       .catch(e => { console.error('[openProfilePanel:_refreshBoardData]', e); return null; });
@@ -2102,10 +2103,11 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     if (title === '프로필 보드') {
       CottageProfilePanel.bindMemberNavigation({
         sub, userId: String(user.id), members: opts.profileMembers,
+        visits: profileVisits, getData: () => _boardData === _emptyBoardData ? null : _boardData,
         focusStep: opts.focusProfileStep, loadingHtml: _SUBSHEET_LOADING_HTML,
         openMember: (member, focusProfileStep, prefetchedProfile) => openProfilePanel('taste', {
           ...opts, ...member, readOnly: String(getKakaoUser()?.id) !== member.userId,
-          focusProfileStep, profileNavigationFrom: sub, prefetchedProfile,
+          focusProfileStep, profileNavigationFrom: sub, prefetchedProfile, profileVisits,
         }),
       });
     }
@@ -2115,7 +2117,8 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   function _openTasteSubsheet() {
     _trackPvOnce('my-board-taste');
     // 진입 시 DB 재조회 → 모임보드에서 뭘 바꿨든 항상 최신(R10b). 스냅샷 임시방편 제거.
-    _openSubSheet('프로필 보드', _SUBSHEET_LOADING_HTML, async subBody => {
+    const saved = incomingProfile?.body;
+    _openSubSheet('프로필 보드', saved ? saved.innerHTML : _SUBSHEET_LOADING_HTML, async subBody => {
       const preview = incomingProfile;
       incomingProfile = null;
       const freshData = preview && (preview.data || await preview.request);
@@ -2123,7 +2126,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
       const d = freshData ? (_boardData = freshData) : await _refreshBoardData();
       if (!subBody.isConnected) return; // 재조회를 기다리는 사이 다른 서브시트로 떠남
       _syncTasteCard(); // 다른 기기·탭에서 바뀐 값도 카드에 반영(재조회한 값이 곧 진실)
-      subBody.innerHTML = CottageProfileBoard.renderBoard(d, readOnly);
+      if (!saved) subBody.innerHTML = CottageProfileBoard.renderBoard(d, readOnly);
       _bindProfileBoardSubsheet(subBody, {
         user, readOnly, panel, _emitLikesChanged, allBioSuggestions, _BIO_PREDEFINED, _ruleSet: CottageProfileBoard.makeRuleSet(d),
         onBioSaved: (newBio) => { _boardData.bio = newBio; _syncTasteCard(); },
@@ -2131,6 +2134,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
         resolveGameName: CottageProfileBoard.resolveGameName,
         onProfileDataSaved: patch => { Object.assign(_boardData, patch); _syncTasteCard(); },
       });
+      if (saved) subBody.scrollTop = preview.scrollTop;
       // 모임보드 '비선호 유형 수정 →'으로 들어왔으면 해당 섹션으로 스크롤(렌더 후여야 좌표가 나옴)
       if (_pendingTasteScrollTo === 'avoid') {
         const avoidSec = subBody.querySelector('.taste-avoid-section');

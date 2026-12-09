@@ -8930,6 +8930,11 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .sheet-info-photo-button .pr-rec-photo { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
 .pr-rec-photo-item { position: relative; flex-shrink: 0; }
 .pr-rec-photo { height: 80px; width: auto; border-radius: 6px; display: block; cursor: pointer; }
+#prPanelRecords .pr-rec-photo-wrap .pr-rec-photo { height: 88px; }
+.sheet-play-record-photos .pr-rec-photo { height: 96px; }
+@media (max-width: 360px) {
+  .sheet-comments-area > [id^="sheetPhotosArea-"] { padding-inline: 6px; }
+}
 .pr-rec-photo.is-photo-unavailable { width: 106px; background: var(--bg); color: transparent; }
 .pr-rec-photo-item:has(> .is-photo-unavailable)::after {
   content: "사진 열기";
