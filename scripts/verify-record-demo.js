@@ -52,14 +52,14 @@ async function verifyNavigation(context) {
     await datesPage.goto(route + '?view=home&focus=meeting');
     const preview = datesPage.locator('#meetingPreview');
     await preview.locator(count ? '.meeting-preview-card' : '.meeting-preview-empty').waitFor();
-    await datesPage.waitForFunction(() => {
-      const top = document.querySelector('#meeting').getBoundingClientRect().top;
-      return Math.abs(top - document.querySelector('.site-header').offsetHeight) < 2;
-    });
     await datesPage.locator('#recentPlayBody .rp-rich-card').first().waitFor({ state: 'attached' });
-    assert.ok(await datesPage.evaluate(() =>
-      Math.abs(document.querySelector('#meeting').getBoundingClientRect().top -
-        document.querySelector('.site-header').offsetHeight) < 2));
+    await datesPage.waitForFunction(count => {
+      const maxScroll = document.scrollingElement.scrollHeight - window.innerHeight;
+      const sectionTop = document.querySelector('#meeting').getBoundingClientRect().top + window.scrollY;
+      const header = document.querySelector('.site-header').offsetHeight;
+      const destination = count ? Math.min(sectionTop - header, maxScroll) : maxScroll;
+      return Math.abs(window.scrollY - destination) < 2;
+    }, count);
   }
   await datesPage.goto(route + '?embed=1');
   const datePanel = datesPage.locator('#prPanelRecords');
@@ -75,12 +75,13 @@ async function verifyNavigation(context) {
     const buttons = [...row.querySelectorAll('button')];
     return buttons.length === 2 && buttons[0].offsetTop === buttons[1].offsetTop &&
       row.scrollWidth === row.clientWidth && buttons.every(button => {
-        const [label, state] = button.children;
-        const knob = getComputedStyle(button, '::after');
+        const [label, knob, state] = button.children;
         const center = element => element.offsetTop + element.offsetHeight / 2;
-        return button.scrollWidth === button.clientWidth && knob.gridRowStart === '1' &&
+        return button.scrollWidth === button.clientWidth &&
+          label.getBoundingClientRect().right + 4 <= knob.getBoundingClientRect().left &&
+          knob.getBoundingClientRect().right + 4 <= state.getBoundingClientRect().left &&
           Math.abs(center(state) - center(label)) <= 1 && getComputedStyle(label).whiteSpace === 'nowrap' &&
-          button.offsetHeight <= 34 && knob.width === '24px' && knob.height === '12px' &&
+          button.offsetHeight <= 34 && knob.offsetWidth === 24 && knob.offsetHeight === 12 &&
           getComputedStyle(state).fontSize === '10px';
       });
   });
@@ -139,6 +140,7 @@ async function verifyNavigation(context) {
       const photo = row.querySelector('.pr-rec-photo-wrap');
       const reviews = row.querySelector('.pr-rec-reviews');
       return photo && reviews?.querySelector('.pr-rec-review--linked') &&
+        photo.getBoundingClientRect().left === reviews.getBoundingClientRect().left &&
         Boolean(photo.compareDocumentPosition(reviews) & Node.DOCUMENT_POSITION_FOLLOWING);
     }));
   };
@@ -1078,8 +1080,9 @@ async function main() {
     await card.locator('.pr-rec-photo').first().waitFor();
     await card.getByText(/테스트회원/).first().waitFor();
     assert.ok(await card.locator('.pr-rec-reviews').first().evaluate(el =>
-      getComputedStyle(el).marginInlineStart === '12px' && getComputedStyle(el).overflowWrap === 'anywhere' &&
-      Boolean(el.previousElementSibling?.classList.contains('pr-rec-photo-wrap'))));
+      getComputedStyle(el).overflowWrap === 'anywhere' &&
+      el.previousElementSibling?.classList.contains('pr-rec-photo-wrap') &&
+      el.getBoundingClientRect().left === el.previousElementSibling.getBoundingClientRect().left));
     const firstTitle = card.getByRole('button', { name: '페야의늪', exact: true });
     const firstThumb = card.getByRole('button', { name: '페야의늪 기록 열기', exact: true });
     assert.ok(await firstTitle.getAttribute('data-game-key'));

@@ -1090,9 +1090,9 @@
     const autoAdvanceEnabled = autoAdvanceViews.get(currentView) ?? true;
     const autoAdvanceHtml = currentView === 'game' ? '' :
       `<button class="pr-auto-advance" data-view="${currentView}" type="button" role="switch" aria-checked="${autoAdvanceEnabled}">
-        <span>스크롤로 날짜 자동 펼치기</span><span class="pr-switch-state pr-auto-advance-state" aria-hidden="true">${autoAdvanceEnabled ? '켜짐' : '꺼짐'}</span>
+        <span>스크롤로 날짜 자동 펼치기</span><span class="pr-switch-knob" aria-hidden="true"></span><span class="pr-switch-state pr-auto-advance-state" aria-hidden="true">${autoAdvanceEnabled ? '켜짐' : '꺼짐'}</span>
       </button>`;
-    const myToggle = `<button class="pr-my-records" type="button" role="switch" aria-checked="${onlyMyRecords}"><span>내 기록만</span><span class="pr-switch-state pr-my-records-state" aria-hidden="true">${onlyMyRecords ? '켜짐' : '꺼짐'}</span></button>`;
+    const myToggle = `<button class="pr-my-records" type="button" role="switch" aria-checked="${onlyMyRecords}"><span>내 기록만</span><span class="pr-switch-knob" aria-hidden="true"></span><span class="pr-switch-state pr-my-records-state" aria-hidden="true">${onlyMyRecords ? '켜짐' : '꺼짐'}</span></button>`;
     panel.innerHTML = toggleHtml + `<div class="pr-view-options">${autoAdvanceHtml}${myToggle}</div>` + missingTarget + (data?.length ? contentHtml : '<p class="pr-empty">기록이 없어요.</p>');
     panel.querySelector('.pr-my-records').addEventListener('click', () => {
       if (!onlyMyRecords && !window.getKakaoUser?.()) { window.requireLogin?.(() => {}); return; }

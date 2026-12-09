@@ -1993,7 +1993,6 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
   let activePanel = track?.firstElementChild;
   if (!activePanel) return;
   const focusMeeting = new URLSearchParams(location.search).get('focus') === 'meeting' || location.hash === '#meeting';
-  if (focusMeeting) sectionEl.parentElement.classList.add('is-direct-entry');
 
   const panelIds = {
     meetingStatus: '.meeting-status',
@@ -2548,6 +2547,7 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
       const selectedDate = panel.querySelector('.meeting-day-chip.is-selected')?.dataset.date;
       renderWeek(panel, offset, data, selectedDate);
       prefetchNearbyWeeks();
+      return data.votes.length;
     } catch (err) {
       if (load === weekLoad && panel === activePanel) showWeekError(panel, err);
     }
@@ -2557,7 +2557,11 @@ window.addEventListener('cottage-meeting-changed', () => { _meetingReload?.(); }
   _meetingReload = reloadWeek;
   const meetingReady = reloadWeek();
   if (focusMeeting) {
-    await Promise.allSettled([meetingReady, heroStatsReady, recentPlayReady, document.fonts?.ready]);
-    sectionEl.scrollIntoView({ block: 'start', behavior: 'instant' });
+    const [week] = await Promise.allSettled([meetingReady, heroStatsReady, recentPlayReady, document.fonts?.ready]);
+    if (week.status === 'fulfilled' && week.value === 0) {
+      window.scrollTo({ top: document.scrollingElement.scrollHeight, behavior: 'instant' });
+    } else {
+      sectionEl.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
   }
 })();
