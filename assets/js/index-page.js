@@ -95,18 +95,15 @@ gameScroll.scrollTo({
 });
 }
 
+function isRecommendWeightCapApplied(players, level) {
+  const normalizedLevel = GameView.normalizeLevelValue(level);
+  return recommendState.weightCap && players !== '9+' &&
+    normalizedLevel !== 'heavy_mania' && normalizedLevel !== 'hardcore';
+}
+
 function _getRecommendedGames(playerValue, levelValue, moodValue){
-const normalizedLevel =
-  GameView.normalizeLevelValue(levelValue);
-
-const hasHardDifficultyFilter =
-  normalizedLevel === "heavy_mania" ||
-  normalizedLevel === "hardcore";
-
 const maxWeight =
-  hasHardDifficultyFilter || playerValue === '9+' || !recommendState.weightCap
-    ? 5.0
-    : DEFAULT_RECOMMEND_MAX_WEIGHT;
+  isRecommendWeightCapApplied(playerValue, levelValue) ? DEFAULT_RECOMMEND_MAX_WEIGHT : 5.0;
 
 return getAllGamesArray()
     .filter((game) => {
@@ -229,11 +226,8 @@ function openRecommendOverlay(){
 
   const _overlayLevel = recommendState.level;
   const _overlayPlayer = recommendState.players;
-  const _overlayHardLevel = (()=>{
-    const nl = GameView.normalizeLevelValue(_overlayLevel);
-    return nl === "heavy_mania" || nl === "hardcore";
-  })();
-  const _overlayMaxWeight = _overlayHardLevel || _overlayPlayer === '9+' || !recommendState.weightCap ? 5.0 : DEFAULT_RECOMMEND_MAX_WEIGHT;
+  const _overlayMaxWeight =
+    isRecommendWeightCapApplied(_overlayPlayer, _overlayLevel) ? DEFAULT_RECOMMEND_MAX_WEIGHT : 5.0;
 
   const allFiltered = getAllGamesArray().filter(game => {
     const data = GameView.getRecommendData(game);
@@ -359,6 +353,8 @@ const goHomeLogo =
 
 const recommendFilter =
   document.querySelector('#recommendFilter');
+const recommendFilterOptions = document.getElementById('recommendFilterOptions');
+const recommendDifficultyTools = document.getElementById('recommendDifficultyTools');
 
 const closeRecommendOverlayButton =
   document.querySelector('.recommend-overlay-close');
@@ -779,7 +775,7 @@ const moodTextMap = {
 };
 
 const levelShortMap = {
-  kids: "😊 아이도", beginner: "🌱 입문", light: "🏡 라이트", heavy: "🧠 헤비", hardcore: "😈 하드코어"
+  kids: "😊 아이도", beginner: "🌱 입문", light: "라이트·패밀리", heavy: "🧠 헤비", hardcore: "😈 하드코어"
 };
 const moodShortMap = {
   talk: "💬 말·이야기", luck: "🍀 운", guess: "🎯 추론", bluff: "🃏 심리전",
@@ -793,10 +789,17 @@ function setRecommendOpenFilters(openGroups) {
     step.classList.toggle('is-open', open);
     step.querySelector('[data-toggle-filter]').setAttribute('aria-expanded', String(open));
   });
+  recommendDifficultyTools.hidden = !openGroups.has('level');
+}
+
+function syncRecommendWeightCapStatus() {
+  const { players, level } = recommendState;
+  recommendFilterOptions.querySelector('.recommend-level-status').hidden =
+    !isRecommendWeightCapApplied(players, level);
 }
 
 function updateRecommendFilterText(openGroups = new Set()){
-  if(!recommendFilter){
+  if(!recommendFilterOptions){
     return;
   }
 
@@ -804,7 +807,7 @@ function updateRecommendFilterText(openGroups = new Set()){
   const levelValue = recommendState.level;
   const moodValue = recommendState.mood;
 
-  recommendFilter.innerHTML = `
+  recommendFilterOptions.innerHTML = `
     <div class="recommend-filter-card recommend-filter-card-v3">
       <div class="recommend-steps-row">
         <div class="recommend-step" data-filter-group="players">
@@ -813,8 +816,9 @@ function updateRecommendFilterText(openGroups = new Set()){
           </button>
         </div>
         <div class="recommend-step" data-filter-group="level">
-          <button class="recommend-step-head${levelValue ? ' is-selected' : ''}" type="button" data-toggle-filter="level" aria-controls="recommendLevel">
+          <button class="recommend-step-head${levelValue ? ' is-selected' : ''}" type="button" data-toggle-filter="level" aria-controls="recommendLevel recommendDifficultyTools">
             ${levelValue ? levelShortMap[levelValue] : '난이도'} ▾
+            <small class="recommend-level-status" hidden>헤비·하드코어 제외</small>
           </button>
         </div>
         <div class="recommend-step" data-filter-group="mood">
@@ -863,14 +867,10 @@ function updateRecommendFilterText(openGroups = new Set()){
         ${renderInlineOption("mood", "", "상관없어요", moodValue)}
       </div>
 
-      <div class="recommend-weight-cap-row">
-        <button type="button" class="recommend-weight-cap-chip${recommendState.weightCap ? ' is-on' : ' is-off'}" data-action="toggle-weight-cap">
-          ${recommendState.weightCap ? '✓ 난이도 필터 (헤비·하드코어 제외)' : '난이도 필터 (헤비·하드코어 제외)'}
-        </button>
-      </div>
 
     </div>
   `;
+  syncRecommendWeightCapStatus();
   setRecommendOpenFilters(openGroups);
 }
 
@@ -896,8 +896,12 @@ if(recommendFilter){
 
       const weightCapBtn = event.target.closest('[data-action="toggle-weight-cap"]');
       if (weightCapBtn) {
-        recommendState.weightCap = !recommendState.weightCap;
-        updateRecommendFilterText();
+        const enabled = !recommendState.weightCap;
+        recommendState.weightCap = enabled;
+        weightCapBtn.setAttribute('aria-pressed', String(enabled));
+        weightCapBtn.classList.toggle('is-on', enabled);
+        weightCapBtn.classList.toggle('is-off', !enabled);
+        syncRecommendWeightCapStatus();
         renderGameCards();
         return;
       }
@@ -1712,13 +1716,11 @@ window.addEventListener('cottage-auth-changed', () => {
 (function initDgToggle() {
   const btn     = document.getElementById('dgToggle');
   const body    = document.getElementById('dgBody');
-  const section = document.getElementById('recommend');
   if (!btn || !body) return;
 
   function syncOpen(open) {
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     body.hidden = !open;
-    if (section) section.classList.toggle('dg-open', open);
   }
 
   btn.addEventListener('click', () => {
