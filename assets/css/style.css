@@ -4593,7 +4593,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   overflow:hidden;
   text-overflow:ellipsis;
 }
-.pr-game-card-meta{ font-size:12px; color:var(--muted); }
+.pr-game-card-meta{ align-self:flex-start; padding:0; border:0; background:transparent; font:inherit; font-size:12px; color:var(--muted); cursor:pointer; }
+.pr-game-card-meta[data-ui-pressed]{ background-color:#f0e5d8; }
 .pr-game-card-arrow{ font-size:18px; color:var(--muted); flex-shrink:0; }
 
 /* 내 활동 프로필 패널 */
@@ -8704,9 +8705,11 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-session-game-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pr-rec-game-link { color: inherit; text-decoration: none; }
 .pr-rec-game-link:hover { text-decoration: underline; text-underline-offset: 2px; }
-.rp-game-open { padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.rp-game-open--thumb { align-self: flex-start; flex: 0 0 auto; border-radius: 6px; }
-.rp-game-open--thumb .pr-rec-thumb { display: block; }
+:where([data-record-game-info]) { padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.record-game-thumb-link { flex: 0 0 auto; border-radius: 6px; }
+.record-game-thumb-link img { display: block; }
+.profile-activity-item .record-game-thumb-link { align-self: center; }
+.pr-game-card-name[data-record-game-info] { align-self: flex-start; max-width: 100%; }
 .pr-session.is-open .pr-session-arrow { transform: rotate(180deg); }
 .pr-session-body { display: none; background: var(--bg); }
 .pr-session.is-open .pr-session-body { display: block; }
@@ -8752,7 +8755,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-rec-row { display: flex; flex-direction: column; padding: 11px 16px; border-bottom: 1px solid #ece7de; gap: 0; }
 .pr-rec-row:not([data-ui-pressed]) { background: #fff; }
 .pr-rec-row:last-child { border-bottom: none; }
-.pr-rec-row:hover:not([data-ui-pressed]) { background: #fdfaf6; }
+.pr-rec-row:hover:not([data-ui-pressed], [data-record-preview]:has(.pr-tag-who[data-identity-user-id]:is(:hover, [data-ui-pressed]))) { background: #fdfaf6; }
 .pr-rec-row-top { display: flex; align-items: flex-start; gap: 8px; }
 .pr-rec-main { flex: 1; min-width: 0; }
 .pr-rec-reviews { min-width: 0; overflow-wrap: anywhere; }
@@ -8832,6 +8835,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-player-header { padding: 5px 16px; display: flex; flex-wrap: wrap; gap: 3px 0; align-items: center; border-top: 1px solid #ece8e0; background: #f8f5f1; }
 .pr-player-header:first-child { border-top: none; }
 .pr-player-header .pr-rec-tag { background: transparent; color: #8a7868; font-weight: 400; font-size: 12px; border-radius: 0; padding: 0 4px; border: none; }
+.pr-player-header .pr-tag-who[data-ui-pressed] { background-color: #f0e5d8; border-radius: 4px; }
 .pr-tag-count { display:inline-flex; align-items:center; flex:0 0 auto; gap:2px; background:transparent !important; color:#8a7868 !important; border:none !important; font-weight:400 !important; line-height:18px; padding:0 6px 0 0 !important; white-space:nowrap; }
 .pr-tag-who { background:transparent; }
 .pr-tag-who + .pr-tag-who::before { content:"·"; margin-right:3px; color:#c4b4a4; font-weight:400; }
@@ -9044,10 +9048,15 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-lightbox-counter { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.7); font-size: 13px; pointer-events: none; }
 .pr-lightbox-caption { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.55); color: #fff; font-size: 12px; padding: 8px 16px; text-align: center; line-height: 1.8; font-weight: 400; }
 .pr-lightbox-caption strong { font-weight: 400; }
+.pr-lightbox-caption:has(.pr-lightbox-record) { padding-inline: 62px; }
+.pr-lightbox:has(.pr-lightbox-record) .pr-lightbox-counter { top: 20px; bottom: auto; }
+.pr-lightbox-record { padding: 2px 6px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pr-lightbox-record:hover, .pr-lightbox-record:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .pr-lightbox-link { color: #ffe08a; text-decoration: underline; margin-left: 8px; }
 .pr-lightbox-del { position: absolute; bottom: 10px; right: 14px; background: rgba(160,30,30,0.75); color: #fff; border: none; border-radius: 5px; padding: 4px 10px; font-size: 12px; font-family: inherit; cursor: pointer; z-index: 3; }
 .pr-lightbox-del:hover { background: rgba(160,30,30,0.95); }
-.pr-lightbox-game-thumb { position: absolute; bottom: 10px; left: 14px; width: 40px; height: 40px; object-fit: contain; border-radius: 7px; background: rgba(255,255,255,0.9); padding: 2px; cursor: pointer; z-index: 3; box-shadow: 0 2px 8px rgba(0,0,0,0.4); transition: transform .12s; }
+.pr-lightbox-game-thumb { position: absolute; bottom: 10px; left: 14px; width: 44px; height: 44px; border: 0; border-radius: 7px; background: rgba(255,255,255,0.9); padding: 2px; cursor: pointer; z-index: 3; box-shadow: 0 2px 8px rgba(0,0,0,0.4); transition: transform .12s; }
+.pr-lightbox-game-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .pr-lightbox-game-thumb:hover { transform: scale(1.08); }
 
 /* =========================

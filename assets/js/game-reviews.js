@@ -915,6 +915,7 @@
   // 삭제 후 갱신만 주입. 라이트박스 구성·삭제 DB 반영은 공용 쪽이 담당.
   function _openRecordLightbox(wrap, row, startIdx, panel) {
     window.openRecordLightbox?.(wrap, row, startIdx, {
+      gameInfo: true,
       buildCaption: _recCaption,
       onAfterDelete: (recId, newUrl) => {
         const idx = recordsData?.findIndex(r => String(r.id) === String(recId));
@@ -1366,19 +1367,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     });
 
     // 참여자 이름 클릭 → 해당 회원 읽기전용 보드 열기
-    panel.querySelectorAll('.pr-tag-who[data-nick]').forEach(span => {
-      const userId = span.dataset.identityUserId || _nickUserMap.get(window.normalizeNick(span.dataset.nick));
-      if (!userId) return;
-      if (!span.dataset.identityUserId) {
-        span.dataset.identityUserId = String(userId);
-        span.dataset.identityIconVariant = 'participant';
-      }
-      span.style.cursor = 'pointer';
-      span.addEventListener('click', e => {
-        e.stopPropagation();
-        window.openOtherProfileSheet?.(userId);
-      });
-    });
+    window.bindPlayRecordPeople?.(panel, _nickUserMap);
     const identityReady = window.CottageAchievements?.hydrateIdentityIcons?.(panel);
     // ⋯ 메뉴 「이 날 캡션 복사」 — 메뉴를 닫지 않도록 전파를 멈춘다(복사됨! 표시를 봐야 한다)
     panel.querySelectorAll('.pr-rec-caption-action').forEach(btn => {
@@ -1545,12 +1534,9 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     const cards = [...panel.querySelectorAll('.pr-game-card[data-record-game-key]')];
     const gameKeys = [...new Set(cards.map(card => card.dataset.recordGameKey))];
     for (const card of cards) {
-      const open = () => window.openGameRecordSheet(card.dataset.recordGameKey, { gameKeys });
-      card.addEventListener('click', open);
-      card.addEventListener('keydown', event => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        open();
+      card.addEventListener('click', event => {
+        if (event.target.closest('[data-record-game-info]')) return;
+        window.openGameRecordSheet(card.dataset.recordGameKey, { gameKeys });
       });
     }
   }
@@ -1838,20 +1824,19 @@ const toggle = hd?.querySelector('.pr-session-toggle');
       const gameName = getGameName(gameId);
       const gKey = getGameKeyById(gameId) || gameId;
       const thumbUrl = window.gameData?.[gKey]?.images?.thumbnail || '';
-      html += `<div class="pr-game-card" role="button" tabindex="0"
-        data-record-game-key="${window.escAttr(gKey)}"
-      >
-        ${thumbUrl
-          ? `<img class="pr-game-thumb" src="${escH(thumbUrl)}" alt="" loading="lazy" onerror="this.style.display='none'">`
-          : `<img class="pr-game-thumb pr-game-thumb--placeholder" src="${GAME_LOGO_PLACEHOLDER}" alt="미보유 게임" loading="lazy">`}
+      const gameAction = `type="button" data-record-game-info="${escH(gKey)}" aria-haspopup="dialog"`;
+      html += `<div class="pr-game-card" data-record-game-key="${escH(gKey)}">
+        <button class="record-game-thumb-link" ${gameAction} aria-label="${escH(gameName)} 게임 정보 열기">
+          <img class="pr-game-thumb${thumbUrl ? '' : ' pr-game-thumb--placeholder'}" src="${escH(thumbUrl || GAME_LOGO_PLACEHOLDER)}" alt="" loading="lazy" onerror="this.style.display='none'">
+        </button>
         <div class="pr-game-card-info">
-          <span class="pr-game-card-name">${escH(gameName)}</span>
-          <span class="pr-game-card-meta">🎲 ${recs.length}회 플레이</span>
+          <button class="pr-game-card-name pr-rec-game-link" ${gameAction}>${escH(gameName)}</button>
+          <button class="pr-game-card-meta" type="button" aria-label="${escH(gameName)} 기록 열기" aria-haspopup="dialog">🎲 ${recs.length}회 플레이</button>
         </div>
         <span class="pr-game-card-arrow">›</span>
       </div>`;
     }
-    return html;
+    return `<div data-record-game-list>${html}</div>`;
   }
 
   function buildSessionBody(recs, user, orderMap = new Map(), moimLabel = '') {
@@ -1893,11 +1878,12 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         const catalogKey = getGameKeyById(r.game_id);
         const gameKey = catalogKey || r.game_id;
         const realThumb = catalogKey ? window.gameData[catalogKey].images?.thumbnail || '' : '';
-        const _thumbKey = gameKey ? String(gameKey).replace(/'/g,"\\'") : '';
-        const _thumbClick = _thumbKey ? `onclick="event.stopPropagation();openGameRecordSheet('${_thumbKey}')"` : '';
-        const thumbHtml = realThumb
-          ? `<img class="pr-rec-thumb${gameKey ? ' pr-rec-thumb--link' : ''}" src="${escH(realThumb)}" alt="" loading="lazy" onerror="this.style.display='none'" ${_thumbClick}>`
-          : (_thumbKey ? `<img class="pr-rec-thumb pr-rec-thumb--placeholder pr-rec-thumb--link" src="${GAME_LOGO_PLACEHOLDER}" alt="미보유 게임" loading="lazy" ${_thumbClick}>` : '');
+        const gameName = escH(getGameName(r.game_id));
+        const gameAction = `type="button" data-record-game-info="${escH(gameKey)}" aria-haspopup="dialog"`;
+        const thumbHtml = gameKey ? `<button class="record-game-thumb-link" ${gameAction} aria-label="${gameName} 게임 정보 열기">
+          <img class="pr-rec-thumb${realThumb ? '' : ' pr-rec-thumb--placeholder'}" src="${escH(realThumb || GAME_LOGO_PLACEHOLDER)}" alt="" loading="lazy" onerror="this.style.display='none'">
+        </button>` : '';
+        const gameTitle = gameKey ? `<button class="pr-rec-game-link" ${gameAction}>${gameName}</button>` : gameName;
         const scoreText = window.formatPlayScore?.(r.score_note) || '';
         const dlParts = [r.play_time_min ? `<span class="play-record-meta-time">${r.play_time_min}분</span>` : '', scoreText ? escH(scoreText) : ''].filter(Boolean);
         const dateline = dlParts.length ? `<span class="pr-rec-dateline play-record-meta-muted">${dlParts.join(' · ')}</span>` : '';
@@ -1920,7 +1906,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
           <div class="pr-rec-row-top">
             ${thumbHtml}
             <div class="pr-rec-main">
-              <span class="pr-rec-game">${escH(getGameName(r.game_id))}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>
+              <span class="pr-rec-game">${gameTitle}${orderMap.get(r.id) >= 2 ? `<span class="pr-play-order"> (${orderMap.get(r.id)}번째 플레이)</span>` : ''}</span>
               <div class="pr-rec-meta">${dateline}</div>
             </div>
             ${moreMenu ? `<div class="pr-rec-actions">${moreMenu}</div>` : ''}

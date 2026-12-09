@@ -181,7 +181,13 @@ async function verifyNavigation(context) {
   await club.locator('.pr-sub-session.is-open[data-date="2026-10-31"]').waitFor();
 
   await datePanel.getByRole('button', { name: '게임별', exact: true }).click();
-  await datePanel.getByRole('button', { name: /페야의늪/ }).click();
+  const cardGameName = datePanel.getByRole('button', { name: '페야의늪', exact: true });
+  await cardGameName.click();
+  const infoSheet = datesPage.locator('#gameSheet.is-active');
+  await infoSheet.locator('.sheet-sticky-title').getByText('페야의늪', { exact: true }).waitFor();
+  assert.ok(await infoSheet.getByRole('button', { name: '다음 게임', exact: true }).isEnabled());
+  await infoSheet.locator('.sheet-sticky-close').click();
+  await datePanel.getByRole('button', { name: '페야의늪 기록 열기', exact: true }).click();
   const gameSheet = datesPage.locator('#gameSheet.is-active');
   const gameTitle = gameSheet.locator('.sheet-sticky-title');
   assert.match(await gameTitle.innerText(), /페야의늪 기록/);
@@ -257,6 +263,52 @@ async function verifyNavigation(context) {
     await previousGame.click();
     await gameSheet.getByText('페야의늪 기록', { exact: true }).waitFor();
   }
+  const detailScroll = gameSheet.locator('.game-sheet-scroll');
+  const detailTop = await detailScroll.evaluate(el => {
+    el.querySelector('.sheet-sticky-bar').dataset.resumeTest = 'record-list';
+    el.scrollTop = el.scrollHeight;
+    return el.scrollTop;
+  });
+  assert.ok(detailTop > 0);
+  const recordPrevious = gameSheet.getByRole('button', { name: '이전 게임', exact: true });
+  const recordNext = gameSheet.getByRole('button', { name: '다음 게임', exact: true });
+  const infoLink = gameSheet.getByRole('button', { name: '← 게임 정보', exact: true });
+  const recordReturn = gameSheet.getByRole('button', { name: '게임 기록으로 돌아가기', exact: true });
+  const recordLink = gameSheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' });
+  assert.ok(await recordPrevious.isDisabled());
+  assert.ok(await recordNext.isEnabled());
+  await infoLink.evaluate(button => button.click());
+  await recordReturn.waitFor();
+  assert.equal(await recordNext.count(), 0);
+  assert.ok(await recordReturn.evaluate(button => button.getBoundingClientRect().right >
+    button.closest('.game-sheet-panel').getBoundingClientRect().right - 10));
+  await recordLink.evaluate(button => button.click());
+  assert.ok(await recordPrevious.isDisabled());
+  assert.ok(await recordNext.isEnabled());
+  assert.equal(await detailScroll.locator('[data-resume-test="record-list"]').count(), 1);
+  assert.equal(await detailScroll.evaluate(el => el.scrollTop), detailTop);
+  await infoLink.evaluate(button => button.click());
+  await recordReturn.click();
+  const incomingRecord = datesPage.locator('.play-date-slide-layer .game-sheet-scroll')
+    .filter({ has: datesPage.locator('[data-resume-test="record-list"]') });
+  await incomingRecord.waitFor();
+  assert.equal(await incomingRecord.evaluate(el => el.scrollTop), detailTop);
+  await recordNext.waitFor();
+  await infoLink.evaluate(button => button.click());
+  const boardTouch = await context.newCDPSession(datesPage);
+  const infoTitle = await gameSheet.locator('.sheet-sticky-title').boundingBox();
+  const boardContact = { x: infoTitle.x + infoTitle.width / 2, y: infoTitle.y + infoTitle.height / 2 };
+  await boardTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [boardContact] });
+  await boardTouch.send('Input.dispatchTouchEvent', {
+    type: 'touchMove', touchPoints: [{ ...boardContact, x: boardContact.x - 40 }],
+  });
+  await incomingRecord.waitFor();
+  assert.equal(await incomingRecord.evaluate(el => el.scrollTop), detailTop);
+  await boardTouch.send('Input.dispatchTouchEvent', {
+    type: 'touchMove', touchPoints: [{ ...boardContact, x: boardContact.x - 116 }],
+  });
+  await boardTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await recordNext.waitFor();
   const sheetPhotos = gameRecords.locator('.sheet-play-record-photos .pr-rec-photo-wrap').first();
   await makePhotoStripOverflow(sheetPhotos);
   await swipe(sheetPhotos.locator('img').first(), -116);
@@ -266,9 +318,15 @@ async function verifyNavigation(context) {
   await gameSheet.getByText(`${nextRecordedTitle} 기록`, { exact: true }).waitFor();
   await gameSheet.locator('.sheet-sticky-close').click();
   await gameSheet.waitFor({ state: 'hidden' });
-  await datePanel.getByRole('button', { name: /페야의늪/ }).waitFor();
+  await cardGameName.waitFor();
   await datePanel.getByRole('button', { name: '날짜별', exact: true }).click();
-  await datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"] .pr-rec-thumb').click();
+  const dateRecord = datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"] .pr-rec-row').first();
+  await dateRecord.getByRole('button', { name: '페야의늪 게임 정보 열기', exact: true }).click();
+  await gameTitle.getByText('페야의늪', { exact: true }).waitFor();
+  await gameSheet.locator('.sheet-sticky-close').click();
+  await dateRecord.getByRole('button', { name: '페야의늪', exact: true }).click();
+  await gameTitle.getByText('페야의늪', { exact: true }).waitFor();
+  await gameSheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' }).click();
   const regularRecords = gameSheet.locator('.sheet-my-records-list');
   await regularRecords.locator('.sheet-my-record-item').first().getByText('26.12.01(화)', { exact: false }).waitFor();
   await regularRecords.locator('.sheet-list-more-btn').click();
@@ -474,64 +532,34 @@ async function verifyNavigation(context) {
   await expandedReview.waitFor();
   await reviewGroup.getByRole('button', { name: '접기 ▲' }).click();
   await expandedReview.waitFor({ state: 'hidden' });
-  await recordsBoard.locator('.record-photo-thumb').first().click();
-  await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07\(월\)/).waitFor();
-  await recordsBoardPage.reload();
-  await recordsBoardPage.evaluate(() => window.openProfilePanel('records'));
-  await recordsBoard.locator('.profile-activity-group--plays').getByRole('button', { name: '페야의늪' }).first().click();
   const detailSheet = recordsBoardPage.locator('#gameSheet.is-active');
+  const boardGameTitle = detailSheet.locator('.sheet-sticky-title');
+  const closeDetail = () => detailSheet.locator('.sheet-sticky-close').click();
+  const plays = recordsBoard.locator('.profile-activity-group--plays');
+  for (const section of [plays, reviewGroup]) {
+    for (const name of ['페야의늪', '페야의늪 게임 정보 열기']) {
+      await section.getByRole('button', { name, exact: true }).first().click();
+      await boardGameTitle.getByText('페야의늪', { exact: true }).waitFor();
+      if (section === plays) assert.ok(await detailSheet.getByRole('button', { name: '다음 게임', exact: true }).isEnabled());
+      await closeDetail();
+    }
+  }
+  const boardPhoto = recordsBoard.locator('.record-photo-thumb').first();
+  await boardPhoto.click();
+  const boardLightbox = recordsBoardPage.locator('.pr-lightbox');
+  const lightboxRecord = boardLightbox.locator('.pr-lightbox-record');
+  await lightboxRecord.getByText(/26\.12\.07\(월\)/).waitFor();
+  const gameCover = boardLightbox.getByRole('button', { name: '게임 정보 열기', exact: true });
+  assert.ok((await gameCover.boundingBox()).x < (await lightboxRecord.boundingBox()).x);
+  await gameCover.click();
+  await boardGameTitle.getByText('페야의늪', { exact: true }).waitFor();
+  await boardLightbox.waitFor({ state: 'detached' });
+  await closeDetail();
+  await boardPhoto.click();
+  await lightboxRecord.click();
+  await boardGameTitle.getByText('페야의늪 기록', { exact: true }).waitFor();
   await detailSheet.locator('.sheet-my-record-item').first().getByText(/26\.12\.07\(월\)/).waitFor();
   await detailSheet.locator('.sheet-photo-grid .pr-rec-photo').first().waitFor();
-  const detailScroll = detailSheet.locator('.game-sheet-scroll');
-  const detailTop = await detailScroll.evaluate(el => {
-    el.querySelector('.sheet-sticky-bar').dataset.resumeTest = 'board-record';
-    el.scrollTop = el.scrollHeight;
-    return el.scrollTop;
-  });
-  assert.ok(detailTop > 0);
-  const recordPrevious = detailSheet.getByRole('button', { name: '이전 게임', exact: true });
-  const recordNext = detailSheet.getByRole('button', { name: '다음 게임', exact: true });
-  const infoLink = detailSheet.getByRole('button', { name: '← 게임 정보', exact: true });
-  const recordReturn = detailSheet.getByRole('button', { name: '게임 기록으로 돌아가기', exact: true });
-  const recordLink = detailSheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' });
-  assert.ok(await recordPrevious.isDisabled());
-  assert.ok(await recordNext.isEnabled());
-  await infoLink.evaluate(button => button.click());
-  await recordReturn.waitFor();
-  assert.equal(await recordNext.count(), 0);
-  assert.ok(await recordReturn.evaluate(button => button.getBoundingClientRect().right >
-    button.closest('.game-sheet-panel').getBoundingClientRect().right - 10));
-  await recordLink.evaluate(button => button.click());
-  assert.ok(await recordPrevious.isDisabled());
-  assert.ok(await recordNext.isEnabled());
-  assert.equal(await detailScroll.locator('[data-resume-test="board-record"]').count(), 1);
-  assert.equal(await detailScroll.evaluate(el => el.scrollTop), detailTop);
-  await infoLink.evaluate(button => button.click());
-  await recordReturn.click();
-  const incomingRecord = recordsBoardPage.locator('.play-date-slide-layer .game-sheet-scroll')
-    .filter({ has: recordsBoardPage.locator('[data-resume-test="board-record"]') });
-  await incomingRecord.waitFor();
-  assert.equal(await incomingRecord.evaluate(el => el.scrollTop), detailTop);
-  await recordNext.waitFor();
-  await infoLink.evaluate(button => button.click());
-  const boardTouch = await context.newCDPSession(recordsBoardPage);
-  const infoTitle = await detailSheet.locator('.sheet-sticky-title').boundingBox();
-  const boardContact = { x: infoTitle.x + infoTitle.width / 2, y: infoTitle.y + infoTitle.height / 2 };
-  await boardTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [boardContact] });
-  await boardTouch.send('Input.dispatchTouchEvent', {
-    type: 'touchMove', touchPoints: [{ ...boardContact, x: boardContact.x - 40 }],
-  });
-  await incomingRecord.waitFor();
-  assert.equal(await incomingRecord.evaluate(el => el.scrollTop), detailTop);
-  await boardTouch.send('Input.dispatchTouchEvent', {
-    type: 'touchMove', touchPoints: [{ ...boardContact, x: boardContact.x - 116 }],
-  });
-  await boardTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await recordNext.waitFor();
-  await recordNext.click();
-  await detailSheet.locator('.sheet-sticky-title').getByText('스플렌더 기록', { exact: true }).waitFor();
-  await recordPrevious.click();
-  await detailScroll.locator('[data-resume-test="board-record"]').waitFor();
   const latestPhoto = detailSheet.locator('.sheet-photo-grid img[src$="heavy_strategy.webp"]').first();
   await latestPhoto.click();
   await recordsBoardPage.locator('.pr-lightbox-caption').getByText(/26\.12\.07\(월\)/).waitFor();
@@ -1262,13 +1290,33 @@ async function main() {
       el.previousElementSibling?.classList.contains('pr-rec-photo-wrap') &&
       el.getBoundingClientRect().left === el.previousElementSibling.getBoundingClientRect().left));
     const firstTitle = card.getByRole('button', { name: '페야의늪', exact: true });
-    const firstThumb = card.getByRole('button', { name: '페야의늪 기록 열기', exact: true });
-    assert.ok(await firstTitle.getAttribute('data-game-key'));
-    assert.equal(await firstTitle.getAttribute('data-game-key'), await firstThumb.getAttribute('data-game-key'));
+    const firstThumb = card.getByRole('button', { name: '페야의늪 게임 정보 열기', exact: true });
+    assert.equal(await firstTitle.getAttribute('data-record-game-info'), await firstThumb.getAttribute('data-record-game-info'));
+    await firstTitle.click();
+    const previewSheet = page.locator('#gameSheet.is-active');
+    await previewSheet.locator('.sheet-sticky-title').getByText('페야의늪', { exact: true }).waitFor();
+    await previewSheet.locator('.sheet-sticky-close').click();
+    const participant = card.locator('.pr-tag-who[data-nick="테스트회원"][data-identity-user-id]').first();
+    await participant.scrollIntoViewIfNeeded();
+    const participantBox = await participant.boundingBox();
+    const contact = { x: participantBox.x + participantBox.width / 2, y: participantBox.y + participantBox.height / 2 };
+    const touch = await context.newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [contact] });
+    assert.equal(await participant.getAttribute('data-ui-pressed'), '');
+    assert.equal(await card.getAttribute('data-ui-pressed'), null);
+    assert.equal(await card.evaluate(row => getComputedStyle(row).backgroundColor), 'rgb(255, 255, 255)');
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.detach();
+    await page.locator('#profilePanel').waitFor();
+    assert.equal(await page.locator('#recordIframeModal.is-open').count(), 0);
+    await page.locator('#profilePanel .profile-panel-close:visible').first().click();
+    await page.locator('#profilePanel').waitFor({ state: 'hidden' });
     const originalRecords = await page.evaluate(() => window.CottageDB.getAllPlayRecordsForHub());
     await page.locator('#recentPlayNext').click();
     const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
     await secondCard.locator('.pr-rec-thumb').click();
+    await previewSheet.locator('.sheet-sticky-title').getByText('페야의늪', { exact: true }).waitFor();
+    await previewSheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' }).click();
     await page.locator('.sheet-my-record-item').first().waitFor();
     const sections = page.locator('.sheet-social-group');
     assert.deepEqual(await sections.locator('[id^=sheetCommentsCount], [id^=sheetPhotosCount], [id^=sheetPlayWidget]').evaluateAll(els => els.map(el => el.id.split('-')[0])),
@@ -1393,7 +1441,7 @@ async function main() {
     const secondTitle = secondCard.getByRole('button', { name: '페야의늪', exact: true });
     const homeUrl = page.url();
     await secondTitle.click();
-    await page.locator('#gameSheet.is-active .sheet-sticky-title').getByText('페야의늪 기록', { exact: true }).waitFor();
+    await previewSheet.locator('.sheet-sticky-title').getByText('페야의늪', { exact: true }).waitFor();
     assert.equal(page.url(), homeUrl);
     await page.locator('#gameSheet .sheet-sticky-close').click();
     await page.locator('#gameSheet.is-active').waitFor({ state: 'detached' });
@@ -1551,6 +1599,7 @@ async function main() {
     await secondCard.getByText(/다음에는 다른 시작 카드를/).waitFor();
     assert.equal(await secondCard.locator('.record-review-open').count(), 0);
     await otherCard.locator('.pr-rec-thumb').click();
+    await previewSheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' }).click();
     await page.locator('.sheet-my-record-item').first().waitFor();
     await recordsSection.getByRole('button', { name: '1건 더보기 ▾' }).click();
     assert.equal(await recordsSection.getByRole('link', { name: /게임평/ }).count(), 0);
@@ -1873,6 +1922,7 @@ async function main() {
 
     await page.goto(route + '?view=home#recent-play');
     await page.locator('#recentPlayBody .pr-rec-thumb').first().click();
+    await previewSheet.getByRole('button', { name: '기록 페이지에서 보기 & 남기기 →' }).click();
     await page.getByRole('button', { name: '+ 남기기', exact: true }).click();
     const playModal = page.locator('#sheetPlayModal');
     const playsBefore = await page.evaluate(() => window.CottageDB.getGamePlayCount('438442'));

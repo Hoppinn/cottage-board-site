@@ -362,17 +362,7 @@
       // 참여자 이름 클릭 → 그 회원의 읽기전용 내 보드
       // (Phase D 진입점 규칙: 모임 참여자 외 전부 openOtherProfileSheet — PROJECT_STRUCTURE §5)
       // 회원과 연결되지 않는 이름(비회원 손님 등)은 커서도 안 바뀌고 아무 일도 일어나지 않는다.
-      root.querySelectorAll('.pr-tag-who[data-nick]').forEach(span => {
-        const uid = span.dataset.identityUserId || nickUserMap.get(window.normalizeNick(span.dataset.nick));
-        if (!uid) return;
-        span.dataset.identityUserId = String(uid);
-        span.dataset.identityIconVariant = 'participant';
-        span.style.cursor = 'pointer';
-        span.addEventListener('click', e => {
-          e.stopPropagation();
-          window.openOtherProfileSheet?.(uid);
-        });
-      });
+      window.bindPlayRecordPeople?.(root, nickUserMap);
       void window.CottageAchievements?.hydrateIdentityIcons?.(root);
       // ⋯ 메뉴 「이 날 캡션 복사」 — 메뉴를 닫지 않도록 전파를 멈춘다(복사됨! 표시를 봐야 한다)
       root.querySelectorAll('.pr-rec-caption-action').forEach(btn => {

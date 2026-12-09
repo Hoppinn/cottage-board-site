@@ -1587,20 +1587,10 @@ function _sheetPlayMetaHtml(record, esc) {
 }
 
 function _hydrateSheetParticipantIcons(root, nickUserMap) {
-  root.querySelectorAll('.pr-tag-who[data-nick]').forEach(host => {
-    const userId = host.dataset.identityUserId || nickUserMap.get(window.normalizeNick?.(host.dataset.nick));
-    if (!userId) return;
-    if (!host.dataset.identityUserId) {
-      host.dataset.identityUserId = String(userId);
-      host.dataset.identityIconVariant = 'participant';
-    }
-    host.style.cursor = 'pointer';
-    host.addEventListener('click', event => {
-      event.stopPropagation();
-      const backTo = _sheetBackTo(_currentSheetGameKey);
-      closeGameSheet();
-      window.openOtherProfileSheet?.(userId, { backTo });
-    });
+  window.bindPlayRecordPeople?.(root, nickUserMap, userId => {
+    const backTo = _sheetBackTo(_currentSheetGameKey);
+    closeGameSheet();
+    window.openOtherProfileSheet?.(userId, { backTo });
   });
   void window.CottageAchievements?.hydrateIdentityIcons?.(root);
 }

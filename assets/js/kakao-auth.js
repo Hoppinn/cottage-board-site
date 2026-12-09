@@ -2624,7 +2624,7 @@ const introVoucherCardHtml = _introVoucher
   const _voucherCardSummary = `${voucherBalance}장 보유`;
   const recordBoard = CottageProfilePanel.createRecordBoard({
     stats, photoCount: userStats?.photoCount || 0, readOnly, getGameName,
-    getGameKeyById: _getGameKeyById, openFrame: _openBoardFrameModal,
+    openFrame: _openBoardFrameModal,
   });
   const _usageCardSummary = _statsSummary;
 

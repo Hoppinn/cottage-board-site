@@ -1348,14 +1348,6 @@ async function initRecentPlay() {
     return String(id);
   }
 
-  function rpThumb(gameId) {
-    if (!gameId || !window.gameData) return '';
-    const key = window.gameData[gameId]
-      ? gameId
-      : (Object.entries(window.gameData).find(([, g]) => String(g.bgg?.id) === String(gameId)) || [])[0];
-    return key ? (window.gameData[key]?.images?.thumbnail || '') : '';
-  }
-
   function rpDate(played_at, created_at) {
     // 표시 날짜도 정렬과 같은 기준을 쓴다 — 어긋나면 "최신"으로 뽑힌 행에 다른 날짜가 찍힌다.
     const iso = window.CottageDB?.playRecordSortDate?.({ played_at, created_at })
@@ -1413,20 +1405,20 @@ async function initRecentPlay() {
 
     body.innerHTML = recentRecords.map(r => {
       const name = rpGameName(r.game_id);
-      const thumb = rpThumb(r.game_id);
       const date = rpDate(r.played_at, r.created_at);
-      const gameKey = window.getGameKeyById?.(r.game_id) || r.game_id;
-      const gameAction = gameKey ? `type="button" data-game-key="${esc(gameKey)}" aria-haspopup="dialog"` : '';
+      const catalogKey = window.getGameKeyById(r.game_id);
+      const thumb = window.gameData?.[catalogKey]?.images?.thumbnail;
+      const gameAction = r.game_id ? `type="button" data-record-game-info="${esc(r.game_id)}" aria-haspopup="dialog"` : '';
       const linkedComments = linkedCommentsByRecord.get(String(r.id)) || [];
       // 이 기록이 내 것(또는 오너)인지 — 사진 삭제 권한
       const _canManagePhoto = !!(_me && ((r.user_id && String(r.user_id) === String(_me.id)) || (!r.user_id && r.nickname && r.nickname === (_me.nickname || _me.kakaoNickname)))) || isOwner;
 
       const thumbImage = thumb ? `<img class="pr-rec-thumb" src="${esc(thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : '';
       const thumbHtml = thumbImage && gameAction
-        ? `<button class="rp-game-open rp-game-open--thumb" ${gameAction} aria-label="${esc(name)} 기록 열기">${thumbImage}</button>`
+        ? `<button class="record-game-thumb-link" ${gameAction} aria-label="${esc(name)} 게임 정보 열기">${thumbImage}</button>`
         : thumbImage;
       const titleHtml = gameAction
-        ? `<button class="pr-rec-game-link rp-game-open" ${gameAction}>${esc(name)}</button>`
+        ? `<button class="pr-rec-game-link" ${gameAction}>${esc(name)}</button>`
         : esc(name);
 
       const countTag = r.player_count
@@ -1482,24 +1474,8 @@ async function initRecentPlay() {
     refreshRecentPlayNavigation(visibleRecordId);
     restoreFocus?.focus({ preventScroll: true });
 
-    // 게임명과 썸네일 모두 같은 개별게임 기록을 연다.
-    body.querySelectorAll('.rp-game-open[data-game-key]').forEach(button => {
-      button.addEventListener('click', e => {
-        e.stopPropagation();
-        window.ensureGameSheet?.();
-        window.openGameRecordSheet?.(button.dataset.gameKey);
-      });
-    });
-
     // 참여자 이름 → 해당 회원 읽기전용 보드 (기록에서 user_id가 해석되는 이름만 클릭 가능)
-    body.querySelectorAll('.pr-tag-who[data-nick]').forEach(span => {
-      const uid = span.dataset.identityUserId || _nickUser.get(window.normalizeNick(span.dataset.nick));
-      if (!uid) return;
-      span.dataset.identityUserId = String(uid);
-      span.dataset.identityIconVariant = 'participant';
-      span.style.cursor = 'pointer';
-      span.addEventListener('click', e => { e.stopPropagation(); window.openOtherProfileSheet?.(uid); });
-    });
+    window.bindPlayRecordPeople?.(body, _nickUser);
 
     // 사진 → 라이트박스 (공용 openRecordLightbox — wrap[data-urls] + row[data-record] 사용)
     body.querySelectorAll('.pr-rec-photo').forEach(img => {
@@ -1507,7 +1483,7 @@ async function initRecentPlay() {
         e.stopPropagation();
         const wrap = img.closest('.pr-rec-photo-wrap');
         const row = img.closest('.pr-rec-row');
-        try { window.openRecordLightbox?.(wrap, row, Number(img.dataset.idx || 0)); } catch (err) { console.error('[openRecordLightbox]', err); }
+        try { window.openRecordLightbox?.(wrap, row, Number(img.dataset.idx || 0), { gameInfo: true }); } catch (err) { console.error('[openRecordLightbox]', err); }
       });
     });
     body.querySelectorAll('.pr-rec-photo-more').forEach(el => {
