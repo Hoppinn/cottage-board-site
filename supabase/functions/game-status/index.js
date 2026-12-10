@@ -1,5 +1,8 @@
 const kakaoClientId = '0e496d427628f9f9b239b106cb5313fa';
-const fixedPreviewOrigin = 'https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app';
+const gameStatusOrigins = new Set([
+  'https://cottageboard.com',
+  'https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app',
+]);
 const reactions = new Set(['liked', 'curious', 'played']);
 const thirtyDays = 30 * 24 * 60 * 60 * 1000;
 const encoder = new TextEncoder();
@@ -28,7 +31,7 @@ async function verifiedMember(token, key) {
 }
 
 async function redeemCode(body, key) {
-  if (body.origin !== fixedPreviewOrigin || typeof body.code !== 'string'
+  if (!gameStatusOrigins.has(body.origin) || typeof body.code !== 'string'
     || !/^[!-~]{8,1024}$/.test(body.code)) return respond(400, { error: 'invalid' });
   const tokenResponse = await fetch('https://kauth.kakao.com/oauth/token', {
     method: 'POST',

@@ -1,7 +1,10 @@
 const SESSION_COOKIE = '__Host-cottage_game_session';
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const edgeUrl = 'https://fqddfvprknwcgojwfrbs.supabase.co/functions/v1/game-status';
-const fixedPreviewOrigin = 'https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app';
+const gameStatusOrigins = new Set([
+  'https://cottageboard.com',
+  'https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app',
+]);
 
 function send(res, status, body, cookie) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -51,7 +54,7 @@ module.exports = async function gameStatus(req, res) {
   const origin = req.headers.origin;
   let payload;
   if (body.action === 'session') {
-    if (origin !== fixedPreviewOrigin) return send(res, 404, { error: 'unavailable' });
+    if (!gameStatusOrigins.has(origin)) return send(res, 404, { error: 'unavailable' });
     payload = { action: 'session', origin, code: body.code };
   } else if (body.action === 'set') {
     const session = readSession(req.headers.cookie);
