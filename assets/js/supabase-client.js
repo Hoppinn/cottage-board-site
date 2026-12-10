@@ -850,9 +850,15 @@ window._cottageSess = (function () {
   const GAME_STATUS_EVENT = 'cottage-game-status-changed';
   const gameStatusChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('cottage-game-status') : null;
   const reactionTables = { liked: 'game_likes', curious: 'game_curious' };
+  const userGameStatusRequests = new Map();
 
   function dispatchGameStatusChange(detail) {
-    if (detail.reason === 'record' && fixedGamePreview) previewSnapshotUntil = 0;
+    if (detail.reason === 'record') {
+      userGameStatusRequests.clear();
+      if (fixedGamePreview) previewSnapshotUntil = 0;
+    } else {
+      userGameStatusRequests.delete(String(detail.userId));
+    }
     window.dispatchEvent(new CustomEvent(GAME_STATUS_EVENT, { detail }));
     if (detail.userId !== String(window.getKakaoUser?.()?.id || '')) return;
     for (const [reaction, table] of Object.entries(reactionTables)) {
@@ -994,20 +1000,32 @@ window._cottageSess = (function () {
   }
 
   async function readGameStatus(params) {
-    if (previewStatusMode) return readPreviewGameStatus(params);
-    const { data, error } = await db.rpc('get_game_status', params);
-    if (error) {
+    const retryDelays = params.p_user_id ? [300, 900] : [];
+    for (let attempt = 0; ; attempt++) {
+      if (previewStatusMode) return readPreviewGameStatus(params);
+      const { data, error, status } = await db.rpc('get_game_status', params);
+      if (!error) return data || [];
       if (fixedGamePreview && ['PGRST202', '42883'].includes(error.code)) {
         previewStatusMode = true;
         return readPreviewGameStatus(params);
       }
-      throw error;
+      const transient = status === 0 || status === 408 || status === 429 || status >= 500;
+      const delay = retryDelays[attempt];
+      if (!transient || delay === undefined) throw error;
+      await new Promise(resolve => setTimeout(resolve, delay));
     }
-    return data || [];
   }
 
   function getUserGameStatuses(userId) {
-    return userId ? readGameStatus({ p_user_id: String(userId) }) : Promise.resolve([]);
+    if (!userId) return Promise.resolve([]);
+    const id = String(userId);
+    const pending = userGameStatusRequests.get(id);
+    if (pending) return pending;
+    const request = readGameStatus({ p_user_id: id }).finally(() => {
+      if (userGameStatusRequests.get(id) === request) userGameStatusRequests.delete(id);
+    });
+    userGameStatusRequests.set(id, request);
+    return request;
   }
 
   function getGameStatuses(gameId) {

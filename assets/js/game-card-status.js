@@ -11,6 +11,8 @@
   let account = null;
   let revision = 0;
   let pendingPaint = 0;
+  let pendingRead = false;
+  let loaded = false;
 
   function addBadges(target, flags, placement) {
     if (!target || !flags.length) return;
@@ -72,16 +74,21 @@
     if (!pendingPaint) pendingPaint = requestAnimationFrame(paint);
   }
 
-  async function refresh() {
+  async function refresh(force = false) {
     const userId = window.getKakaoUser?.()?.id;
     const current = userId ? String(userId) : null;
     if (current !== account) {
       account = current;
+      pendingRead = false;
+      loaded = false;
       statuses.clear();
       schedulePaint();
+    } else if (!force && (pendingRead || loaded)) {
+      return;
     }
     const request = ++revision;
     if (!current || !window.CottageDB?.getUserGameStatuses) return;
+    pendingRead = true;
     try {
       const rows = await window.CottageDB.getUserGameStatuses(current);
       if (request !== revision) return;
@@ -92,22 +99,34 @@
           if (id) statuses.set(keyFor(id), row);
         }
       }
+      loaded = true;
       schedulePaint();
-    } catch (error) { console.error('[personal game cards]', error); }
+    } catch (error) {
+      if (request === revision) console.error('[personal game cards]', error);
+    } finally {
+      if (request === revision) pendingRead = false;
+    }
   }
 
   const observer = new MutationObserver(mutations => {
     if (mutations.some(mutation => [...mutation.addedNodes].some(node =>
-      node instanceof Element && (node.matches(selectors) || node.querySelector(selectors))))) schedulePaint();
+      node instanceof Element && (node.matches(selectors) || node.querySelector(selectors))))) {
+      schedulePaint();
+      if (!loaded && !pendingRead && account) void refresh();
+    }
   });
   observer.observe(document.body, { childList: true, subtree: true });
-  window.addEventListener('kakao-auth-ready', refresh);
-  window.addEventListener('cottage-auth-changed', refresh);
+  window.addEventListener('kakao-auth-ready', () => refresh());
+  window.addEventListener('cottage-auth-changed', () => refresh());
+  window.addEventListener('online', () => refresh(true));
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) void refresh(true);
+  });
   window.addEventListener('storage', event => {
     if (event.key === 'kakao_user' || event.key === null) void refresh();
   });
   window.addEventListener('cottage-game-status-changed', ({ detail }) => {
-    if (detail.reason === 'record' || detail.userId === account) void refresh();
+    if (detail.reason === 'record' || detail.userId === account) void refresh(true);
   });
   void refresh();
 })();
