@@ -776,24 +776,24 @@ function _buildSheetRecordsHtml(gameKey) {
 }
 
 const sheetReactions = {
-  liked: { name: '👍 좋아요', listLabel: '좋아요한 회원', buttonId: 'sheetLikeBtn', panelId: 'sheetLikerPanel', limit: 6 },
-  curious: { name: '🤔 궁금해요', listLabel: '궁금해요한 회원', buttonId: 'sheetCuriousBtn', panelId: 'sheetCuriousPanel', limit: 6 },
-  played: { name: '해봤어요', listLabel: '해본 회원', buttonId: 'sheetPlayedBtn', panelId: 'sheetPlayedPanel' },
+  liked: { icon: '👍', name: '좋아요', listLabel: '좋아요한 회원', buttonId: 'sheetLikeBtn', panelId: 'sheetLikerPanel', limit: 6 },
+  curious: { icon: '🤔', name: '궁금해요', listLabel: '궁금해요한 회원', buttonId: 'sheetCuriousBtn', panelId: 'sheetCuriousPanel', limit: 6 },
+  played: { icon: '✓', name: '해봤어요', listLabel: '해본 회원', buttonId: 'sheetPlayedBtn', panelId: 'sheetPlayedPanel' },
 };
 
 function _buildSheetReactionsHtml(gameKey, surface = 'info') {
   const reactionHtml = reaction => {
-    const { name, listLabel, buttonId, panelId } = sheetReactions[reaction];
+    const { icon, name, listLabel, buttonId, panelId } = sheetReactions[reaction];
     const description = reaction === 'played' ? ' aria-describedby="sheetPlayedReason"' : '';
     return `
       <div class="sheet-reaction-btn-wrap" id="${buttonId}Wrap" data-reaction="${reaction}">
         <button class="sheet-reaction-btn" id="${buttonId}" type="button" aria-pressed="false"${description} disabled>
-          <span>${name}</span><span class="sheet-reaction-check" aria-hidden="true" hidden>✓</span>
+          <span class="sheet-reaction-icon" aria-hidden="true">${icon}</span><span>${name}</span>
         </button>
         ${reaction === 'played' ? '<span class="sheet-reaction-reason" id="sheetPlayedReason" hidden>플레이 기록이 있어요</span>' : ''}
         <span class="sheet-reaction-count">—</span>
         <button class="sheet-reaction-expand-btn" id="${buttonId.replace('Btn', 'ExpandBtn')}" type="button" aria-label="${listLabel} 보기" aria-controls="${panelId}" aria-expanded="false" hidden>
-          <span class="sheet-reaction-members-count"></span><span class="sheet-reaction-arrow" aria-hidden="true">▾</span>
+          <span><strong class="sheet-reaction-members-count"></strong>명</span><span class="sheet-reaction-arrow" aria-hidden="true">▾</span>
         </button>
       </div>`;
   };
@@ -1961,7 +1961,6 @@ async function initSheetLikes(gameKey) {
         (a.nickname || '').localeCompare(b.nickname || '', 'ko'));
       const active = !!myStatus?.[reaction];
       const locked = reaction === 'played' && !!myStatus?.has_record;
-      button.querySelector('.sheet-reaction-check').hidden = !active;
       button.setAttribute('aria-pressed', String(active));
       button.disabled = locked || !!root._savingReaction;
       button.onclick = () => onSheetReaction(root, gameKey, reaction, active, userId);
@@ -1972,7 +1971,7 @@ async function initSheetLikes(gameKey) {
       count.hidden = matches.length > 0;
       count.textContent = '0명';
       expand.hidden = !matches.length;
-      expand.querySelector('.sheet-reaction-members-count').textContent = `${matches.length}명`;
+      expand.querySelector('.sheet-reaction-members-count').textContent = matches.length;
       expand.setAttribute('aria-label', `${config.listLabel} ${matches.length}명 보기`);
       panel.replaceChildren();
       for (const member of matches.slice(0, config.limit)) {
