@@ -625,12 +625,14 @@ function renderOwnedPageCards(pageGames) {
           >
 
             <div class="owned-game-thumb">
-              <img
-                src="${detail.thumbnail || detail.image || DEFAULT_GAME_IMAGE}"
-                alt="${detail.title}"
-                loading="lazy"
-                onerror="this.onerror=null; this.src='${DEFAULT_GAME_IMAGE}';"
-              >
+              <span class="game-card-cover">
+                <img
+                  src="${detail.thumbnail || detail.image || DEFAULT_GAME_IMAGE}"
+                  alt="${detail.title}"
+                  loading="lazy"
+                  onerror="this.onerror=null; this.src='${DEFAULT_GAME_IMAGE}';"
+                >
+              </span>
               <span class="owned-img-rating">⭐ ${formatRating(detail.rating)}</span>
             </div>
 

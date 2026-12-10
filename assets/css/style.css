@@ -1560,8 +1560,10 @@ body.recommend-page main{
   white-space:nowrap;
 }
 
-.game-card-cover { display: block; position: relative; margin-bottom: 5px; }
-.game-card-cover img { margin-bottom: 0; }
+.game-card-cover { display: block; position: relative; }
+.game-card-cover img { display: block; }
+.game-card > .game-card-cover { margin-bottom: 5px; }
+.game-card > .game-card-cover img { margin-bottom: 0; }
 .game-card-cover .game-card-rating { top: 5px; left: 5px; }
 
 .game-card-description{
@@ -1963,10 +1965,13 @@ body.recommend-page main{
   box-shadow:none;
   background:var(--card-bg);
 }
-.course-item-card--branch img{
-  width:28px;
-  height:28px;
+.course-item-card .game-card-cover { flex: 0 0 auto; }
+.course-item-card--branch .game-card-cover{
   align-self:center;
+}
+.course-item-card--branch .game-card-cover img{
+  width:36px;
+  height:36px;
 }
 .course-item-card--branch .course-item-text{
   align-items:stretch;
@@ -2002,7 +2007,6 @@ body.recommend-page main{
 }
 
 .course-item-card img{
-  flex:0 0 auto;
   width:42px;
   height:42px;
   object-fit:contain;
@@ -10737,35 +10741,29 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   align-items: center;
   gap: 4px;
 }
-:is([data-personal-game-badges="course"], [data-personal-game-badges="recommend"]) .personal-game-badge--played {
-  color: var(--muted);
-  font-weight: 700;
-}
 [data-personal-game-badges="cover"] {
   position: absolute;
-  right: 5px;
-  bottom: 5px;
+  right: 4px;
+  bottom: 4px;
   display: flex;
   pointer-events: none;
 }
 [data-personal-game-badges="cover"] .personal-game-badge {
-  padding: 1px 5px;
-  border: 1px solid #e5d7bd;
-  border-radius: 6px;
-  background: var(--cream);
-  color: #694529;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / .55);
+  color: #fff;
+  font-size: 10px;
   font-weight: 700;
+}
+.course-item-card [data-personal-game-badges="cover"] { right: 2px; bottom: 2px; }
+.course-item-card [data-personal-game-badges="cover"] .personal-game-badge {
+  padding: 1px 2px;
+  border-radius: 4px;
+  font-size: 9px;
 }
 [data-personal-game-badges="tags"] { display: contents; }
 [data-personal-game-badges="tags"] .personal-game-badge { align-self: center; }
-[data-personal-game-badges="tags"] .personal-game-badge--played {
-  padding: 3px 7px;
-  border: 1px solid #e5d7bd;
-  border-radius: 999px;
-  background: #f5efe4;
-  color: #694529;
-  font-weight: 700;
-}
 
 .guide-usage h2 { margin: 0 0 14px; font-size: clamp(20px, 3vw, 26px); }
 .guide-usage-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }

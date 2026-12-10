@@ -51,17 +51,16 @@
       const cover = card.querySelector('.game-card-cover');
       const ownedMeta = card.querySelector('.owned-game-meta');
       const recommendMeta = card.querySelector('.game-meta');
+      const reactions = cover ? flags.filter(flag => flag !== 'played') : flags;
+      if (cover && status?.played) addBadges(cover, ['played'], 'cover');
       if (note) {
-        note.hidden = !note.textContent.trim() && !flags.length;
-        addBadges(note, flags, 'course');
+        note.hidden = !note.textContent.trim() && !reactions.length;
+        addBadges(note, reactions, 'course');
         courseChanged = true;
-      } else if (cover) {
-        addBadges(cover, flags.filter(flag => flag === 'played'), 'cover');
-        addBadges(recommendMeta, flags.filter(flag => flag !== 'played'), 'recommend');
       } else if (ownedMeta) {
-        addBadges(ownedMeta, ['liked', 'curious', 'played'].filter(flag => status?.[flag]), 'tags');
+        addBadges(ownedMeta, reactions, 'tags');
       } else if (recommendMeta) {
-        addBadges(recommendMeta, flags, 'recommend');
+        addBadges(recommendMeta, reactions, 'recommend');
       } else {
         addBadges(card.querySelector('.pr-game-card-name, strong'), flags, 'title');
       }
