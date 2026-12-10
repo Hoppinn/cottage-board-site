@@ -790,7 +790,6 @@ function _buildSheetReactionsHtml(gameKey, surface = 'info') {
         <button class="sheet-reaction-btn" id="${buttonId}" type="button" aria-pressed="false"${description} disabled>
           <span class="sheet-reaction-label"><span class="sheet-reaction-icon" aria-hidden="true">${icon}</span><span>${name}</span></span>
         </button>
-        ${reaction === 'played' ? '<span class="sheet-reaction-reason" id="sheetPlayedReason" hidden>플레이 기록이 있어요</span>' : ''}
         <span class="sheet-reaction-count">—</span>
         <button class="sheet-reaction-expand-btn" id="${buttonId.replace('Btn', 'ExpandBtn')}" type="button" aria-label="${listLabel} 보기" aria-controls="${panelId}" aria-expanded="false" hidden>
           <span><strong class="sheet-reaction-members-count"></strong>명</span><span class="sheet-reaction-arrow" aria-hidden="true">▾</span>
@@ -801,6 +800,7 @@ function _buildSheetReactionsHtml(gameKey, surface = 'info') {
     <div class="sheet-feedback-reactions" data-game-id="${window.escH(gameKey)}" data-surface="${surface}">
       <div class="sheet-reaction-box">
         ${reactionHtml('liked')}${reactionHtml('curious')}${reactionHtml('played')}
+        <span class="sheet-reaction-reason" id="sheetPlayedReason" hidden>기록으로 체크됨</span>
         ${Object.values(sheetReactions).map(({ panelId, listLabel }) => `<div class="sheet-reaction-users-panel" id="${panelId}" role="group" aria-label="${listLabel}" hidden></div>`).join('')}
       </div>
       <p class="sheet-reaction-preview" hidden>미리보기에서 바꾼 상태는 이 브라우저에만 저장돼요.</p>
@@ -1964,8 +1964,7 @@ async function initSheetLikes(gameKey) {
       button.setAttribute('aria-pressed', String(active));
       button.disabled = locked || !!root._savingReaction;
       button.onclick = () => onSheetReaction(root, gameKey, reaction, active, userId);
-      const reason = wrap.querySelector('.sheet-reaction-reason');
-      if (reason) reason.hidden = !locked;
+      if (reaction === 'played') root.querySelector('#sheetPlayedReason').hidden = !locked;
 
       const count = wrap.querySelector('.sheet-reaction-count');
       count.hidden = matches.length > 0;
