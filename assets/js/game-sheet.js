@@ -51,10 +51,15 @@ function cleanTitleForYoutubeSearch(title) {
     .trim();
 }
 
+const bggRatingFormat = new Intl.NumberFormat('ko-KR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
 function formatRating(value){
   const num = Number(value);
   if(!value || !Number.isFinite(num) || num <= 0) return "-";
-  return num.toFixed(2);
+  return bggRatingFormat.format(num);
 }
 
 function formatDifficultyWeight(value){
