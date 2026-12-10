@@ -380,10 +380,24 @@ function switchRecTab(tabName){
   document.querySelectorAll('.rec-tab-panel').forEach(panel=>{
     panel.classList.toggle('is-hidden', panel.dataset.recPanel !== tabName);
   });
+  positionRecommendTabArrow();
   if (tabName === 'course' && _selectedCourseId) requestAnimationFrame(positionCourseFlowArrows);
 }
 
 const recTabRow = document.getElementById('recTabRow');
+const recommendTabArrow = document.getElementById('recommendTabArrow');
+const coursePickerRow = document.getElementById('coursePickerRow');
+
+function positionRecommendTabArrow() {
+  const filterActive = recTabRow.querySelector('[data-rec-tab="filter"]').classList.contains('is-active');
+  const lowerEdge = filterActive ? recommendFilter : coursePickerRow.hidden ? recTabRow : coursePickerRow;
+  recommendTabArrow.dataset.tabStep = filterActive ? '-1' : '1';
+  recommendTabArrow.textContent = filterActive ? '‹' : '›';
+  recommendTabArrow.setAttribute('aria-label', filterActive ? '기본 입문 코스' : '인원으로 게임 더 찾기');
+  recommendTabArrow.style.insetBlockStart =
+    `${(lowerEdge.getBoundingClientRect().bottom - recTabRow.getBoundingClientRect().top) / 2 - recTabRow.clientTop}px`;
+}
+
 if(recTabRow){
   window.bindAdjacentTabSwipe?.(recTabRow, {
     surfaces: [...document.querySelectorAll('[data-rec-panel]')],
@@ -395,6 +409,8 @@ if(recTabRow){
     switchRecTab(btn.dataset.recTab);
     window.CottageDB?.trackEvent('home_recommend_tab_click', { tab: btn.dataset.recTab });
   });
+  const arrowLayout = new ResizeObserver(positionRecommendTabArrow);
+  for (const area of [recTabRow, coursePickerRow, recommendFilter]) arrowLayout.observe(area);
 }
 
 // 히어로 버튼·헤더메뉴·QR 진입이 공유하는 진입 함수 — 항상 지정한 탭을 켜고 섹션을 연다.
@@ -581,7 +597,6 @@ window.addEventListener('resize', () => {
   if(_selectedCourseId) positionCourseFlowArrows();
 });
 
-const coursePickerRow = document.getElementById('coursePickerRow');
 const courseChipGrid = document.getElementById('courseChipGrid');
 const courseChangeButton = document.getElementById('courseChangeButton');
 const courseCaption = document.getElementById('courseChipCaption');
@@ -602,6 +617,7 @@ function selectCourse(courseId){
   document.getElementById('courseChangeName').textContent = course.name;
   courseChipGrid.hidden = true;
   courseCaption.hidden = true;
+  positionRecommendTabArrow();
   courseChangeButton.focus({ preventScroll: true });
 
   renderCourseList(course);
@@ -624,6 +640,7 @@ if(courseChangeButton){
     coursePickerRow.hidden = true;
     courseChipGrid.hidden = false;
     courseCaption.hidden = false;
+    positionRecommendTabArrow();
     courseListEl.replaceChildren();
     selectedChip?.focus({ preventScroll: true });
   });

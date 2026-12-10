@@ -1682,6 +1682,7 @@ body.recommend-page main{
 .adjacent-tab-arrow[data-tab-step="1"] { inset-inline-end: -10px; }
 .adjacent-tab-arrow:active { background: #f3e6d5; }
 
+#recTabRow { position: relative; }
 #recTabRow:has([data-rec-tab="filter"].is-active),
 #recTabFilter #recommendFilter {
   width: min(calc(100% - 16px), 668px);
@@ -1848,10 +1849,9 @@ body.recommend-page main{
 }
 
 .course-picker{
-  position:relative;
   max-width:520px;
   margin:0 auto 12px;
-  padding:0 24px 0 18px;
+  padding:0 18px;
 }
 .course-picker-row:not([hidden]),
 .course-chip-grid:not([hidden]){
@@ -4224,18 +4224,23 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .sheet-reaction-box {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border: 1px solid var(--line-soft);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--cream);
+  align-items: start;
 }
 .sheet-reaction-btn-wrap {
   display: grid;
   grid-template-rows: 44px minmax(30px, auto) auto;
   align-content: start;
   min-width: 0;
+  border: 1px solid var(--line-soft);
+  background: var(--cream);
 }
-.sheet-reaction-btn-wrap + .sheet-reaction-btn-wrap { border-inline-start: 1px solid var(--line-soft); }
+.sheet-reaction-btn-wrap + .sheet-reaction-btn-wrap { margin-inline-start: -1px; }
+.sheet-reaction-btn-wrap:first-child { border-start-start-radius: 10px; border-end-start-radius: 10px; }
+.sheet-reaction-btn-wrap:last-child { border-start-end-radius: 10px; border-end-end-radius: 10px; }
+.sheet-reaction-btn-wrap:has(.sheet-reaction-users-panel:not([hidden])) {
+  border-end-start-radius: 10px;
+  border-end-end-radius: 10px;
+}
 .sheet-reaction-btn-wrap .sheet-reaction-btn {
   flex-direction: column;
   justify-content: start;
@@ -4280,9 +4285,9 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   translate: 0 -50%;
   width: 11px;
   height: 11px;
-  border: 1px solid #ad9071;
+  border: 1px solid #bcaa93;
   border-radius: 3px;
-  background: var(--paper);
+  background: transparent;
 }
 .sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-check::after {
   content: '';
@@ -4365,6 +4370,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   overflow: auto;
   padding: 7px 4px;
   border-top: 1px solid var(--line-soft);
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
 }
 .sheet-reaction-users-panel .sheet-liker-chip {
   min-width: 0;
