@@ -792,7 +792,7 @@ function _buildSheetReactionsHtml(gameKey, surface = 'info') {
         ${reaction === 'played' ? '<span class="sheet-reaction-reason" id="sheetPlayedReason" hidden>플레이 기록 있음</span>' : ''}
         <span class="sheet-reaction-count">—</span>
         <button class="sheet-reaction-expand-btn" id="${buttonId.replace('Btn', 'ExpandBtn')}" type="button" aria-label="${listLabel} 보기" aria-controls="${panelId}" aria-expanded="false" hidden>
-          <span class="sheet-reaction-counter"><span><strong class="sheet-reaction-members-count"></strong>명</span><span class="sheet-reaction-arrow" aria-hidden="true">▾</span></span>
+          <span class="sheet-reaction-counter"><span class="sheet-reaction-members-count"></span><span class="sheet-reaction-arrow" aria-hidden="true">▾</span></span>
         </button>
         <div class="sheet-reaction-users-panel" id="${panelId}" role="group" aria-label="${listLabel}" hidden></div>
       </div>`;
@@ -1960,7 +1960,7 @@ function renderSheetReactions(root, gameKey, members, userId) {
   function labelRoster(expand, label, open) {
     const count = expand.querySelector('.sheet-reaction-members-count').textContent;
     const includesMe = expand.hasAttribute('data-includes-me') ? ', 나 포함' : '';
-    expand.setAttribute('aria-label', `${label} ${count}명${includesMe} ${open ? '접기' : '보기'}`);
+    expand.setAttribute('aria-label', `${label} ${count}${includesMe} ${open ? '접기' : '보기'}`);
   }
 
   function selectPanel(panelId) {
@@ -1998,7 +1998,7 @@ function renderSheetReactions(root, gameKey, members, userId) {
     count.textContent = '0명';
     expand.hidden = !matches.length;
     expand.toggleAttribute('data-includes-me', active);
-    expand.querySelector('.sheet-reaction-members-count').textContent = matches.length;
+    expand.querySelector('.sheet-reaction-members-count').textContent = `${matches.length}명`;
     labelRoster(expand, config.listLabel, !panel.hidden);
     const renderMembers = () => {
       panel.replaceChildren();
@@ -2009,6 +2009,10 @@ function renderSheetReactions(root, gameKey, members, userId) {
         const name = document.createElement('span');
         name.className = 'sheet-liker-name';
         name.textContent = member.nickname || '이름 없는 회원';
+        if (member.user_id === userId) {
+          chip.classList.add('is-self');
+          chip.setAttribute('aria-label', `${name.textContent}, 나`);
+        }
         chip.appendChild(name);
         chip.onclick = () => {
           const backTo = _sheetBackTo(gameKey);
