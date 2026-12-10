@@ -1702,7 +1702,13 @@ body.recommend-page main{
   visibility: visible;
 }
 
-#recTabRow { position: relative; }
+#recTabRow {
+  position: relative;
+  width: calc(100% - 16px);
+  margin-block-end: 0;
+}
+#recTabRow > .rec-tab-btn { flex-basis: auto; }
+#recTabCourse { padding-block-start: 14px; }
 #recTabRow:has([data-rec-tab="filter"].is-active),
 #recTabFilter #recommendFilter {
   width: min(calc(100% - 16px), 668px);
@@ -1711,9 +1717,7 @@ body.recommend-page main{
 }
 #recTabRow:has([data-rec-tab="filter"].is-active) {
   max-width: none;
-  margin-block-end: 0;
-  padding-block-end: 0;
-  border-block-end: 0;
+  border-block-end-color: transparent;
   border-radius: 14px 14px 0 0;
 }
 #recTabRow:has([data-rec-tab="filter"].is-active) [data-rec-tab="course"] {

@@ -775,6 +775,22 @@ async function verifyRecommendationSheets(context) {
   await banner.getByRole('heading', { name: '추천 게임 찾기' }).waitFor();
   assert.equal(await banner.locator('a[href*="owned-games"]').count(), 0);
 
+  await page.locator('#courseChipGrid .course-chip').first().click();
+  const recommendationBounds = () => page.locator('#recommendTabPages').evaluate(stage => {
+    const { top, height } = stage.getBoundingClientRect();
+    return { top: top + window.scrollY, height };
+  });
+  const courseBounds = await recommendationBounds();
+  const filterTab = page.locator('[data-rec-tab="filter"]');
+  const courseTab = page.locator('[data-rec-tab="course"]');
+  await filterTab.click();
+  await page.locator('[data-rec-tab="filter"][aria-pressed="true"]').waitFor();
+  assert.deepEqual(await recommendationBounds(), courseBounds);
+  await courseTab.click();
+  await page.locator('[data-rec-tab="course"][aria-pressed="true"]').waitFor();
+  assert.deepEqual(await recommendationBounds(), courseBounds);
+  await page.locator('#courseChangeButton').click();
+
   const catalogPage = await context.newPage();
   await catalogPage.goto(route + '?view=owned');
   const catalogToggle = catalogPage.locator('#ownedToolsToggle[aria-expanded="false"]');
