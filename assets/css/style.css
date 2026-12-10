@@ -1804,6 +1804,8 @@ body.recommend-page main{
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:8px;
 }
+.course-picker-row:not([hidden]) { column-gap: 16px; }
+.course-picker:has(.course-picker-row:not([hidden])) { margin-bottom: 22px; }
 .course-chip{
   box-sizing:border-box;
   block-size:52px;
@@ -2877,12 +2879,12 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 }
 
 .owned-game-thumb{
-  flex:0 0 56px;
+  flex:0 0 68px;
 }
 
 .owned-game-thumb img{
-  width:56px;
-  height:56px;
+  width:68px;
+  height:68px;
   flex:none;
   object-fit:contain;
   border-radius:14px;
@@ -2890,7 +2892,13 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   border:1px solid rgba(223,199,161,0.35);
 }
 
-.owned-game-thumb .game-card-rating { top: 3px; left: 3px; }
+.owned-game-thumb .game-card-rating {
+  top: 4px;
+  left: 4px;
+  padding: 1px 3px;
+  font-size: 9px;
+  line-height: 1.35;
+}
 
 .owned-game-info{
   min-width:0;
@@ -4181,19 +4189,15 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   align-items: center;
   justify-content: center;
   gap: 4px;
-  box-sizing: border-box;
-  width: calc(100% - 12px);
-  min-height: 32px;
-  padding: 2px 3px;
-  border: 1px solid #d8c5ac;
-  border-radius: 8px;
-  background: var(--paper);
   white-space: nowrap;
 }
-.sheet-reaction-btn[data-ui-pressed] .sheet-reaction-label { background: #f6eadd; }
-.sheet-reaction-btn[aria-describedby="sheetPlayedReason"] .sheet-reaction-label { border-color: transparent; background: transparent; }
+.sheet-reaction-btn:not(:disabled) .sheet-reaction-label > span:last-child {
+  text-decoration: underline;
+  text-decoration-color: #a68667;
+  text-underline-offset: 4px;
+}
 @media (hover: hover) {
-  .sheet-reaction-btn:not(:disabled):hover .sheet-reaction-label { border-color: #9e7758; }
+  .sheet-reaction-btn:not(:disabled):hover .sheet-reaction-label > span:last-child { text-decoration-color: var(--green); }
 }
 .sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-label {
   color: var(--green);
@@ -10767,6 +10771,10 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .course-item-card [data-personal-game-badges="cover"] .personal-game-badge {
   padding: 1px 2px;
   border-radius: 4px;
+  font-size: 9px;
+}
+.owned-game-thumb [data-personal-game-badges="cover"] .personal-game-badge {
+  padding-inline: 3px;
   font-size: 9px;
 }
 [data-personal-game-badges="tags"] { display: contents; }

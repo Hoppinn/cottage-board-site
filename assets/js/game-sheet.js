@@ -1923,9 +1923,12 @@ function requireLogin(action) {
   showLoginToast();
 }
 
+const sheetReactionQueues = new Map();
+const sheetReactionQueueKey = (gameKey, userId) => JSON.stringify([gameKey, userId]);
+
 async function initSheetLikes(gameKey) {
   const root = gameSheetContent?.querySelector('.sheet-feedback-reactions');
-  if (!root || root._savingReaction || root.dataset.gameId !== String(gameKey) || !window.CottageDB?.getGameStatuses) return;
+  if (!root || root.dataset.gameId !== String(gameKey) || !window.CottageDB?.getGameStatuses) return;
   const request = (root._reactionRequest || 0) + 1;
   root._reactionRequest = request;
   const errorMessage = root.querySelector('.sheet-reaction-error');
@@ -1933,6 +1936,11 @@ async function initSheetLikes(gameKey) {
   const isCurrent = () => root.isConnected && request === root._reactionRequest
     && String(_currentSheetGameKey) === String(gameKey);
   const userId = String(window.getKakaoUser?.()?.id || '');
+  const queue = sheetReactionQueues.get(sheetReactionQueueKey(gameKey, userId));
+  if (queue) {
+    renderQueuedSheetReactions(queue);
+    return;
+  }
 
   try {
     const members = await window.CottageDB.getGameStatuses(gameKey);
@@ -1971,8 +1979,8 @@ function renderSheetReactions(root, gameKey, members, userId) {
     const active = !!myStatus?.[reaction];
     const locked = reaction === 'played' && !!myStatus?.has_record;
     button.setAttribute('aria-pressed', String(active));
-    button.disabled = locked || !!root._savingReaction;
-    button.onclick = () => onSheetReaction(root, gameKey, reaction, active, userId, members);
+    button.disabled = locked;
+    button.onclick = () => onSheetReaction(gameKey, reaction, active, userId, members);
     if (reaction === 'played') {
       root.querySelector('#sheetPlayedReason').hidden = !locked;
       if (locked) button.setAttribute('aria-describedby', 'sheetPlayedReason');
@@ -2020,61 +2028,92 @@ function sheetMembersWithStatus(members, userId, status) {
   return status ? [...others, { ...status, user_id: userId }] : others;
 }
 
-async function onSheetReaction(root, gameKey, reaction, active, loadedUserId, members) {
+function applySheetReaction(status, { reaction, enabled }) {
+  if (status.has_record && ((reaction === 'curious' && enabled) || (reaction === 'played' && !enabled))) return status;
+  const next = { ...status, [reaction]: enabled };
+  if (enabled && (reaction === 'liked' || reaction === 'played')) {
+    next.played = true;
+    next.curious = false;
+  } else if (reaction === 'played' || (reaction === 'curious' && enabled)) {
+    next.liked = false;
+    next.played = false;
+  }
+  return next;
+}
+
+function activeReactionRoot({ gameKey, userId }) {
+  if (String(_currentSheetGameKey) !== String(gameKey) || String(window.getKakaoUser?.()?.id || '') !== userId) return null;
+  const root = gameSheetContent?.querySelector('.sheet-feedback-reactions');
+  return root?.dataset.gameId === String(gameKey) ? root : null;
+}
+
+function renderQueuedSheetReactions(queue) {
+  const root = activeReactionRoot(queue);
+  if (!root) return;
+  root._reactionRequest = (root._reactionRequest || 0) + 1;
+  const previous = queue.members.find(member => member.user_id === queue.userId);
+  const pending = queue.intents.reduce(applySheetReaction, { nickname: queue.nickname, ...previous });
+  renderSheetReactions(root, queue.gameKey, sheetMembersWithStatus(queue.members, queue.userId, pending), queue.userId);
+}
+
+function onSheetReaction(gameKey, reaction, active, loadedUserId, members) {
   const user = window.getKakaoUser?.();
   if (!user) { showLoginToast(); return; }
   const userId = String(user.id);
-  if (userId !== loadedUserId) { await initSheetLikes(gameKey); return; }
-  if (root._savingReaction) return;
+  if (userId !== loadedUserId) { void initSheetLikes(gameKey); return; }
+  const key = sheetReactionQueueKey(gameKey, userId);
+  const currentQueue = sheetReactionQueues.get(key);
+  const queue = currentQueue || { gameKey, userId, nickname: user.nickname, members, intents: [] };
+  sheetReactionQueues.set(key, queue);
+  queue.intents.push({ reaction, enabled: !active });
+  renderQueuedSheetReactions(queue);
+  if (!currentQueue) void saveSheetReactions(key, queue);
+}
 
-  const isSameSheet = () => root.isConnected && String(_currentSheetGameKey) === String(gameKey);
-  const isSameMember = () => String(window.getKakaoUser?.()?.id || '') === userId;
-  const enabled = !active;
-  const previous = members.find(member => member.user_id === userId);
-  const pending = { nickname: user.nickname, ...previous, [reaction]: enabled };
-  if (enabled && (reaction === 'liked' || reaction === 'played')) {
-    pending.played = true;
-    pending.curious = false;
-  } else if (reaction === 'played' || (reaction === 'curious' && enabled)) {
-    pending.liked = false;
-    pending.played = false;
-  }
-  root._savingReaction = true;
-  root._reactionRequest++;
-  root.setAttribute('aria-busy', 'true');
-  const blockedByRecord = previous?.has_record && reaction === 'curious' && enabled;
-  renderSheetReactions(root, gameKey, blockedByRecord ? members : sheetMembersWithStatus(members, userId, pending), userId);
-
-  let result;
-  try {
-    result = await window.CottageDB.setMyGameStatus(userId, gameKey, null, reaction, enabled);
-  } catch (error) {
-    console.error('[onSheetReaction]', error);
-    result = { error: 'unavailable' };
-  } finally {
-    root._savingReaction = false;
-    root.removeAttribute('aria-busy');
-    if (isSameSheet()) {
-      if (isSameMember()) {
-        const actual = result?.error ? members : sheetMembersWithStatus(members, userId, result?.state);
-        renderSheetReactions(root, gameKey, actual, userId);
-      }
-      void initSheetLikes(gameKey);
+async function saveSheetReactions(key, queue) {
+  const { gameKey, userId } = queue;
+  let savedReaction;
+  let failure;
+  while (queue.intents.length && String(window.getKakaoUser?.()?.id || '') === userId) {
+    const { reaction, enabled } = queue.intents[0];
+    let result;
+    try {
+      result = await window.CottageDB.setMyGameStatus(userId, gameKey, null, reaction, enabled);
+    } catch (error) {
+      console.error('[saveSheetReactions]', error);
+      result = { error: 'unavailable' };
     }
+
+    queue.intents.shift();
+    if (result.error) {
+      failure = result;
+      // The Kakao callback can replay one intent. Stop before prompting for that intent.
+      if (result.error === 'login_required') break;
+    } else {
+      queue.members = sheetMembersWithStatus(queue.members, userId, result.state);
+      savedReaction = { reaction, enabled: !!result.state?.[reaction] };
+    }
+    if (queue.intents.length) renderQueuedSheetReactions(queue);
   }
 
-  if (!isSameSheet() || !isSameMember()) return;
-  if (result.error) {
-    window.CottageDB.showGameStatusError(result, showActionToast, loginFromSheet);
+  sheetReactionQueues.delete(key);
+  const root = activeReactionRoot(queue);
+  if (!root) return;
+  renderSheetReactions(root, gameKey, queue.members, userId);
+  void initSheetLikes(gameKey);
+  if (failure) {
+    window.CottageDB.showGameStatusError(failure, showActionToast, loginFromSheet);
     return;
   }
+  if (!savedReaction) return;
+
   const messages = {
     liked: ['좋아요를 취소했어요', '❤️ 좋아하는 게임에 추가됐어요'],
     curious: ['관심을 취소했어요', '👀 해보고 싶은 게임에 추가됐어요'],
     played: ['해봤어요를 해제했어요', '✓ 해본 게임에 추가됐어요'],
   };
-  const saved = !!result.state?.[reaction];
-  showActionToast(messages[reaction][Number(saved)], saved ? '프로필 보드 →' : null, saved ? () => {
+  const { reaction, enabled } = savedReaction;
+  showActionToast(messages[reaction][Number(enabled)], enabled ? '프로필 보드 →' : null, enabled ? () => {
     const backTo = _sheetBackTo(gameKey);
     closeGameSheet();
     window.openProfilePanel?.('taste', { backTo });
@@ -2082,10 +2121,13 @@ async function onSheetReaction(root, gameKey, reaction, active, loadedUserId, me
 }
 
 function refreshOpenGameReactions() {
-  if (_currentSheetGameKey && !gameSheetContent?.querySelector('.sheet-feedback-reactions')?._savingReaction) {
+  if (!_currentSheetGameKey) return;
+  const userId = String(window.getKakaoUser?.()?.id || '');
+  if (!sheetReactionQueues.has(sheetReactionQueueKey(_currentSheetGameKey, userId))) {
     void initSheetLikes(_currentSheetGameKey);
   }
 }
+
 document.addEventListener('DOMContentLoaded', () => {
   if (window !== window.top) return;
   const key = 'kakao_game_status_intent';
