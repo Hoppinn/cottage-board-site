@@ -919,6 +919,7 @@
         if (_openMonth.has(el.querySelector('.pr-month-label')?.textContent?.trim())) el.classList.add('is-open');
       });
     }
+    panel.querySelectorAll('.pr-sub-session.is-open').forEach(hydrateRecordDate);
     setTimeout(() => window.scrollTo(0, _sy), 0);
   }
 
@@ -1153,6 +1154,10 @@
     }
     if (missingTarget) content.querySelector('.pr-view-options').insertAdjacentHTML('afterend', missingTarget);
     stage.append(content);
+    const recordDate = targetRecord && window.CottageDB.playRecordSortDate(targetRecord);
+    for (const date of new Set([targetDate, recordDate].filter(Boolean))) {
+      content.querySelectorAll(`.pr-sub-session[data-date="${CSS.escape(date)}"]`).forEach(mountRecordDate);
+    }
     panel.querySelector('.pr-my-records').addEventListener('click', () => {
       if (!onlyMyRecords && !window.getKakaoUser?.()) { window.requireLogin?.(() => {}); return; }
       onlyMyRecords = !onlyMyRecords;
@@ -1217,7 +1222,10 @@
       month.querySelectorAll('.pr-sub-session.is-open').forEach(el => el.classList.remove('is-open'));
       month.querySelectorAll('.pr-sub-toggle').forEach(btn => { btn.setAttribute('aria-expanded', 'false'); });
       const latest = month.querySelector('.pr-sub-session');
-      latest?.classList.add('is-open');
+      if (latest) {
+        hydrateRecordDate(latest);
+        latest.classList.add('is-open');
+      }
       const latestToggle = latest?.querySelector('.pr-sub-toggle');
       if (latestToggle) { latestToggle.setAttribute('aria-expanded', 'true'); }
     };
@@ -1347,7 +1355,10 @@ const toggle = hd?.querySelector('.pr-session-toggle');
           groupMonth.querySelectorAll('.pr-sub-session.is-open').forEach(el => el.classList.remove('is-open'));
           if (!wasOpen) {
             if (shouldCompensate) compensateHeaderPosition(hd, targetTopBefore);
-            requestAnimationFrame(() => sub.classList.add('is-open'));
+            requestAnimationFrame(() => {
+              hydrateRecordDate(sub);
+              sub.classList.add('is-open');
+            });
             toggle.setAttribute('aria-expanded', 'true');
           } else {
             toggle.setAttribute('aria-expanded', 'false');
@@ -1358,6 +1369,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         if (currentView !== 'date' || !month) {
           sub.classList.toggle('is-open');
           const isOpen = sub.classList.contains('is-open');
+          if (isOpen) hydrateRecordDate(sub);
           toggle.setAttribute('aria-expanded', String(isOpen));
           getPressedTop();
           return;
@@ -1373,21 +1385,14 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         if (!wasOpen) {
           if (shouldCompensate) compensateHeaderPosition(hd, targetTopBefore);
           // 2단계: 위치 보정이 끝난 다음 frame에 새 내용만 펼친다.
-          requestAnimationFrame(() => sub.classList.add('is-open'));
+          requestAnimationFrame(() => {
+            hydrateRecordDate(sub);
+            sub.classList.add('is-open');
+          });
           toggle.setAttribute('aria-expanded', 'true');
         }
       });
     });
-
-    // 참여자 이름 클릭 → 해당 회원 읽기전용 보드 열기
-    window.bindPlayRecordPeople?.(panel, _nickUserMap);
-    const identityReady = window.CottageAchievements?.hydrateIdentityIcons?.(panel);
-    // ⋯ 메뉴 「이 날 캡션 복사」 — 메뉴를 닫지 않도록 전파를 멈춘다(복사됨! 표시를 봐야 한다)
-    panel.querySelectorAll('.pr-rec-caption-action').forEach(btn => {
-      btn.addEventListener('click', e => { e.stopPropagation(); window.copyCaption?.(btn); });
-    });
-    // 후기·게임평 작성자 이름 클릭(보드 열기) + 개별 게임평(✕) 삭제 바인딩
-    _bindLinkedReview(panel);
 
     panel.querySelectorAll('.pr-dates-more-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1396,26 +1401,6 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         btn.textContent = wrap.classList.contains('is-open')
           ? '접기 ▲'
           : '전체보기 ▼';
-      });
-    });
-    panel.querySelectorAll('.pr-rec-more-btn').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const more = btn.closest('.pr-rec-more');
-        const isOpen = more.classList.contains('is-open');
-        document.querySelectorAll('.pr-rec-more.is-open').forEach(m => {
-          m.classList.remove('is-open');
-          const mm = m.querySelector('.pr-rec-more-menu');
-          if (mm) mm.removeAttribute('style');
-        });
-        window.untrackMoreMenu?.();
-        if (!isOpen) {
-          more.classList.add('is-open');
-          const gameId = more.querySelector('.pr-rec-like-action')?.dataset.gameId;
-          if (gameId) void loadRecordMenuStatus(more, gameId);
-          // 위치 계산 + 스크롤 추종은 공용(play-records-utils.js trackMoreMenu)
-          window.trackMoreMenu?.(btn, more.querySelector('.pr-rec-more-menu'));
-        }
       });
     });
     if (!_prMoreOutsideClickBound) {
@@ -1431,67 +1416,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
       });
     }
 
-    panel.querySelectorAll('.pr-rec-del').forEach(btn => {
-      btn.addEventListener('click', async e => {
-        e.stopPropagation();
-        if (!confirm('이 기록을 삭제할까요?')) return;
-        const res = await window.CottageDB?.deleteGamePlay(btn.dataset.id);
-        if (!res?.error) {
-          recordsData = recordsData.filter(r => String(r.id) !== String(btn.dataset.id));
-          refreshRecordedGames();
-          const { _openSess, _openSub, _openMonth, _sy } = _saveViewState(panel);
-          renderRecords(recordsData);
-          _restoreViewState(panel, _openSess, _openSub, _sy, _openMonth);
-        }
-      });
-    });
-
-    panel.querySelectorAll('.pr-rec-photo-del').forEach(btn => {
-      btn.addEventListener('click', async e => {
-        e.stopPropagation();
-        if (!confirm('이 사진을 삭제할까요?')) return;
-        const recId = btn.dataset.id;
-        const delUrl = btn.dataset.url;
-        const idx = recordsData.findIndex(r => String(r.id) === String(recId));
-        if (idx === -1) return;
-        const remaining = parsePhotoUrls(recordsData[idx].photo_url).filter(u => u !== delUrl);
-        let newPhotoUrl = null;
-        if (remaining.length === 1) newPhotoUrl = remaining[0];
-        else if (remaining.length > 1) newPhotoUrl = JSON.stringify(remaining);
-        const res = await window.CottageDB?.updateGamePlay(recId, { photo_url: newPhotoUrl });
-        if (!res?.error) {
-          recordsData[idx].photo_url = newPhotoUrl;
-          const { _openSess, _openSub, _openMonth, _sy } = _saveViewState(panel);
-          renderRecords(recordsData);
-          _restoreViewState(panel, _openSess, _openSub, _sy, _openMonth);
-        }
-      });
-    });
-
-    panel.querySelectorAll('.pr-rec-edit').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        _openInlineEditForm(btn, panel, user);
-      });
-    });
-
-    // 기록 사진 라이트박스
-    panel.querySelectorAll('.pr-rec-photo').forEach(img => {
-      img.addEventListener('click', e => {
-        e.stopPropagation();
-        const wrap = img.closest('.pr-rec-photo-wrap');
-        const row = img.closest('.pr-rec-row');
-        try { _openRecordLightbox(wrap, row, Number(img.dataset.idx || 0), panel); } catch (err) { console.error('[_openRecordLightbox]', err); }
-      });
-    });
-    panel.querySelectorAll('.pr-rec-photo-more').forEach(el => {
-      el.addEventListener('click', e => {
-        e.stopPropagation();
-        const wrap = el.closest('.pr-rec-photo-wrap');
-        wrap.querySelectorAll('.sheet-photo-hidden').forEach(item => item.classList.remove('sheet-photo-hidden'));
-        el.remove();
-      });
-    });
+    const identityReady = bindRecordDetails(panel, panel, user);
 
     // URL 딥링크: ?group=X&date=YYYY-MM-DD → 해당 그룹+날짜 자동 확장
     if (currentView === 'group') {
@@ -1509,6 +1434,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
             if (moreWrap?.querySelector(`[data-date="${urlDate}"]`)) moreWrap.classList.add('is-open');
             const sub = session.querySelector(`.pr-sub-session[data-date="${urlDate}"]`);
             if (sub) {
+              hydrateRecordDate(sub);
               sub.classList.add('is-open');
               setTimeout(() => sub.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250);
             } else {
@@ -1531,15 +1457,128 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     } else panel._stopDateNavigation = bindBoardDateNavigation(panel, currentView);
   }
 
-  function bindRecordedGameNavigation(panel) {
-    const cards = [...panel.querySelectorAll('.pr-game-card[data-record-game-key]')];
-    const gameKeys = [...new Set(cards.map(card => card.dataset.recordGameKey))];
-    for (const card of cards) {
-      card.addEventListener('click', event => {
-        if (event.target.closest('[data-record-game-info]')) return;
-        window.openGameRecordSheet(card.dataset.recordGameKey, { gameKeys });
+  function bindRecordDetails(scope, panel, user) {
+    // 참여자 이름 클릭 → 해당 회원 읽기전용 보드 열기
+    window.bindPlayRecordPeople?.(scope, _nickUserMap);
+    const identityReady = window.CottageAchievements?.hydrateIdentityIcons?.(scope);
+    // ⋯ 메뉴 「이 날 캡션 복사」 — 메뉴를 닫지 않도록 전파를 멈춘다(복사됨! 표시를 봐야 한다)
+    scope.querySelectorAll('.pr-rec-caption-action').forEach(btn => {
+      btn.addEventListener('click', e => { e.stopPropagation(); window.copyCaption?.(btn); });
+    });
+    // 후기·게임평 작성자 이름 클릭(보드 열기) + 개별 게임평(✕) 삭제 바인딩
+    _bindLinkedReview(scope);
+
+    scope.querySelectorAll('.pr-rec-more-btn').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const more = btn.closest('.pr-rec-more');
+        const isOpen = more.classList.contains('is-open');
+        document.querySelectorAll('.pr-rec-more.is-open').forEach(m => {
+          m.classList.remove('is-open');
+          const mm = m.querySelector('.pr-rec-more-menu');
+          if (mm) mm.removeAttribute('style');
+        });
+        window.untrackMoreMenu?.();
+        if (!isOpen) {
+          more.classList.add('is-open');
+          const gameId = more.querySelector('.pr-rec-like-action')?.dataset.gameId;
+          if (gameId) void loadRecordMenuStatus(more, gameId);
+          // 위치 계산 + 스크롤 추종은 공용(play-records-utils.js trackMoreMenu)
+          window.trackMoreMenu?.(btn, more.querySelector('.pr-rec-more-menu'));
+        }
       });
-    }
+    });
+    scope.querySelectorAll('.pr-rec-del').forEach(btn => {
+      btn.addEventListener('click', async e => {
+        e.stopPropagation();
+        if (!confirm('이 기록을 삭제할까요?')) return;
+        const res = await window.CottageDB?.deleteGamePlay(btn.dataset.id);
+        if (!res?.error) {
+          recordsData = recordsData.filter(r => String(r.id) !== String(btn.dataset.id));
+          refreshRecordedGames();
+          const { _openSess, _openSub, _openMonth, _sy } = _saveViewState(panel);
+          renderRecords(recordsData);
+          _restoreViewState(panel, _openSess, _openSub, _sy, _openMonth);
+        }
+      });
+    });
+
+    scope.querySelectorAll('.pr-rec-photo-del').forEach(btn => {
+      btn.addEventListener('click', async e => {
+        e.stopPropagation();
+        if (!confirm('이 사진을 삭제할까요?')) return;
+        const recId = btn.dataset.id;
+        const delUrl = btn.dataset.url;
+        const idx = recordsData.findIndex(r => String(r.id) === String(recId));
+        if (idx === -1) return;
+        const remaining = parsePhotoUrls(recordsData[idx].photo_url).filter(u => u !== delUrl);
+        let newPhotoUrl = null;
+        if (remaining.length === 1) newPhotoUrl = remaining[0];
+        else if (remaining.length > 1) newPhotoUrl = JSON.stringify(remaining);
+        const res = await window.CottageDB?.updateGamePlay(recId, { photo_url: newPhotoUrl });
+        if (!res?.error) {
+          recordsData[idx].photo_url = newPhotoUrl;
+          const { _openSess, _openSub, _openMonth, _sy } = _saveViewState(panel);
+          renderRecords(recordsData);
+          _restoreViewState(panel, _openSess, _openSub, _sy, _openMonth);
+        }
+      });
+    });
+
+    scope.querySelectorAll('.pr-rec-edit').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        _openInlineEditForm(btn, panel, user);
+      });
+    });
+
+    // 기록 사진 라이트박스
+    scope.querySelectorAll('.pr-rec-photo').forEach(img => {
+      img.addEventListener('click', e => {
+        e.stopPropagation();
+        const wrap = img.closest('.pr-rec-photo-wrap');
+        const row = img.closest('.pr-rec-row');
+        try { _openRecordLightbox(wrap, row, Number(img.dataset.idx || 0), panel); } catch (err) { console.error('[_openRecordLightbox]', err); }
+      });
+    });
+    scope.querySelectorAll('.pr-rec-photo-more').forEach(el => {
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        const wrap = el.closest('.pr-rec-photo-wrap');
+        wrap.querySelectorAll('.sheet-photo-hidden').forEach(item => item.classList.remove('sheet-photo-hidden'));
+        el.remove();
+      });
+    });
+
+    return identityReady;
+  }
+
+  const recordDateBodies = new WeakMap();
+
+  function mountRecordDate(card) {
+    const body = card.querySelector(':scope > .pr-sub-body[data-record-date-body]');
+    const renders = recordDateBodies.get(card.closest('.tab-page-live'));
+    const render = body && renders?.[Number(body.dataset.recordDateBody)];
+    if (!render) return null;
+    body.innerHTML = render();
+    delete body.dataset.recordDateBody;
+    return body;
+  }
+
+  function hydrateRecordDate(card) {
+    const body = mountRecordDate(card);
+    if (body) bindRecordDetails(body, card.closest('#prPanelRecords'), window.getKakaoUser?.());
+  }
+
+  function bindRecordedGameNavigation(panel) {
+    const list = panel.querySelector('[data-record-game-list]');
+    list?.addEventListener('click', event => {
+      const card = event.target.closest('.pr-game-card[data-record-game-key]');
+      if (!card || event.target.closest('[data-record-game-info]')) return;
+      const gameKeys = [...new Set([...list.querySelectorAll('.pr-game-card[data-record-game-key]')]
+        .map(item => item.dataset.recordGameKey))];
+      window.openGameRecordSheet(card.dataset.recordGameKey, { gameKeys });
+    });
   }
 
   function bindBoardDateNavigation(panel, view, initialAnchor) {
@@ -1568,7 +1607,12 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         }, 0);
         return { top: boundary, bottom: window.innerHeight };
       },
+      getIncomingPreview(card) {
+        hydrateRecordDate(card);
+        return { element: card.cloneNode(true) };
+      },
       reveal: card => {
+        hydrateRecordDate(card);
         const session = card.closest('.pr-session');
         panel.querySelectorAll('.pr-session.is-open').forEach(open => {
           if (open !== session) setOpen(open, '.pr-session-toggle', false);
@@ -1595,10 +1639,10 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     });
   }
 
-  function renderRecordView(view, data, user, initialDate = '') {
+  function renderRecordView(view, data, user, initialDate, dateBody) {
     if (!data?.length) return '<p class="pr-empty">기록이 없어요.</p>';
-    if (view === 'date') return renderDateView(data, user, initialDate);
-    return view === 'group' ? renderGroupView(data, user) : renderGameView(data, user);
+    if (view === 'date') return renderDateView(data, user, initialDate, dateBody);
+    return view === 'group' ? renderGroupView(data, user, dateBody) : renderGameView(data, user);
   }
 
   function renderRecordViewOptions(view) {
@@ -1617,26 +1661,40 @@ const toggle = hd?.querySelector('.pr-session-toggle');
       cache.revision = recordCommentsRevision;
     }
     const key = `${view}:${date}`;
-    if (!cache.html.has(key)) cache.html.set(key, renderRecordView(view, data, user, date));
+    if (!cache.html.has(key)) {
+      const bodies = [];
+      const dateBody = render => {
+        const index = bodies.push(render) - 1;
+        return `<div class="pr-sub-body" data-record-date-body="${index}"></div>`;
+      };
+      cache.html.set(key, { html: renderRecordView(view, data, user, date, dateBody), bodies });
+    }
     return cache.html.get(key);
   }
 
   function buildRecordViewPage(view, data, user, date, cache) {
     const page = document.createElement('div');
     page.className = 'tab-page-live';
-    page.innerHTML = renderRecordViewOptions(view) + cachedRecordView(view, data, user, date, cache);
+    const { html, bodies } = cachedRecordView(view, data, user, date, cache);
+    page.innerHTML = renderRecordViewOptions(view) + html;
+    recordDateBodies.set(page, bodies);
+    page.querySelectorAll('.pr-sub-session.is-open').forEach(mountRecordDate);
     return page;
   }
 
   function bindToggle(panel, stage, data, user, initialDate, viewCache) {
     const tabRow = panel.querySelector('.pr-view-toggle');
     let previewRevision;
+    const previews = new Map();
     const dateForView = view => !recordTargetShown && view === 'date' ? focusedMeetingDate || initialDate : '';
     if (window.requestIdleCallback) {
       for (const view of ['date', 'group', 'game']) {
         if (view === currentView) continue;
         window.requestIdleCallback(() => {
-          if (stage.isConnected) cachedRecordView(view, data, user, dateForView(view), viewCache);
+          if (!stage.isConnected || previews.has(view)) return;
+          const date = dateForView(view);
+          const page = buildRecordViewPage(view, data, user, date, viewCache);
+          previews.set(view, { page, date, revision: recordCommentsRevision });
         });
       }
     }
@@ -1645,7 +1703,11 @@ const toggle = hd?.querySelector('.pr-session-toggle');
       currentPanel: () => stage.firstElementChild,
       previewPanel(tab) {
         const view = tab.dataset.view;
-        const preview = buildRecordViewPage(view, data, user, dateForView(view), viewCache);
+        const date = dateForView(view);
+        const ready = previews.get(view);
+        previews.delete(view);
+        const preview = ready?.date === date && ready.revision === recordCommentsRevision
+          ? ready.page : buildRecordViewPage(view, data, user, date, viewCache);
         previewRevision = recordCommentsRevision;
         for (const node of preview.querySelectorAll('[id]')) {
           node.dataset.recordPreviewId = node.id;
@@ -1664,7 +1726,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     });
   }
 
-  function renderGroupView(data, user) {
+  function renderGroupView(data, user, dateBody) {
     // 전체 기록 기준 game_id별 날짜순 누적 플레이 순서 계산
     const _orderMap = new Map();
     {
@@ -1752,7 +1814,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
               </div>
               ${_dateCaptionMenu}
             </div>
-            <div class="pr-sub-body">${buildSessionBody(orderedRecs, user, _orderMap)}</div>
+            ${dateBody(() => buildSessionBody(orderedRecs, user, _orderMap))}
           </div>`;
         };
 
@@ -1777,7 +1839,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     return html;
   }
 
-  function renderDateView(data, user, initialDate = '') {
+  function renderDateView(data, user, initialDate, dateBody) {
     // 전체 기록 기준 game_id별 날짜순 누적 플레이 순서 계산
     const _orderMap = new Map();
     {
@@ -1847,17 +1909,12 @@ const toggle = hd?.querySelector('.pr-session-toggle');
             <span class="pr-sub-date">${escH(dateLabel)}</span>
             <span class="pr-sub-summary">${totalDateGames}게임</span>
             <button class="pr-sub-toggle" type="button" aria-expanded="${isLatestDate ? 'true' : 'false'}"><span class="pr-sub-arrow">▾</span></button>
-          </div>
-          <div class="pr-sub-body">`;
+          </div>`;
 
         const sortedGroupEntries = [...groupMap.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ko'));
-
-        for (const [groupName, recs] of sortedGroupEntries) {
-          // 날짜별 보기: 모임명을 buildSessionBody에 넘겨 카드 안 헤더로 흡수(밖에 안 뜨게)
-          html += buildSessionBody(_byEntryOrderAsc(recs), user, _orderMap, groupName || '모임 미선택');
-        }
-
-        html += `</div></div>`;
+        html += dateBody(() => sortedGroupEntries.map(([groupName, recs]) =>
+          buildSessionBody(_byEntryOrderAsc(recs), user, _orderMap, groupName || '모임 미선택')).join(''));
+        html += '</div>';
       }
 
       html += `</div></div>`;

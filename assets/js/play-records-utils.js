@@ -1136,7 +1136,7 @@
       track.append(outgoing, incoming);
       layer.append(track);
       document.body.append(layer);
-      savedPreview?.restore(incoming);
+      savedPreview?.restore?.(incoming);
       outgoing.scrollTop = card.scrollTop;
       const originalStrips = card.querySelectorAll(stripSelector);
       outgoing.querySelectorAll(stripSelector).forEach((strip, index) => {
@@ -1373,7 +1373,7 @@
 
     function resetSlide() {
       if (!slide) return;
-      const { outgoing, incoming, temporary, inert, animations, next } = slide;
+      const { outgoing, incoming, temporary, inert, ariaHidden, animations, next } = slide;
       slide = null;
       next.classList.remove('is-tab-entering');
       animations?.forEach(animation => animation.cancel());
@@ -1382,6 +1382,8 @@
         page.style.transform = '';
       }
       incoming.inert = inert;
+      if (ariaHidden === null) incoming.removeAttribute('aria-hidden');
+      else incoming.setAttribute('aria-hidden', ariaHidden);
       if (temporary) incoming.remove();
       stage.classList.remove('is-tab-sliding');
       stage.style.blockSize = '';
@@ -1396,14 +1398,16 @@
       if (!outgoing || !incoming || outgoing === incoming) return null;
       const temporary = !incoming.isConnected;
       const inert = incoming.inert;
+      const ariaHidden = incoming.getAttribute('aria-hidden');
       const width = stage.clientWidth;
       stage.style.blockSize = `${stage.getBoundingClientRect().height}px`;
       stage.classList.add('is-tab-sliding');
       outgoing.dataset.tabPageMotion = 'outgoing';
       incoming.dataset.tabPageMotion = 'incoming';
       incoming.inert = true;
+      incoming.setAttribute('aria-hidden', 'true');
       if (temporary) stage.append(incoming);
-      slide = { outgoing, incoming, temporary, inert, width, next, step, offset: 0 };
+      slide = { outgoing, incoming, temporary, inert, ariaHidden, width, next, step, offset: 0 };
       moveSlide(slide, 0);
       return slide;
     }

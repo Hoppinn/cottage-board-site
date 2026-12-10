@@ -503,7 +503,7 @@ game-reviews.html — 기록 입력 탭
 [기록 조회]
   - 모임별 보기: group_name → date → records 3단 계층
   - 게임별 보기: game_id → group/player → records
-  - DB에서 최대 200건 조회
+  - 기록 보기는 DB 전체를 ID 기준으로 나눠 조회한다. 접힌 날짜에는 제목과 건수를 표시하고, 펼치거나 날짜를 넘길 때 상세 행을 생성한다.
 
 [기록 수정]
   - ✏️ 버튼 클릭 → 인라인 수정폼 생성

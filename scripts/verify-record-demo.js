@@ -85,6 +85,8 @@ async function verifyNavigation(context) {
   const datePanel = datesPage.locator('#prPanelRecords');
   const december = datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"]');
   await december.getByRole('button', { name: '이전 기록 날짜' }).waitFor();
+  assert.ok(await december.locator('.pr-rec-row').count() > 0);
+  assert.equal(await datePanel.locator('.pr-sub-session:not(.is-open) .pr-rec-row').count(), 0);
   assert.ok(await december.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
   assert.equal(await december.locator('.play-date-arrow').last().getAttribute('aria-label'), '이전 기록 날짜');
 
@@ -113,6 +115,7 @@ async function verifyNavigation(context) {
   assert.equal(await datePanel.locator('.pr-rec-row[data-id="801"]').count(), 1);
   for (const view of ['모임별', '게임별', '날짜별']) {
     await datePanel.getByRole('button', { name: view, exact: true }).click();
+    await datePanel.getByRole('button', { name: view, exact: true, pressed: true }).waitFor();
     assert.equal(await datePanel.getByRole('switch', { name: /내 기록만/ }).getAttribute('aria-checked'), 'true');
   }
   await datePanel.getByRole('switch', { name: /내 기록만/ }).click();
@@ -189,11 +192,13 @@ async function verifyNavigation(context) {
   await datesPage.locator('.play-date-slide-layer').waitFor({ state: 'detached' });
 
   await datePanel.getByRole('button', { name: '모임별', exact: true }).click();
+  await datePanel.getByRole('button', { name: '모임별', exact: true, pressed: true }).waitFor();
   const club = datePanel.locator('.pr-session').filter({ has: datesPage.getByText('코티지보드 동호회', { exact: true }) });
   await club.locator('.pr-session-toggle').click();
   const clubNovember = club.locator('.pr-sub-session.is-open[data-date="2026-11-28"]');
   assert.ok(await clubNovember.getByRole('button', { name: '다음 기록 날짜' }).isDisabled());
   await assertPhotoBeforeReviews(clubNovember);
+  assert.equal(await clubNovember.locator('[data-personal-game-badges]').count(), 0);
   const singlePhoto = clubNovember.locator('.pr-rec-photo-wrap').first();
   await singlePhoto.locator('img').first().evaluate(img => { img.style.width = '180px'; });
   assert.ok(await singlePhoto.evaluate(strip => strip.scrollWidth === strip.clientWidth));
@@ -201,6 +206,7 @@ async function verifyNavigation(context) {
   await club.locator('.pr-sub-session.is-open[data-date="2026-10-31"]').waitFor();
 
   await datePanel.getByRole('button', { name: '게임별', exact: true }).click();
+  await datePanel.getByRole('button', { name: '게임별', exact: true, pressed: true }).waitFor();
   const cardGameName = datePanel.getByRole('button', { name: '페야의늪', exact: true });
   await cardGameName.click();
   const infoSheet = datesPage.locator('#gameSheet.is-active');
@@ -340,6 +346,7 @@ async function verifyNavigation(context) {
   await gameSheet.waitFor({ state: 'hidden' });
   await cardGameName.waitFor();
   await datePanel.getByRole('button', { name: '날짜별', exact: true }).click();
+  await datePanel.getByRole('button', { name: '날짜별', exact: true, pressed: true }).waitFor();
   const dateRecord = datePanel.locator('.pr-sub-session.is-open[data-date="2026-12-01"] .pr-rec-row').first();
   await dateRecord.getByRole('button', { name: '페야의늪 게임 정보 열기', exact: true }).click();
   await gameTitle.getByText('페야의늪', { exact: true }).waitFor();
@@ -400,6 +407,7 @@ async function verifyNavigation(context) {
     datePanel.locator('.pr-sub-session.is-open[data-date="2026-11-28"]')
   );
   await datePanel.getByRole('button', { name: '모임별', exact: true }).click();
+  await datePanel.getByRole('button', { name: '모임별', exact: true, pressed: true }).waitFor();
   await club.locator('.pr-session-toggle').click();
   await assertScrollAdvance(
     club.locator('.pr-sub-session.is-open[data-date="2026-11-28"]'),
@@ -2181,6 +2189,7 @@ async function main() {
     assert.equal(await recordPanel.locator('.pr-rec-row[data-id="1904"]').count(), 1);
     assert.equal(await page.evaluate(async () => (await window.CottageDB.getAllPlayRecordsForHub(50)).length), 50);
     await recordPanel.getByRole('button', { name: '모임별', exact: true }).click();
+    await recordPanel.getByRole('button', { name: '모임별', exact: true, pressed: true }).waitFor();
     assert.equal(await recordPanel.locator('.pr-rec-row[data-id="817"]').count(), 1);
 
     await page.goto(route + '?tab=records#record=817');
