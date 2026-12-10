@@ -625,12 +625,14 @@ function renderOwnedPageCards(pageGames) {
           >
 
             <div class="owned-game-thumb">
-              <img
-                src="${detail.thumbnail || detail.image || DEFAULT_GAME_IMAGE}"
-                alt="${detail.title}"
-                loading="lazy"
-                onerror="this.onerror=null; this.src='${DEFAULT_GAME_IMAGE}';"
-              >
+              <span class="game-card-cover">
+                <img
+                  src="${detail.thumbnail || detail.image || DEFAULT_GAME_IMAGE}"
+                  alt="${detail.title}"
+                  loading="lazy"
+                  onerror="this.onerror=null; this.src='${DEFAULT_GAME_IMAGE}';"
+                >
+              </span>
               <span class="owned-img-rating">⭐ ${formatRating(detail.rating)}</span>
             </div>
 
@@ -770,17 +772,15 @@ async function refreshOwnedPlayHistory(force = false){
   }
   if(!account || !window.CottageDB) return;
 
-  const [records, curious, liked] = await Promise.all([
-    window.CottageDB.getUserPlayedGames(account, user.nickname),
-    window.CottageDB.getUserCuriousGames(account),
-    window.CottageDB.getUserLikedGames(account)
-  ]);
-  if(request !== ownedPlayRequest) return;
-  ownedPageState.playedGameIds = new Set(records.map(record => String(record.game_id)));
-  ownedPageState.curiousGameIds = new Set(curious.filter(Boolean).map(String));
-  ownedPageState.likedGameIds = new Set(liked.filter(Boolean).map(String));
-  ownedPlayFilter.disabled = false;
-  if(ownedPageState.playFilter !== "all") updateOwnedGames();
+  try {
+    const games = await window.CottageDB.getUserGameStatuses(account);
+    if(request !== ownedPlayRequest) return;
+    ownedPageState.playedGameIds = new Set(games.filter(game => game.played && game.game_id).map(game => game.game_id));
+    ownedPageState.curiousGameIds = new Set(games.filter(game => game.curious && game.game_id).map(game => game.game_id));
+    ownedPageState.likedGameIds = new Set(games.filter(game => game.liked && game.game_id).map(game => game.game_id));
+    ownedPlayFilter.disabled = false;
+    if(ownedPageState.playFilter !== "all") updateOwnedGames();
+  } catch(error) { console.error('[refreshOwnedPlayHistory]', error); }
 }
 
 ownedPlayFilter.addEventListener("click", () => {
@@ -791,8 +791,9 @@ ownedPlayFilter.addEventListener("click", () => {
 });
 window.addEventListener("kakao-auth-ready", () => refreshOwnedPlayHistory());
 window.addEventListener("cottage-auth-changed", () => refreshOwnedPlayHistory(true));
-window.addEventListener("cottage-record-changed", () => refreshOwnedPlayHistory(true));
-window.addEventListener("cottage-likes-changed", () => refreshOwnedPlayHistory(true));
+window.addEventListener("cottage-game-status-changed", ({ detail }) => {
+  if(detail.reason === "record" || detail.userId === ownedPlayAccount) refreshOwnedPlayHistory(true);
+});
 window.addEventListener("storage", event => {
   if(event.key === "kakao_user" || event.key === null) refreshOwnedPlayHistory();
 });

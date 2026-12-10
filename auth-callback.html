@@ -14,43 +14,96 @@
 <body>
   <p>로그인 처리 중...</p>
   <script>
+    async function legacyKakaoLogin(code) {
+      const res = await fetch('https://kauth.kakao.com/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: '0e496d427628f9f9b239b106cb5313fa',
+          redirect_uri: window.location.origin + '/auth-callback.html',
+          code: code,
+        }),
+      });
+      const tokenData = await res.json();
+      const accessToken = tokenData.access_token;
+
+      if (!accessToken) {
+        console.error('kakao token error', res.status);
+        document.querySelector('p').textContent = '로그인 오류: ' + (tokenData.error_description || tokenData.error || '알 수 없음');
+        return;
+      }
+      const userRes = await fetch('https://kapi.kakao.com/v2/user/me', {
+        headers: { 'Authorization': 'Bearer ' + accessToken },
+      });
+      if (!userRes.ok) throw new Error('kakao_user_request');
+      const data = await userRes.json();
+      const profile = data.kakao_account?.profile || {};
+      return { id: data.id ? String(data.id) : null, nickname: profile.nickname, photo: profile.profile_image_url };
+    }
+
+    async function resumeGameStatus(intent, userId, verified) {
+      if (!intent || intent.completed) return;
+      const outcome = { completed: true, gameId: intent.gameId, surface: intent.surface, status: 'unavailable' };
+      if (String(intent.userId) !== String(userId)) {
+        outcome.status = 'account';
+      } else if (verified) {
+        const { gameId, customName, reaction, enabled } = intent;
+        try {
+          const response = await fetch('/api/game-status', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'set', userId, gameId, customName, reaction, enabled }),
+            signal: AbortSignal.timeout(16000),
+          });
+          const result = await response.json();
+          if (response.ok && !result.error) {
+            outcome.status = 'saved';
+            if (typeof BroadcastChannel === 'function') {
+              const channel = new BroadcastChannel('cottage-game-status');
+              channel.postMessage({ ...result, reason: 'reaction', userId });
+              channel.close();
+            }
+          } else if (result.error === 'play_record') {
+            outcome.status = 'play_record';
+          }
+        } catch (error) {
+          console.warn('[game status resume]', error.name);
+        }
+      }
+      sessionStorage.setItem('kakao_game_status_intent', JSON.stringify(outcome));
+    }
+
     (async function () {
       const queryParams = new URLSearchParams(window.location.search);
-      const returnUrl = sessionStorage.getItem('kakao_login_return') || '/index.html';
+      const returnTarget = new URL(sessionStorage.getItem('kakao_login_return') || '/index.html', location.origin);
+      const returnUrl = returnTarget.origin === location.origin ? returnTarget.href : '/index.html';
+      const expectedState = sessionStorage.getItem('kakao_login_state');
+      sessionStorage.removeItem('kakao_login_state');
       sessionStorage.removeItem('kakao_login_return');
 
       const code = queryParams.get('code');
+      const pending = sessionStorage.getItem('kakao_game_status_intent');
+      sessionStorage.removeItem('kakao_game_status_intent');
 
       if (code) {
+        if (!expectedState || queryParams.get('state') !== expectedState) {
+          document.querySelector('p').textContent = '로그인 요청이 만료됐어요. 이전 화면에서 다시 로그인해주세요.';
+          return;
+        }
         // Kakao SDK v2: authorize()로 받은 code를 REST API로 교환
         try {
-          const res = await fetch('https://kauth.kakao.com/oauth/token', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
-            body: new URLSearchParams({
-              grant_type: 'authorization_code',
-              client_id: '0e496d427628f9f9b239b106cb5313fa',
-              redirect_uri: window.location.origin + '/auth-callback.html',
-              code: code,
-            }),
+          const session = await fetch('/api/game-status', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'session', code }),
+            signal: AbortSignal.timeout(16000),
           });
-          const tokenData = await res.json();
-          const accessToken = tokenData.access_token;
-
-          if (!accessToken) {
-            console.error('kakao token error', tokenData);
-            document.querySelector('p').textContent = '로그인 오류: ' + (tokenData.error_description || tokenData.error || '알 수 없음');
-            return;
-          }
-          const userRes = await fetch('https://kapi.kakao.com/v2/user/me', {
-            headers: { 'Authorization': 'Bearer ' + accessToken },
-          });
-          const data = await userRes.json();
-          const profile = data.kakao_account?.profile || {};
-          const userId = String(data.id);
+          const identity = (session.status === 404 || session.status === 405)
+            ? await legacyKakaoLogin(code) : session.ok ? (await session.json()).user : null;
+          if (!identity?.id) throw new Error('kakao_user_request');
+          const userId = identity.id;
           const customNick = localStorage.getItem(`cottage_custom_nick_${userId}`);
           const customPhoto = localStorage.getItem(`cottage_custom_photo_${userId}`);
-          const kakaoImg = (profile.profile_image_url || '').replace(/^http:\/\//, 'https://');
+          const kakaoImg = (identity.photo || '').replace(/^http:\/\//, 'https://');
 
           // localStorage에 없는 항목(닉네임·사진)을 DB에서 복원 시도
           let dbNick = null, dbPhoto = null;
@@ -62,7 +115,7 @@
               );
               const pData = await pRes.json();
               const dbProfile = pData?.[0];
-              if (!customNick && dbProfile?.nickname && dbProfile.nickname !== (profile.nickname || '')) {
+              if (!customNick && dbProfile?.nickname && dbProfile.nickname !== (identity.nickname || '')) {
                 dbNick = dbProfile.nickname;
                 localStorage.setItem(`cottage_custom_nick_${userId}`, dbNick);
               }
@@ -78,12 +131,16 @@
 
           const user = {
             id: userId,
-            nickname: customNick || dbNick || profile.nickname || '손님',
-            kakaoNickname: profile.nickname || '',
+            nickname: customNick || dbNick || identity.nickname || '손님',
+            kakaoNickname: identity.nickname || '',
             profileImage: customPhoto || dbPhoto || kakaoImg,
             kakaoProfileImage: kakaoImg,
           };
           localStorage.setItem('kakao_user', JSON.stringify(user));
+          if (pending) {
+            try { await resumeGameStatus(JSON.parse(pending), userId, session.ok); }
+            catch (error) { console.warn('[game status resume]', error.name); }
+          }
         } catch (e) {
           console.error('kakao auth error', e);
           document.querySelector('p').textContent = '로그인 오류 (네트워크): ' + e.message;

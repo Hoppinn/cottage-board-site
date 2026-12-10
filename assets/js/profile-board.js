@@ -24,26 +24,51 @@ const CottageProfileBoard = (() => {
   // 룰 설명 가능(can_explain_rules) — 취향·모임 보드 공유(meeting_game_prefs). game_id는 슬러그.
   const _makeRuleSet = d => new Set((d?.ruleGames || []).map(g => g.game_id ? `id:${g.game_id}` : `cn:${g.custom_name || ''}`));
 
-  // 취향보드 게임 칩 — 📖 룰설명 토글 + ✕ 삭제(모임보드와 동일 패턴, 단 원천 game_likes/curious)
-  function _buildTasteGameItems(games, ruleSet, editOnly, maxInitial = 5) {
+  function _buildTasteGameItems(games, ruleSet, limit, listId, played, editOnly) {
     if (!games.length) return '<p class="taste-game-empty">아직 추가된 게임이 없어요</p>';
     const renderItem = g => {
-      const _gd = g.game_id ? window.gameData?.[g.game_id] : null;
-      const name = _gd
-        ? (_gd.title?.display || _gd.title?.owned || _gd.title?.bgg || String(g.game_id))
-        : (g.custom_name || String(g.game_id || ''));
-      const thumb = _gd?.images?.thumbnail
-        ? `<img class="taste-game-thumb" src="${escH(_gd.images.thumbnail)}" alt="">`
-        : `<span class="taste-game-thumb-empty"></span>`;
-      const gidAttr = g.game_id ? ` data-game-id="${g.game_id}"` : '';
-      const cnAttr = g.custom_name ? ` data-custom-name="${escH(g.custom_name)}"` : '';
-      const clickable = g.game_id ? ' taste-game-item--clickable' : '';
+      const gd = g.game_id ? window.gameData?.[g.game_id] : null;
+      const name = gd?.title?.display || gd?.title?.owned || gd?.title?.bgg || g.custom_name || g.game_id;
+      const thumb = gd?.images?.thumbnail
+        ? `<img class="taste-game-thumb" src="${escH(gd.images.thumbnail)}" alt="">`
+        : '<span class="taste-game-thumb-empty"></span>';
+      const image = gd ? `<button type="button" class="taste-game-open" data-open-profile-game="${escH(g.game_id)}"
+        aria-label="${escH(name)} 게임 정보 보기">${thumb}</button>` : thumb;
       const ruleKey = g.game_id ? `id:${g.game_id}` : `cn:${g.custom_name || ''}`;
-      const ruleOn = ruleSet?.has(ruleKey) ? ' is-on' : '';
-      return `<div class="taste-game-item${clickable}"${gidAttr}${cnAttr}>${thumb}<span class="taste-game-name">${escH(name)}</span>${editOnly(`<button class="mb-rule-btn${ruleOn}" type="button" title="룰 설명 가능">📖</button>`)}${editOnly('<button class="taste-game-del" type="button" title="삭제">✕</button>')}</div>`;
+      const ruleOn = ruleSet.has(ruleKey) ? ' is-on' : '';
+      const gameId = g.game_id || (g.game_key?.startsWith('raw:') ? g.game_key.slice(4) : null);
+      const gidAttr = gameId ? ` data-game-id="${escH(gameId)}"` : '';
+      const cnAttr = g.custom_name ? ` data-custom-name="${escH(g.custom_name)}"` : '';
+      const remove = '<button class="taste-game-del" type="button" title="삭제">✕</button>';
+      const actions = played
+        ? (!gd && !g.has_record ? editOnly(remove) : '')
+        : editOnly(`<button class="mb-rule-btn${ruleOn}" type="button" title="룰 설명 가능">📖</button>${remove}`);
+      return `<div class="taste-game-item"${gidAttr}${cnAttr}>${image}<span class="taste-game-name">${escH(name)}</span>${actions}</div>`;
     };
-    if (games.length <= maxInitial) return games.map(renderItem).join('');
-    return `${games.slice(0, maxInitial).map(renderItem).join('')}<div class="taste-game-more-wrap" hidden>${games.slice(maxInitial).map(renderItem).join('')}</div>`;
+    if (games.length <= limit) return games.map(renderItem).join('');
+    return `${games.slice(0, limit).map(renderItem).join('')}<div id="${listId}More" class="taste-game-more-wrap" hidden>${games.slice(limit).map(renderItem).join('')}</div>`;
+  }
+
+  function _buildProfileGameLists(d, readOnly) {
+    const editOnly = html => readOnly ? '' : html;
+    const ruleSet = _makeRuleSet(d);
+    const playedGames = [...(d.playedGames || [])].sort((a, b) =>
+      String(b.played_at || '').localeCompare(String(a.played_at || '')) || _profileGameName(a).localeCompare(_profileGameName(b), 'ko'));
+    const lists = [
+      ['liked', '❤️ 좋아하는 게임', d.likedGames || [], 4],
+      ['curious', '👀 해보고 싶은 게임', d.curiousGames || [], 4],
+      ['played', '✓ 해본 게임', playedGames, 2],
+    ];
+    return lists.map(([reaction, label, games, limit]) => {
+      const listId = `taste${reaction}List`;
+      const add = reaction === 'played' ? '' : editOnly(`<button class="taste-add-btn taste-add-btn--inline" id="taste${reaction}AddBtn" type="button">+ 게임 추가</button>`);
+      const more = games.length > limit ? `<button class="taste-more-btn" data-taste-list="${listId}" type="button"
+        aria-controls="${listId}More" aria-expanded="false">전체보기 ▼</button>` : '';
+      return `<div class="taste-game-section${reaction === 'liked' ? ' profile-taste-games-section' : ''}" data-profile-reaction="${reaction}">
+        <div class="profile-taste-subtitle profile-taste-games-header"><span>${label} <span class="taste-count" id="taste${reaction}Count">${games.length}개</span></span> ${add}${more}</div>
+        <div class="taste-game-list" id="${listId}">${_buildTasteGameItems(games, ruleSet, limit, listId, reaction === 'played', editOnly)}</div>
+      </div>`;
+    }).join('');
   }
 
   const _profileGameName = game => {
@@ -70,9 +95,6 @@ const CottageProfileBoard = (() => {
   // 내 프로필 보드 정본: 최신 데이터 전체를 3단 게임 취향까지 읽기 전용으로 보여준다.
   function _buildProfileBoardInnerHtml(d, readOnly) {
     const editOnly = html => readOnly ? '' : html;
-    const _ruleSet = _makeRuleSet(d);
-    const likedGames = d.likedGames || [];
-    const curiousGames = d.curiousGames || [];
     const _gameRangeNames = values => (values || []).includes('any')
       ? _INTRO_GAME_TYPE_LABELS.any
       : _introLabels(values, _INTRO_GAME_TYPE_LABELS);
@@ -143,14 +165,8 @@ const CottageProfileBoard = (() => {
         <p class="profile-experience-hint">실제로 플레이해본 범위를 보여줘요.</p>
       </div>
       </div>
-    <div class="taste-game-section profile-taste-games-section">
-      <div class="profile-taste-subtitle profile-taste-games-header"><span>❤️ 좋아하는 게임 <span class="taste-count" id="tastelikedCount">${likedGames.length}개</span></span> ${editOnly('<button class="taste-add-btn taste-add-btn--inline" id="tastelikedAddBtn" type="button">+ 게임 추가</button>')}${likedGames.length > 5 ? '<button class="taste-more-btn" data-taste-list="tastelikedList" type="button">전체보기 ▼</button>' : ''}</div>
-      <div class="taste-game-list" id="tastelikedList">${_buildTasteGameItems(likedGames, _ruleSet, editOnly)}</div>
-    </div>
-    <div class="taste-game-section">
-      <div class="profile-taste-subtitle profile-taste-games-header"><span>👀 해보고 싶은 게임 <span class="taste-count" id="tastecuriousCount">${curiousGames.length}개</span></span> ${editOnly('<button class="taste-add-btn taste-add-btn--inline" id="tastecuriousAddBtn" type="button">+ 게임 추가</button>')}${curiousGames.length > 5 ? '<button class="taste-more-btn" data-taste-list="tastecuriousList" type="button">전체보기 ▼</button>' : ''}</div>
-      <div class="taste-game-list" id="tastecuriousList">${_buildTasteGameItems(curiousGames, _ruleSet, editOnly)}</div>
-    </div>
+    ${!readOnly && window.CottageDB?.isPreviewGameStatus?.() ? '<p class="profile-status-preview">미리보기에서 바꾼 상태는 이 브라우저에만 저장돼요.</p>' : ''}
+    <div class="profile-status-games">${_buildProfileGameLists(d, readOnly)}</div>
     </section>
     <div class="profile-board-action-row">
       ${editOnly(`<button class="profile-board-edit-link" data-board-frame-src="/pages/club/club-intro.html?embed=1&wizard=1#embed=1&wizard=1" data-board-frame-title="${d.questionnaireCompletedAt ? '프로필 수정' : '프로필 작성'}" data-board-frame-wizard="true" data-board-frame-wizard-presentation="parent-surface" type="button">${d.questionnaireCompletedAt ? '프로필 수정' : '프로필 작성'}</button>`)}
@@ -185,6 +201,7 @@ const CottageProfileBoard = (() => {
 
   return {
     renderBoard: _buildProfileBoardInnerHtml,
+    renderGameLists: _buildProfileGameLists,
     renderSummary: _tasteCardSummaryHtml,
     resolveGameName: _profileGameName,
     makeRuleSet: _makeRuleSet,

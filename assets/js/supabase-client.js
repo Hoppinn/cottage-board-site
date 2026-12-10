@@ -181,7 +181,8 @@ window._cottageSess = (function () {
   // 기록 추가/수정/삭제 후 "최근 기록"류 화면에 알리는 신호. 홈의 recordIframeFrame처럼
   // game-reviews.html이 iframe으로 임베드된 경로에선 window.dispatchEvent가 부모(홈)에
   // 안 닿는다 — postMessage도 같이 쏴야 부모 쪽 리스너가 받는다.
-  function _emitRecordChanged() {
+  function _emitRecordChanged(gameStatusChanged = false) {
+    if (gameStatusChanged) emitGameStatusChange({ reason: 'record' });
     // dispatchEvent/postMessage는 정상 브라우저 환경에서 실패하지 않는다 — 방어적 삼킴, 로그 불필요
     try { window.dispatchEvent(new CustomEvent('cottage-record-changed')); } catch (_) {}
     try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'cottage-record-changed' }, '*'); } catch (_) {}
@@ -510,7 +511,7 @@ window._cottageSess = (function () {
             }
           }).catch(e => console.warn('[voucher] grantFirstPlayVoucher 오류:', e));
         }
-        _emitRecordChanged();
+        _emitRecordChanged(true);
         return { success: true, id };
       }
       return { error };
@@ -543,7 +544,7 @@ window._cottageSess = (function () {
     try {
       const { error } = await db.from("game_play_records").delete().eq("id", id);
       if (error) return { error };
-      _emitRecordChanged();
+      _emitRecordChanged(true);
       return { success: true };
     } catch (e) {
       return { error: e };
@@ -590,7 +591,7 @@ window._cottageSess = (function () {
           }).catch(() => {});
         }
       }
-      _emitRecordChanged();
+      _emitRecordChanged('game_id' in fields || 'player_names' in fields || 'played_at' in fields);
       return { success: true };
     } catch (e) {
       return { error: e };
@@ -846,182 +847,278 @@ window._cottageSess = (function () {
     }
   }
 
-  // ── 따봉 (game_likes) ────────────────────────────────────
+  const GAME_STATUS_EVENT = 'cottage-game-status-changed';
+  const gameStatusChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('cottage-game-status') : null;
+  const reactionTables = { liked: 'game_likes', curious: 'game_curious' };
+  const userGameStatusRequests = new Map();
 
-  async function getGameLikeCount(gameId) {
-    try {
-      const { count, error } = await db
-        .from("game_likes")
-        .select("*", { count: "exact", head: true })
-        .eq("game_id", gameId);
-      if (error) console.error('[getGameLikeCount]', error);
-      return count || 0;
-    } catch (err) { console.error('[getGameLikeCount]', err);
-      return 0;
+  function dispatchGameStatusChange(detail) {
+    if (detail.reason === 'record') {
+      userGameStatusRequests.clear();
+      if (fixedGamePreview) previewSnapshotUntil = 0;
+    } else {
+      userGameStatusRequests.delete(String(detail.userId));
+    }
+    window.dispatchEvent(new CustomEvent(GAME_STATUS_EVENT, { detail }));
+    if (detail.userId !== String(window.getKakaoUser?.()?.id || '')) return;
+    for (const [reaction, table] of Object.entries(reactionTables)) {
+      const added = !!detail.state?.[reaction];
+      if (added === !!detail.before?.[reaction]) continue;
+      window.dispatchEvent(new CustomEvent('cottage-likes-changed', {
+        detail: { table, gameId: detail.gameId, customName: detail.customName, added },
+      }));
     }
   }
 
-  async function toggleGameLike(gameId, userId) {
-    if (!gameId || !userId) return { error: "invalid" };
-    try {
-      const { data: existing, error } = await db
-        .from("game_likes")
-        .select("id")
-        .eq("game_id", gameId)
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (error) console.error('[toggleGameLike]', error);
-      if (existing) {
-        const { error: delErr } = await db.from("game_likes").delete().eq("id", existing.id);
-        if (delErr) console.error('[toggleGameLike] delete', delErr);
-        return { liked: false };
-      } else {
-        const { error: insErr } = await db.from("game_likes").insert({ game_id: gameId, user_id: userId });
-        if (insErr) console.error('[toggleGameLike] insert', insErr);
-        return { liked: true };
+  gameStatusChannel?.addEventListener('message', ({ data }) => {
+    if (data?.reason === 'record' || data?.reason === 'reaction') dispatchGameStatusChange(data);
+  });
+
+  function emitGameStatusChange(detail) {
+    dispatchGameStatusChange(detail);
+    gameStatusChannel?.postMessage(detail);
+  }
+
+  // The fixed preview can run before the shared schema ships. Its edits stay in this browser.
+  const fixedGamePreview = location.hostname === 'cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app';
+  const previewMarksKey = 'cottage_preview_game_status_v1';
+  let previewStatusMode = false;
+  let previewSnapshot;
+  let previewSnapshotUntil = 0;
+
+  const previewName = value => String(value ?? '').trim().normalize('NFC').toLowerCase();
+
+  function previewGameReference(gameId, customName) {
+    const raw = String(gameId || customName || '').trim();
+    const key = previewName(raw);
+    const catalogue = window.gameData || {};
+    let slug = gameId && Object.hasOwn(catalogue, gameId) ? String(gameId) : null;
+    if (!slug) {
+      const matches = Object.entries(catalogue).filter(([, game]) => (gameId && String(game.bgg?.id) === raw)
+        || Object.values(game.title || {}).some(value => previewName(value) === key));
+      if (matches.length === 1) slug = matches[0][0];
+    }
+    return { game_key: slug ? `id:${slug}` : `${gameId && /^\d+$/.test(raw) ? 'raw' : 'name'}:${key}`,
+      game_id: slug, custom_name: slug ? null : raw };
+  }
+
+  function readPreviewMarks() {
+    const stored = JSON.parse(localStorage.getItem(previewMarksKey) || '[]');
+    return Array.isArray(stored) ? stored : [];
+  }
+
+  function getPreviewSnapshot() {
+    if (previewSnapshot && Date.now() < previewSnapshotUntil) return previewSnapshot;
+    previewSnapshotUntil = Date.now() + 30000;
+    previewSnapshot = Promise.all([
+      db.from('game_likes').select('user_id,game_id,custom_name,created_at'),
+      db.from('game_curious').select('user_id,game_id,custom_name,created_at'),
+      db.from('game_play_records').select('user_id,game_id,nickname,player_names,played_at,created_at'),
+      db.from('profiles').select('user_id,nickname,real_name'),
+      db.from('member_intros').select('user_id,nickname'),
+    ]).then(results => {
+      for (const result of results) if (result.error) throw result.error;
+      const [liked, curious, records, profiles, intros] = results.map(result => result.data || []);
+      const nicknames = new Map(profiles.map(profile => [String(profile.user_id), profile.nickname]));
+      const identities = new Map();
+      for (const profile of [...profiles, ...intros]) {
+        for (const name of [profile.nickname, profile.real_name]) {
+          const key = _normalizeNickname(name);
+          if (!key || !profile.user_id) continue;
+          if (!identities.has(key)) identities.set(key, new Set());
+          identities.get(key).add(String(profile.user_id));
+        }
       }
-    } catch (e) {
-      return { error: e };
-    }
-  }
-
-  async function hasUserLiked(gameId, userId) {
-    if (!gameId || !userId) return false;
-    try {
-      const { data, error } = await db
-        .from("game_likes")
-        .select("id")
-        .eq("game_id", gameId)
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (error) console.error('[hasUserLiked]', error);
-      return !!data;
-    } catch (err) { console.error('[hasUserLiked]', err);
-      return false;
-    }
-  }
-
-  // ── 궁금해요 (game_curious) ──────────────────────────
-  async function getGameCuriousCount(gameId) {
-    try {
-      const { count, error } = await db
-        .from("game_curious")
-        .select("*", { count: "exact", head: true })
-        .eq("game_id", gameId);
-      if (error) console.error('[getGameCuriousCount]', error);
-      return count || 0;
-    } catch (err) { console.error('[getGameCuriousCount]', err); return 0; }
-  }
-
-  async function toggleGameCurious(gameId, userId) {
-    if (!gameId || !userId) return { error: "invalid" };
-    try {
-      const { data: existing, error } = await db
-        .from("game_curious")
-        .select("id")
-        .eq("game_id", gameId)
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (error) console.error('[toggleGameCurious]', error);
-      if (existing) {
-        const { error: delErr } = await db.from("game_curious").delete().eq("id", existing.id);
-        if (delErr) console.error('[toggleGameCurious] delete', delErr);
-        return { curious: false };
-      } else {
-        const { error: insErr } = await db.from("game_curious").insert({ game_id: gameId, user_id: userId });
-        if (insErr) console.error('[toggleGameCurious] insert', insErr);
-        return { curious: true };
+      const memberId = name => {
+        const ids = identities.get(_normalizeNickname(name));
+        return ids?.size === 1 ? [...ids][0] : null;
+      };
+      const entries = new Map();
+      const refs = new Map();
+      const add = (entry, userId, kind, date) => {
+        if (!userId || (!entry.game_id && !entry.custom_name)) return;
+        const source = JSON.stringify([entry.game_id, entry.custom_name]);
+        if (!refs.has(source)) refs.set(source, previewGameReference(entry.game_id, entry.custom_name));
+        const ref = refs.get(source);
+        const id = JSON.stringify([String(userId), ref.game_key]);
+        if (!entries.has(id)) entries.set(id, { ...ref, user_id: String(userId), nickname: nicknames.get(String(userId)) });
+        const row = entries.get(id);
+        row[kind] = true;
+        if (kind === 'has_record') row.record_game_id = entry.game_id;
+        if (kind !== 'curious' && date && (!row.played_at || date > row.played_at)) row.played_at = date;
+      };
+      for (const item of liked) add(item, item.user_id, 'liked', item.created_at);
+      for (const item of curious) add(item, item.user_id, 'curious', item.created_at);
+      for (const item of records) {
+        const ids = new Set([item.user_id || memberId(item.nickname)]);
+        for (const token of _splitPlayerNames(item.player_names)) {
+          if (item.user_id && _normalizeNickname(item.nickname) === _normalizeNickname(token)) continue;
+          ids.add(memberId(token));
+        }
+        for (const id of ids) add(item, id, 'has_record', item.played_at || item.created_at);
       }
-    } catch (e) { return { error: e }; }
+      return { entries, nicknames };
+    }).catch(error => { previewSnapshotUntil = 0; throw error; });
+    return previewSnapshot;
   }
 
-  async function hasUserCurious(gameId, userId) {
-    if (!gameId || !userId) return false;
-    try {
-      const { data, error } = await db
-        .from("game_curious")
-        .select("id")
-        .eq("game_id", gameId)
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (error) console.error('[hasUserCurious]', error);
-      return !!data;
-    } catch (err) { console.error('[hasUserCurious]', err); return false; }
+  async function readPreviewGameStatus(params) {
+    const { entries, nicknames } = await getPreviewSnapshot();
+    const byPair = new Map(entries);
+    for (const override of readPreviewMarks()) {
+      const key = JSON.stringify([override.user_id, override.game_key]);
+      byPair.set(key, { nickname: nicknames.get(override.user_id), ...override, has_record: !!entries.get(key)?.has_record });
+    }
+    const key = params.p_raw_game ? previewGameReference(params.p_raw_game).game_key : null;
+    return [...byPair.values()].filter(row => key ? row.game_key === key : row.user_id === params.p_user_id)
+      .map(row => {
+        const played = !!(row.marked || row.liked || row.has_record);
+        return { ...row, played, liked: !!row.liked, curious: !played && !!row.curious };
+      });
   }
 
-  async function getUserLikedGames(userId) {
-    if (!userId) return [];
-    try {
-      const { data, error } = await db.from('game_likes').select('game_id').eq('user_id', userId);
-      if (error) console.error('[getUserLikedGames]', error);
-      return (data || []).map(r => r.game_id);
-    } catch (err) { console.error('[getUserLikedGames]', err); return []; }
+  async function setPreviewGameStatus(userId, gameId, customName, reaction, enabled) {
+    if (!['liked', 'curious', 'played'].includes(reaction) || typeof enabled !== 'boolean') return { error: 'invalid' };
+    const ref = previewGameReference(gameId, customName);
+    const before = (await readPreviewGameStatus({ p_user_id: userId })).find(row => row.game_key === ref.game_key) || null;
+    if (before?.has_record && ((reaction === 'played' && !enabled) || (reaction === 'curious' && enabled))) return { error: 'play_record' };
+    const state = { ...ref, user_id: userId, marked: !!(before?.marked || before?.liked), liked: !!before?.liked, curious: !!before?.curious,
+      played_at: before?.played_at || null, [reaction]: enabled };
+    if (enabled && (reaction === 'played' || reaction === 'liked')) {
+      state.marked = true;
+      state.curious = false;
+      state.played_at = new Date().toISOString();
+    }
+    if (reaction === 'played' && !enabled) { state.liked = false; state.marked = false; }
+    if (reaction === 'curious' && enabled) { state.liked = false; state.marked = false; }
+    state.played = !!(state.marked || state.liked || before?.has_record);
+    const overrides = readPreviewMarks().filter(row => row.user_id !== userId || row.game_key !== ref.game_key);
+    localStorage.setItem(previewMarksKey, JSON.stringify([...overrides, state]));
+    const result = { gameId: ref.game_id, customName: ref.custom_name, before, state, success: true, previewOnly: true };
+    emitGameStatusChange({ ...result, reason: 'reaction', userId });
+    return result;
   }
 
-  async function getUserCuriousGames(userId) {
-    if (!userId) return [];
-    try {
-      const { data, error } = await db.from('game_curious').select('game_id').eq('user_id', userId);
-      if (error) console.error('[getUserCuriousGames]', error);
-      return (data || []).map(r => r.game_id);
-    } catch (err) { console.error('[getUserCuriousGames]', err); return []; }
+  async function readGameStatus(params) {
+    const retryDelays = params.p_user_id ? [300, 900] : [];
+    for (let attempt = 0; ; attempt++) {
+      if (previewStatusMode) return readPreviewGameStatus(params);
+      const { data, error, status } = await db.rpc('get_game_status', params);
+      if (!error) return data || [];
+      if (fixedGamePreview && ['PGRST202', '42883'].includes(error.code)) {
+        previewStatusMode = true;
+        return readPreviewGameStatus(params);
+      }
+      const transient = status === 0 || status === 408 || status === 429 || status >= 500;
+      const delay = retryDelays[attempt];
+      if (!transient || delay === undefined) throw error;
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
   }
 
-  async function _getReactionUsers(table, gameId, limit) {
-    try {
-      const { data: rows, error: rowsErr } = await db.from(table).select('user_id').eq('game_id', gameId).limit(limit);
-      if (rowsErr) console.error('[_getReactionUsers]', rowsErr);
-      if (!rows?.length) return [];
-      const ids = rows.map(r => r.user_id);
-      const { data: profs, error: profsErr } = await db.from('profiles').select('user_id, nickname, photo_url, rep_achievement_id').in('user_id', ids);
-      if (profsErr) console.error('[_getReactionUsers]', profsErr);
-      return profs || [];
-    } catch (err) { console.error('[_getReactionUsers]', err); return []; }
+  function getUserGameStatuses(userId) {
+    if (!userId) return Promise.resolve([]);
+    const id = String(userId);
+    const pending = userGameStatusRequests.get(id);
+    if (pending) return pending;
+    const request = readGameStatus({ p_user_id: id }).finally(() => {
+      if (userGameStatusRequests.get(id) === request) userGameStatusRequests.delete(id);
+    });
+    userGameStatusRequests.set(id, request);
+    return request;
   }
 
-  function getGameLikers(gameId, limit = 6) { return _getReactionUsers('game_likes', gameId, limit); }
-  function getGameCuriousUsers(gameId, limit = 6) { return _getReactionUsers('game_curious', gameId, limit); }
-
-  // ── 취향보드 (game_likes / game_curious with custom_name) ────────────
-
-  async function getUserLikedGamesAll(userId) {
-    if (!userId) return [];
-    try {
-      const { data, error } = await db.from('game_likes').select('game_id, custom_name').eq('user_id', userId);
-      if (error) console.error('[getUserLikedGamesAll]', error);
-      return data || [];
-    } catch (err) { console.error('[getUserLikedGamesAll]', err); return []; }
+  function getGameStatuses(gameId) {
+    return gameId ? readGameStatus({ p_raw_game: String(gameId) }) : Promise.resolve([]);
   }
 
-  async function getUserCuriousGamesAll(userId) {
-    if (!userId) return [];
-    try {
-      const { data, error } = await db.from('game_curious').select('game_id, custom_name').eq('user_id', userId);
-      if (error) console.error('[getUserCuriousGamesAll]', error);
-      return data || [];
-    } catch (err) { console.error('[getUserCuriousGamesAll]', err); return []; }
+  async function getMyGameStatus(gameId, userId) {
+    if (!userId) return null;
+    const rows = await getGameStatuses(gameId);
+    return rows.find(row => row.user_id === String(userId)) || null;
   }
 
-  async function addGamePref(userId, gameId, customName, table) {
+  async function setMyGameStatus(userId, gameId, customName, reaction, enabled) {
     if (!userId || (!gameId && !customName)) return { error: 'invalid' };
     try {
-      const row = { user_id: userId };
-      if (gameId) row.game_id = gameId;
-      if (customName) row.custom_name = customName;
-      const { error } = await db.from(table).insert(row);
-      return error ? { error } : { success: true };
-    } catch (e) { return { error: e }; }
+      if (previewStatusMode) return await setPreviewGameStatus(String(userId), gameId, customName, reaction, enabled);
+      const intent = { userId: String(userId), gameId: gameId ? String(gameId) : null,
+        customName: customName || null, reaction, enabled };
+      const response = await fetch('/api/game-status', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set', ...intent }),
+        signal: AbortSignal.timeout(16000),
+      });
+      const result = await response.json();
+      const error = result.error || 'unavailable';
+      if (!response.ok || result.error) return error === 'login_required' ? { error, intent } : { error };
+      emitGameStatusChange({ ...result, reason: 'reaction', userId: String(userId) });
+      return { ...result, success: true };
+    } catch (error) {
+      console.error('[setMyGameStatus]', error);
+      return { error: 'unavailable' };
+    }
   }
 
-  async function removeGamePref(userId, gameId, customName, table) {
-    if (!userId) return { error: 'invalid' };
+  function showGameStatusError(result, showMessage = window.alert, startLogin) {
+    const error = typeof result === 'string' ? result : result?.error;
+    if (error === 'login_required') {
+      if (!window.confirm('해봤어요가 추가되어 카카오 로그인 확인이 한 번 필요해요. 확인을 누르고 돌아오면 방금 선택한 상태가 자동으로 저장돼요.')) return;
+      if (startLogin) { startLogin(result?.intent); return; }
+      let loginWindow = window;
+      try {
+        if (window.top.location.origin === location.origin && window.top.kakaoLogin) loginWindow = window.top;
+      } catch { /* Same-origin login remains available in the current window. */ }
+      loginWindow.kakaoLogin?.({ gameStatusIntent: result?.intent });
+      return;
+    }
+    showMessage(error === 'play_record' ? '플레이 기록이 있어 해봤어요가 유지돼요.' : '게임 상태를 저장하지 못했어요. 다시 시도해주세요.');
+  }
+
+  async function toggleReaction(gameId, userId, reaction) {
     try {
-      let q = db.from(table).delete().eq('user_id', userId);
-      if (gameId) q = q.eq('game_id', gameId);
-      else if (customName) q = q.eq('custom_name', customName).is('game_id', null);
-      const { error } = await q;
-      return error ? { error } : { success: true };
-    } catch (e) { return { error: e }; }
+      const previous = await getMyGameStatus(gameId, userId);
+      const result = await setMyGameStatus(userId, gameId, null, reaction, !previous?.[reaction]);
+      return result.error ? result : { ...result, [reaction]: !!result.state?.[reaction] };
+    } catch (error) {
+      console.error('[toggleReaction]', error);
+      return { error: 'unavailable' };
+    }
+  }
+
+  function toggleGameLike(gameId, userId) { return toggleReaction(gameId, userId, 'liked'); }
+  function toggleGameCurious(gameId, userId) { return toggleReaction(gameId, userId, 'curious'); }
+
+  function readReaction(fn, fallback) {
+    return fn().catch(error => { console.error('[readReaction]', error); return fallback; });
+  }
+  function getGameLikeCount(gameId) { return readReaction(async () => (await getGameStatuses(gameId)).filter(row => row.liked).length, 0); }
+  function getGameCuriousCount(gameId) { return readReaction(async () => (await getGameStatuses(gameId)).filter(row => row.curious).length, 0); }
+  function hasUserLiked(gameId, userId) { return readReaction(async () => !!(await getMyGameStatus(gameId, userId))?.liked, false); }
+  function hasUserCurious(gameId, userId) { return readReaction(async () => !!(await getMyGameStatus(gameId, userId))?.curious, false); }
+  function getReactionMembers(gameId, reaction, limit) {
+    return readReaction(async () => (await getGameStatuses(gameId)).filter(row => row[reaction]).slice(0, limit)
+      .map(({ user_id, nickname, photo_url, rep_achievement_id }) => ({ user_id, nickname, photo_url, rep_achievement_id })), []);
+  }
+  function getGameLikers(gameId, limit = 6) { return getReactionMembers(gameId, 'liked', limit); }
+  function getGameCuriousUsers(gameId, limit = 6) { return getReactionMembers(gameId, 'curious', limit); }
+
+  function preferenceRows(rows, reaction) {
+    return rows.filter(row => row[reaction]).map(({ game_id, custom_name }) => ({ game_id, custom_name }));
+  }
+  async function getUserLikedGames(userId) { return (await getUserLikedGamesAll(userId)).map(row => row.game_id); }
+  async function getUserCuriousGames(userId) { return (await getUserCuriousGamesAll(userId)).map(row => row.game_id); }
+  function getUserLikedGamesAll(userId) { return readReaction(async () => preferenceRows(await getUserGameStatuses(userId), 'liked'), []); }
+  function getUserCuriousGamesAll(userId) { return readReaction(async () => preferenceRows(await getUserGameStatuses(userId), 'curious'), []); }
+
+  function addGamePref(userId, gameId, customName, table) {
+    const reaction = Object.keys(reactionTables).find(key => reactionTables[key] === table);
+    return setMyGameStatus(userId, gameId, customName, reaction, true);
+  }
+
+  function removeGamePref(userId, gameId, customName, table) {
+    const reaction = Object.keys(reactionTables).find(key => reactionTables[key] === table);
+    return setMyGameStatus(userId, gameId, customName, reaction, false);
   }
 
   async function getCustomPrefSuggestions() {
@@ -1193,11 +1290,10 @@ window._cottageSess = (function () {
   async function getMeetingProfile(userId) {
     if (!userId) return null;
     try {
-      const [profileRes, introRes, likedGames, curiousGames, ruleGames] = await Promise.all([
+      const [profileRes, introRes, statuses, ruleGames] = await Promise.all([
         db.from('profiles').select('bio').eq('user_id', userId).maybeSingle(),
         db.from('member_intros').select('*').eq('user_id', userId).maybeSingle(),
-        getUserLikedGamesAll(userId),
-        getUserCuriousGamesAll(userId),
+        getUserGameStatuses(userId),
         getMeetingGamePrefs(userId, 'can_explain_rules'),
       ]);
       // Promise.all + 비구조분해 결과라 2단계 codemod가 지나친 자리 — 쿼리 오류가 조용히 빈 값이 됨
@@ -1233,8 +1329,9 @@ window._cottageSess = (function () {
         clocktowerPreference: intro.clocktower_preference || '',
         expectation: intro.expectation || '',
         questionnaireCompletedAt: intro.questionnaire_completed_at || null,
-        likedGames,
-        curiousGames,
+        likedGames: preferenceRows(statuses, 'liked'),
+        curiousGames: preferenceRows(statuses, 'curious'),
+        playedGames: statuses.filter(row => row.played),
         ruleGames,
       };
     } catch (err) { console.error('[getMeetingProfile]', err); return null; }
@@ -2336,6 +2433,12 @@ window._cottageSess = (function () {
     getGroupNames,
     getPlayerNames,
     getAllPlayRecordsForHistory,
+    getGameStatuses,
+    isPreviewGameStatus: () => previewStatusMode,
+    getUserGameStatuses,
+    getMyGameStatus,
+    setMyGameStatus,
+    showGameStatusError,
     getGameLikeCount,
     toggleGameLike,
     hasUserLiked,

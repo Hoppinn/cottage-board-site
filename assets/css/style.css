@@ -1560,6 +1560,12 @@ body.recommend-page main{
   white-space:nowrap;
 }
 
+.game-card-cover { display: block; position: relative; }
+.game-card-cover img { display: block; }
+.game-card > .game-card-cover { margin-bottom: 5px; }
+.game-card > .game-card-cover img { margin-bottom: 0; }
+.game-card-cover .game-card-rating { top: 5px; left: 5px; }
+
 .game-card-description{
   margin:4px 0 8px;
   color:var(--green);
@@ -1581,7 +1587,7 @@ body.recommend-page main{
   justify-content:center;
 }
 
-.game-meta span{
+.game-meta > span:where(:not([data-personal-game-badges])){
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -1959,26 +1965,21 @@ body.recommend-page main{
   box-shadow:none;
   background:var(--card-bg);
 }
-.course-item-card--branch img{
-  width:28px;
-  height:28px;
+.course-item-card .game-card-cover { flex: 0 0 auto; }
+.course-item-card--branch .game-card-cover{
   align-self:center;
+}
+.course-item-card--branch .game-card-cover img{
+  width:36px;
+  height:36px;
 }
 .course-item-card--branch .course-item-text{
   align-items:stretch;
   gap:0;
 }
-/* 메인(70px대)과 높이 차가 크면(원래 96px대) 그리드가 메인을 위아래로
-   띄운 채 가운데정렬해 진행 화살표 위치가 행마다 흔들린다(2026-08 실측) —
-   제목을 2줄 클램프 대신 1줄 말줄임으로 낮춰 높이차를 줄인다. */
 .course-item-card--branch .course-item-text strong{
   font-size:11.5px;
   text-align:center;
-  display:block;
-  -webkit-line-clamp:unset;
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
 }
 .course-item-card--branch .course-item-text em{
   text-align:center;
@@ -2006,7 +2007,6 @@ body.recommend-page main{
 }
 
 .course-item-card img{
-  flex:0 0 auto;
   width:42px;
   height:42px;
   object-fit:contain;
@@ -2029,11 +2029,8 @@ body.recommend-page main{
   color:#111;
   line-height:1.25;
   letter-spacing:-0.3px;
-  display:-webkit-box;
-  -webkit-line-clamp:2;
-  line-clamp:2;
-  -webkit-box-orient:vertical;
-  overflow:hidden;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
 }
 /* 1줄+말줄임이었다가 "문장 중간에 잘려 의미가 손실된다"는 재검토로 2줄
    클램프로 전환(2026-08) — 제목과 같은 패턴. 예전엔 카드 높이를 행마다
@@ -2049,6 +2046,13 @@ body.recommend-page main{
   line-clamp:2;
   -webkit-box-orient:vertical;
   overflow:hidden;
+}
+.course-item-text .course-item-note[hidden] { display: none; }
+.course-item-text .course-item-note:has(> [data-personal-game-badges]) {
+  display: block;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
 }
 
 /* ── 추천게임 전체보기: 내 보드와 같은 대형 패널 규격 ── */
@@ -2129,6 +2133,8 @@ body.recommend-page main{
 }
 /* 오버레이 안 game-card: 캐러셀 아닌 그리드 아이템으로 */
 .recommend-overlay-list .game-card{
+  display:flex;
+  flex-direction:column;
   flex:none;
   min-width:0;
   max-width:none;
@@ -2137,7 +2143,7 @@ body.recommend-page main{
   padding:8px;
 }
 
-.recommend-overlay-list .game-meta span{
+.recommend-overlay-list .game-meta > span:where(:not([data-personal-game-badges])){
   font-size:8px;
   height:18px;
   padding:0 5px;
@@ -2924,7 +2930,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   font-size:12px;
 }
 
-.owned-game-meta span{
+.owned-game-meta > span:where(:not([data-personal-game-badges])){
   display:inline-flex;
   align-items:center;
   min-height:22px;
@@ -4147,27 +4153,116 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   width:100%;
 }
 
-.sheet-feedback-reactions{
-  display:flex;
-  gap:8px;
-  margin-top:10px;
-  margin-bottom:10px;
+.sheet-feedback-reactions { margin: 10px 0; }
+.sheet-reaction-box {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--cream);
 }
-.sheet-reaction-group{display:flex;flex-direction:column;flex:1;}
-.sheet-reaction-btn-wrap{border:1px solid var(--line-soft);border-radius:10px;overflow:hidden;background:var(--cream);}
-.sheet-reaction-btn-row{display:flex;align-items:stretch;}
-.sheet-reaction-btn-wrap .sheet-reaction-btn{border:none;border-radius:0;background:transparent;flex:1;}
-.sheet-reaction-btn-wrap .sheet-reaction-btn:hover{background:var(--line-soft);}
-/* is-active: 본인이 누른 상태 */
-#sheetLikeBtnWrap.is-active{border-color:#4a7c59;background:#e8f3ec;}
-#sheetLikeBtnWrap.is-active .sheet-reaction-btn{color:#2d5c3a;}
-#sheetCuriousBtnWrap.is-active{border-color:#b07f4a;background:#fef6e8;}
-#sheetCuriousBtnWrap.is-active .sheet-reaction-btn{color:var(--green);}
-.sheet-reaction-expand-btn{display:none;align-items:center;justify-content:center;background:transparent;border:none;padding:0 10px;font-size:12px;color:var(--muted);cursor:pointer;transition:background .15s;}
-.sheet-reaction-expand-btn:hover{background:var(--line-soft);color:var(--text);}
-.sheet-reaction-btn-wrap.has-users .sheet-reaction-expand-btn{display:flex;}
-.sheet-reaction-users-panel{display:none;flex-wrap:wrap;gap:4px;padding:6px 8px 8px;}
-.sheet-reaction-users-panel.is-open{display:flex;border-top:1px solid var(--line-soft);}
+.sheet-reaction-btn-wrap {
+  display: grid;
+  grid-template-rows: 44px 44px;
+  align-content: start;
+  min-width: 0;
+}
+.sheet-reaction-btn-wrap + .sheet-reaction-btn-wrap { border-inline-start: 1px solid var(--line-soft); }
+.sheet-reaction-btn-wrap .sheet-reaction-btn {
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  font-weight: 600;
+}
+.sheet-reaction-btn-wrap .sheet-reaction-btn:hover { background: transparent; }
+.sheet-reaction-btn-wrap .sheet-reaction-btn[data-ui-pressed] {
+  background: #f6eadd;
+  outline: none;
+  filter: none;
+  transition: none;
+}
+.sheet-reaction-btn:disabled { cursor: default; }
+.sheet-reaction-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+.sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-label {
+  color: var(--green);
+  font-weight: 750;
+}
+.sheet-reaction-icon { flex: 0 0 1.1em; text-align: center; font-weight: 700; }
+.sheet-reaction-count,
+.sheet-reaction-expand-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.sheet-reaction-expand-btn {
+  justify-self: center;
+  min-width: 44px;
+  cursor: pointer;
+  color: var(--text);
+  border-radius: 7px;
+  -webkit-tap-highlight-color: transparent;
+}
+.sheet-reaction-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 7px;
+}
+.sheet-reaction-members-count { font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.sheet-reaction-arrow { color: var(--muted); }
+.sheet-reaction-expand-btn[data-ui-pressed] { background: transparent; outline: none; filter: none; }
+.sheet-reaction-expand-btn[data-ui-pressed] .sheet-reaction-counter,
+.sheet-reaction-expand-btn[aria-expanded="true"] .sheet-reaction-counter { background: #f6eadd; }
+@media (hover: hover) {
+  .sheet-reaction-expand-btn:hover .sheet-reaction-counter { background: #f6eadd; }
+}
+.sheet-reaction-box button:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.sheet-reaction-box [hidden] { display: none; }
+.sheet-reaction-reason {
+  justify-self: center;
+  padding: 0 2px 6px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+  word-break: keep-all;
+}
+.sheet-reaction-users-panel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 7px 4px;
+  border-top: 1px solid var(--line-soft);
+}
+.sheet-reaction-users-panel .sheet-liker-chip {
+  min-width: 0;
+  min-height: 28px;
+  padding-inline: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 390px) {
+  .sheet-reaction-btn-wrap .sheet-reaction-btn { font-size: 13px; }
+  .sheet-reaction-label { gap: 3px; padding-inline: 3px; }
+  .sheet-reaction-reason { font-size: 10px; }
+}
+.sheet-reaction-error, .sheet-reaction-preview { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 
 /* 게임 설명 + 더보기/접기 */
 .sheet-desc-wrap{
@@ -4260,7 +4355,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .sheet-liker-chip{display:inline-flex;align-items:center;background:var(--bg-soft);border:1px solid #e8dfd0;border-radius:12px;padding:2px 8px;font-size:11px;color:#5a4535;cursor:pointer;transition:background .15s;white-space:nowrap;}
 .sheet-liker-chip:hover{background:var(--line-soft);}
 .sheet-liker-name{font-size:11px;font-weight:600;color:inherit;}
-.sheet-reaction-users-panel{gap:4px;padding:6px 8px 8px;flex-wrap:wrap;}
+
 
 .sheet-comment-item{
   cursor:default;
@@ -5037,6 +5132,9 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .taste-bio-save-btn{background:var(--green,#4caf50);color:#fff;border-color:var(--green,#4caf50);font-weight:700;}
 .taste-bio-cancel-btn{background:#fff;color:var(--muted);}
 .taste-game-list{display:flex;flex-direction:column;gap:2px;margin-bottom:8px;}
+.taste-game-open { display: flex; flex: none; padding: 0; border: 0; border-radius: 5px; background: none; cursor: pointer; }
+.taste-game-open:hover { opacity: .75; }
+.profile-status-preview { margin: 20px 0 0; color: var(--muted); font-size: 12px; }
 .taste-game-item{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);}
 .taste-game-item:last-child{border-bottom:none;}
 .taste-game-item--clickable{cursor:pointer;}
@@ -9110,7 +9208,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     font-size:12px;
   }
 
-  .game-meta span{
+  .game-meta > span:where(:not([data-personal-game-badges])){
     height:24px;
     font-size:10px;
   }
@@ -9699,7 +9797,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   #gameScroll .game-card-description{
     font-size:11px;
   }
-  #gameScroll .game-meta span{
+  #gameScroll .game-meta > span:where(:not([data-personal-game-badges])){
     height:22px;
     font-size:10px;
   }
@@ -9727,7 +9825,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .owned-game-info p{
     font-size:16px;
   }
-  .owned-game-meta span{
+  .owned-game-meta > span:where(:not([data-personal-game-badges])){
     font-size:15px;
     min-height:30px;
     padding:6px 14px;
@@ -10610,3 +10708,67 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .sheet-my-record-item > .pr-rec-review{margin:0 14px 10px;width:calc(100% - 28px);flex-basis:calc(100% - 28px);overflow-wrap:anywhere;}
 .sheet-my-record-item > .sheet-play-record-photos{padding:0 14px 12px;box-sizing:border-box;}
 .sheet-my-record-item > .sheet-rec-more-actions{margin:0 14px 8px;}
+
+/* Personal game status in browse and record lists */
+.pr-game-card-name:has(> [data-personal-game-badges]) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.personal-game-badge {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+[data-personal-game-badges="title"] .personal-game-badge { margin-inline-start: 4px; }
+[data-personal-game-badges="title"] .personal-game-badge--played {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--green);
+  color: white;
+}
+[data-personal-game-badges="course"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: .25em;
+}
+[data-personal-game-badges="recommend"] {
+  display: flex;
+  flex: 0 0 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+}
+[data-personal-game-badges="cover"] {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  pointer-events: none;
+}
+[data-personal-game-badges="cover"] .personal-game-badge {
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / .55);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.course-item-card [data-personal-game-badges="cover"] { right: 2px; bottom: 2px; }
+.course-item-card [data-personal-game-badges="cover"] .personal-game-badge {
+  padding: 1px 2px;
+  border-radius: 4px;
+  font-size: 9px;
+}
+[data-personal-game-badges="tags"] { display: contents; }
+[data-personal-game-badges="tags"] .personal-game-badge { align-self: center; }
+
+.guide-usage h2 { margin: 0 0 14px; font-size: clamp(20px, 3vw, 26px); }
+.guide-usage-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.guide-usage-grid section { padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--cream); }
+.guide-usage-grid h3 { margin: 0 0 8px; font-size: 16px; }
+.guide-usage-grid p { margin: 0 0 10px; line-height: 1.65; }
+.guide-usage-grid a { display: inline-block; margin: 3px 10px 0 0; color: var(--green); font-weight: 600; text-decoration: underline; }
