@@ -2190,7 +2190,15 @@ async function main() {
     assert.equal(await page.evaluate(async () => (await window.CottageDB.getAllPlayRecordsForHub(50)).length), 50);
     await recordPanel.getByRole('button', { name: '모임별', exact: true }).click();
     await recordPanel.getByRole('button', { name: '모임별', exact: true, pressed: true }).waitFor();
-    assert.equal(await recordPanel.locator('.pr-rec-row[data-id="817"]').count(), 1);
+    const recordedClub = recordPanel.locator('.pr-session:not(.pr-session--bydate)').filter({
+      has: page.locator('.pr-session-date').filter({ hasText: /^코티지보드 동호회$/ }),
+    });
+    await recordedClub.locator('.pr-session-toggle').click();
+    const olderClubMonth = recordedClub.locator('.pr-month-session').filter({
+      has: page.getByText('2025년 6월', { exact: true }),
+    });
+    await olderClubMonth.locator('.pr-month-toggle').click();
+    await olderClubMonth.locator('.pr-rec-row[data-id="817"]').waitFor();
 
     await page.goto(route + '?tab=records#record=817');
     const oldMonth = page.locator('#prPanelRecords .pr-session--bydate.is-open');

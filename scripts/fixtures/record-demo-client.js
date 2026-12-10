@@ -94,7 +94,7 @@
       if (p_raw_game && gameId !== canonicalGame(p_raw_game)) return;
       const key = JSON.stringify([userId, gameId]);
       if (!rows.has(key)) {
-        const profile = data.profiles.find(row => row.user_id === userId);
+        const profile = (data.profiles || []).find(row => row.user_id === userId);
         rows.set(key, {
           game_id: gameId, game_key: 'id:' + gameId, user_id: userId,
           nickname: profile?.nickname || '', played: false, liked: false, curious: false, has_record: false,
@@ -102,10 +102,10 @@
       }
       rows.get(key)[flag] = true;
     }
-    for (const record of data.game_play_records) {
+    for (const record of data.game_play_records || []) {
       mark(record.game_id, record.user_id, 'has_record');
       const names = (record.player_names || '').split(',').map(name => name.trim());
-      for (const profile of data.profiles) {
+      for (const profile of data.profiles || []) {
         if (names.includes(profile.nickname)) mark(record.game_id, profile.user_id, 'has_record');
       }
     }
