@@ -9254,6 +9254,11 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   cursor: pointer;
 }
 .pr-view-options > .pr-auto-advance:not([hidden]) { flex: 1.3; }
+.history-view-options:has(> button[hidden]) { display: none; }
+.history-view-options > .pr-auto-advance:not([hidden]) {
+  flex: 0 1 auto;
+  padding-inline: 10px;
+}
 .pr-view-options .pr-switch-state {
   color: var(--text-info);
   font-size: 10px;

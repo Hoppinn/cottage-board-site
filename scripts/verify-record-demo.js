@@ -442,6 +442,25 @@ async function verifyNavigation(context) {
   assert.match(await previousClubDate.locator('.pr-player-header').first().innerText(), /첫 번째 기록자/);
   await previousClubDate.getByRole('button', { name: '다음 기록 날짜' }).click();
   await latestClubDate.waitFor();
+  const historyToggle = datesPage.getByRole('switch', { name: '스크롤로 날짜 자동 펼치기' });
+  const historySwitchStyle = () => historyToggle.evaluate(button => {
+    const knob = button.querySelector('.pr-switch-knob');
+    const state = button.querySelector('.pr-switch-state');
+    return {
+      display: getComputedStyle(button).display,
+      height: button.offsetHeight,
+      knob: knob && [knob.offsetWidth, knob.offsetHeight],
+      background: knob && getComputedStyle(knob).backgroundColor,
+      state: state?.textContent,
+    };
+  });
+  const on = await historySwitchStyle();
+  assert.deepEqual([on.display, on.height, on.knob, on.state], ['flex', 34, [24, 12], '켜짐']);
+  await historyToggle.click();
+  const off = await historySwitchStyle();
+  assert.notEqual(off.background, on.background);
+  assert.equal(off.state, '꺼짐');
+  await historyToggle.click();
   await assertScrollAdvance(latestClubDate, previousClubDate);
 
   await datesPage.goto(route + '?view=owned');
