@@ -788,7 +788,7 @@ function _buildSheetReactionsHtml(gameKey, surface = 'info') {
     return `
       <div class="sheet-reaction-btn-wrap" id="${buttonId}Wrap" data-reaction="${reaction}">
         <button class="sheet-reaction-btn" id="${buttonId}" type="button" aria-pressed="false"${description} disabled>
-          <span class="sheet-reaction-icon" aria-hidden="true">${icon}</span><span>${name}</span>
+          <span class="sheet-reaction-label"><span class="sheet-reaction-icon" aria-hidden="true">${icon}</span><span>${name}</span></span>
         </button>
         ${reaction === 'played' ? '<span class="sheet-reaction-reason" id="sheetPlayedReason" hidden>플레이 기록이 있어요</span>' : ''}
         <span class="sheet-reaction-count">—</span>
