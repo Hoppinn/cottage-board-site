@@ -1925,7 +1925,7 @@ function requireLogin(action) {
 
 async function initSheetLikes(gameKey) {
   const root = gameSheetContent?.querySelector('.sheet-feedback-reactions');
-  if (!root || root.dataset.gameId !== String(gameKey) || !window.CottageDB?.getGameStatuses) return;
+  if (!root || root._savingReaction || root.dataset.gameId !== String(gameKey) || !window.CottageDB?.getGameStatuses) return;
   const request = (root._reactionRequest || 0) + 1;
   root._reactionRequest = request;
   const errorMessage = root.querySelector('.sheet-reaction-error');
@@ -1939,43 +1939,53 @@ async function initSheetLikes(gameKey) {
     if (!isCurrent()) return;
     errorMessage.hidden = true;
     root.querySelector('.sheet-reaction-preview').hidden = !window.CottageDB.isPreviewGameStatus?.();
-    const myStatus = members.find(member => member.user_id === userId);
-    function selectPanel(panelId) {
-      for (const config of Object.values(sheetReactions)) {
-        const panel = root.querySelector(`#${config.panelId}`);
-        const expand = root.querySelector(`#${config.buttonId.replace('Btn', 'ExpandBtn')}`);
-        const open = config.panelId === panelId;
-        panel.hidden = !open;
-        expand.setAttribute('aria-expanded', String(open));
-        expand.querySelector('.sheet-reaction-arrow').textContent = open ? '▴' : '▾';
-        expand.setAttribute('aria-label', `${config.listLabel} ${expand.querySelector('.sheet-reaction-members-count').textContent}명 ${open ? '접기' : '보기'}`);
-      }
+    renderSheetReactions(root, gameKey, members, userId);
+  } catch (error) {
+    if (!isCurrent()) return;
+    errorMessage.hidden = false;
+    console.error('[initSheetLikes]', error);
+  }
+}
+
+function renderSheetReactions(root, gameKey, members, userId) {
+  const myStatus = members.find(member => member.user_id === userId);
+  function selectPanel(panelId) {
+    for (const config of Object.values(sheetReactions)) {
+      const panel = root.querySelector(`#${config.panelId}`);
+      const expand = root.querySelector(`#${config.buttonId.replace('Btn', 'ExpandBtn')}`);
+      const open = config.panelId === panelId;
+      panel.hidden = !open;
+      expand.setAttribute('aria-expanded', String(open));
+      expand.querySelector('.sheet-reaction-arrow').textContent = open ? '▴' : '▾';
+      expand.setAttribute('aria-label', `${config.listLabel} ${expand.querySelector('.sheet-reaction-members-count').textContent}명 ${open ? '접기' : '보기'}`);
+    }
+  }
+
+  for (const [reaction, config] of Object.entries(sheetReactions)) {
+    const wrap = root.querySelector(`[data-reaction="${reaction}"]`);
+    const button = wrap.querySelector('.sheet-reaction-btn');
+    const expand = wrap.querySelector('.sheet-reaction-expand-btn');
+    const panel = root.querySelector(`#${config.panelId}`);
+    const matches = members.filter(member => member[reaction]).sort((a, b) =>
+      (a.nickname || '').localeCompare(b.nickname || '', 'ko'));
+    const active = !!myStatus?.[reaction];
+    const locked = reaction === 'played' && !!myStatus?.has_record;
+    button.setAttribute('aria-pressed', String(active));
+    button.disabled = locked || !!root._savingReaction;
+    button.onclick = () => onSheetReaction(root, gameKey, reaction, active, userId, members);
+    if (reaction === 'played') {
+      root.querySelector('#sheetPlayedReason').hidden = !locked;
+      if (locked) button.setAttribute('aria-describedby', 'sheetPlayedReason');
+      else button.removeAttribute('aria-describedby');
     }
 
-    for (const [reaction, config] of Object.entries(sheetReactions)) {
-      const wrap = root.querySelector(`[data-reaction="${reaction}"]`);
-      const button = wrap.querySelector('.sheet-reaction-btn');
-      const expand = wrap.querySelector('.sheet-reaction-expand-btn');
-      const panel = root.querySelector(`#${config.panelId}`);
-      const matches = members.filter(member => member[reaction]).sort((a, b) =>
-        (a.nickname || '').localeCompare(b.nickname || '', 'ko'));
-      const active = !!myStatus?.[reaction];
-      const locked = reaction === 'played' && !!myStatus?.has_record;
-      button.setAttribute('aria-pressed', String(active));
-      button.disabled = locked || !!root._savingReaction;
-      button.onclick = () => onSheetReaction(root, gameKey, reaction, active, userId);
-      if (reaction === 'played') {
-        root.querySelector('#sheetPlayedReason').hidden = !locked;
-        if (locked) button.setAttribute('aria-describedby', 'sheetPlayedReason');
-        else button.removeAttribute('aria-describedby');
-      }
-
-      const count = wrap.querySelector('.sheet-reaction-count');
-      count.hidden = matches.length > 0;
-      count.textContent = '0명';
-      expand.hidden = !matches.length;
-      expand.querySelector('.sheet-reaction-members-count').textContent = matches.length;
-      expand.setAttribute('aria-label', `${config.listLabel} ${matches.length}명 ${panel.hidden ? '보기' : '접기'}`);
+    const count = wrap.querySelector('.sheet-reaction-count');
+    count.hidden = matches.length > 0;
+    count.textContent = '0명';
+    expand.hidden = !matches.length;
+    expand.querySelector('.sheet-reaction-members-count').textContent = matches.length;
+    expand.setAttribute('aria-label', `${config.listLabel} ${matches.length}명 ${panel.hidden ? '보기' : '접기'}`);
+    const renderMembers = () => {
       panel.replaceChildren();
       for (const member of matches) {
         const chip = document.createElement('button');
@@ -1992,48 +2002,83 @@ async function initSheetLikes(gameKey) {
         };
         panel.appendChild(chip);
       }
-      if (!matches.length && !panel.hidden) selectPanel(null);
-      expand.onclick = () => selectPanel(panel.hidden ? config.panelId : null);
+    };
+    if (!panel.hidden) {
+      if (matches.length) renderMembers();
+      else selectPanel(null);
     }
-  } catch (error) {
-    if (!isCurrent()) return;
-    errorMessage.hidden = false;
-    console.error('[initSheetLikes]', error);
+    expand.onclick = () => {
+      const open = panel.hidden;
+      if (open) renderMembers();
+      selectPanel(open ? config.panelId : null);
+    };
   }
 }
 
-async function onSheetReaction(root, gameKey, reaction, active, loadedUserId) {
+function sheetMembersWithStatus(members, userId, status) {
+  const others = members.filter(member => member.user_id !== userId);
+  return status ? [...others, { ...status, user_id: userId }] : others;
+}
+
+async function onSheetReaction(root, gameKey, reaction, active, loadedUserId, members) {
   const user = window.getKakaoUser?.();
   if (!user) { showLoginToast(); return; }
-  if (String(user.id) !== loadedUserId) { await initSheetLikes(gameKey); return; }
+  const userId = String(user.id);
+  if (userId !== loadedUserId) { await initSheetLikes(gameKey); return; }
   if (root._savingReaction) return;
+
+  const isSameSheet = () => root.isConnected && String(_currentSheetGameKey) === String(gameKey);
+  const isSameMember = () => String(window.getKakaoUser?.()?.id || '') === userId;
+  const enabled = !active;
+  const previous = members.find(member => member.user_id === userId);
+  const pending = { nickname: user.nickname, ...previous, [reaction]: enabled };
+  if (enabled && (reaction === 'liked' || reaction === 'played')) {
+    pending.played = true;
+    pending.curious = false;
+  } else if (reaction === 'played' || (reaction === 'curious' && enabled)) {
+    pending.liked = false;
+    pending.played = false;
+  }
   root._savingReaction = true;
-  const buttons = [...root.querySelectorAll('.sheet-reaction-btn')];
-  const disabled = buttons.map(button => button.disabled);
-  buttons.forEach(button => { button.disabled = true; });
+  root._reactionRequest++;
+  root.setAttribute('aria-busy', 'true');
+  const blockedByRecord = previous?.has_record && reaction === 'curious' && enabled;
+  renderSheetReactions(root, gameKey, blockedByRecord ? members : sheetMembersWithStatus(members, userId, pending), userId);
+
+  let result;
   try {
-    const result = await window.CottageDB.setMyGameStatus(user.id, gameKey, null, reaction, !active);
-    if (result.error) {
-      window.CottageDB.showGameStatusError(result, showActionToast, loginFromSheet);
-      return;
-    }
-    if (!root.isConnected || String(gameKey) !== String(_currentSheetGameKey)) return;
-    const messages = {
-      liked: ['좋아요를 취소했어요', '❤️ 좋아하는 게임에 추가됐어요'],
-      curious: ['관심을 취소했어요', '👀 해보고 싶은 게임에 추가됐어요'],
-      played: ['해봤어요를 해제했어요', '✓ 해봤어요에 추가됐어요'],
-    };
-    const enabled = !!result.state?.[reaction];
-    showActionToast(messages[reaction][Number(enabled)], enabled ? '프로필 보드 →' : null, enabled ? () => {
-      const backTo = _sheetBackTo(gameKey);
-      closeGameSheet();
-      window.openProfilePanel?.('taste', { backTo });
-    } : null);
+    result = await window.CottageDB.setMyGameStatus(userId, gameKey, null, reaction, enabled);
+  } catch (error) {
+    console.error('[onSheetReaction]', error);
+    result = { error: 'unavailable' };
   } finally {
     root._savingReaction = false;
-    buttons.forEach((button, index) => { button.disabled = disabled[index]; });
-    if (root.isConnected && String(_currentSheetGameKey) === String(gameKey)) await initSheetLikes(gameKey);
+    root.removeAttribute('aria-busy');
+    if (isSameSheet()) {
+      if (isSameMember()) {
+        const actual = result?.error ? members : sheetMembersWithStatus(members, userId, result?.state);
+        renderSheetReactions(root, gameKey, actual, userId);
+      }
+      void initSheetLikes(gameKey);
+    }
   }
+
+  if (!isSameSheet() || !isSameMember()) return;
+  if (result.error) {
+    window.CottageDB.showGameStatusError(result, showActionToast, loginFromSheet);
+    return;
+  }
+  const messages = {
+    liked: ['좋아요를 취소했어요', '❤️ 좋아하는 게임에 추가됐어요'],
+    curious: ['관심을 취소했어요', '👀 해보고 싶은 게임에 추가됐어요'],
+    played: ['해봤어요를 해제했어요', '✓ 해본 게임에 추가됐어요'],
+  };
+  const saved = !!result.state?.[reaction];
+  showActionToast(messages[reaction][Number(saved)], saved ? '프로필 보드 →' : null, saved ? () => {
+    const backTo = _sheetBackTo(gameKey);
+    closeGameSheet();
+    window.openProfilePanel?.('taste', { backTo });
+  } : null);
 }
 
 function refreshOpenGameReactions() {

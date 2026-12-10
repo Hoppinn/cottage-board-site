@@ -57,7 +57,7 @@ const CottageProfileBoard = (() => {
     const lists = [
       ['liked', '❤️ 좋아하는 게임', d.likedGames || [], 4],
       ['curious', '👀 해보고 싶은 게임', d.curiousGames || [], 4],
-      ['played', '✓ 해봤어요', playedGames, 2],
+      ['played', '✓ 해본 게임', playedGames, 2],
     ];
     return lists.map(([reaction, label, games, limit]) => {
       const listId = `taste${reaction}List`;

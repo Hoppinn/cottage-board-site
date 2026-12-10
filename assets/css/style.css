@@ -4190,9 +4190,10 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   padding: 2px 4px;
   white-space: nowrap;
 }
-.sheet-reaction-btn:not(:disabled):hover .sheet-reaction-label,
-.sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-label { color: var(--green); }
-.sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-label { font-weight: 750; }
+.sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-label {
+  color: var(--green);
+  font-weight: 750;
+}
 .sheet-reaction-icon { flex: 0 0 1.1em; text-align: center; font-weight: 700; }
 .sheet-reaction-count,
 .sheet-reaction-expand-btn {
