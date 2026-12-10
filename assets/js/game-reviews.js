@@ -1140,17 +1140,9 @@
         ? '<p class="pr-empty">해당 날짜의 플레이 기록을 찾을 수 없어요.</p>' : '';
     const initialDate = recordTargetShown ? '' : targetDate ||
       (targetRecord ? window.CottageDB.playRecordSortDate(targetRecord) || '?' : '');
-    const contentHtml = currentView === 'date'
-      ? renderDateView(data, user, initialDate)
-      : currentView === 'group' ? renderGroupView(data, user) : renderGameView(data, user);
-
-    const autoAdvanceEnabled = autoAdvanceViews.get(currentView) ?? true;
-    const autoAdvanceHtml = currentView === 'game' ? '' :
-      `<button class="pr-auto-advance" data-view="${currentView}" type="button" role="switch" aria-checked="${autoAdvanceEnabled}">
-        <span>스크롤로 날짜 자동 펼치기</span><span class="pr-switch-knob" aria-hidden="true"></span><span class="pr-switch-state pr-auto-advance-state" aria-hidden="true">${autoAdvanceEnabled ? '켜짐' : '꺼짐'}</span>
-      </button>`;
-    const myToggle = `<button class="pr-my-records" type="button" role="switch" aria-checked="${onlyMyRecords}"><span>내 기록만</span><span class="pr-switch-knob" aria-hidden="true"></span><span class="pr-switch-state pr-my-records-state" aria-hidden="true">${onlyMyRecords ? '켜짐' : '꺼짐'}</span></button>`;
-    panel.innerHTML = toggleHtml + `<div class="pr-view-options">${autoAdvanceHtml}${myToggle}</div>` + missingTarget + (data?.length ? contentHtml : '<p class="pr-empty">기록이 없어요.</p>');
+    panel.innerHTML = toggleHtml + `<div class="tab-page-stage"><div class="tab-page-live">
+      ${renderRecordViewOptions(currentView)}${missingTarget}${renderRecordView(currentView, data, user, initialDate)}
+    </div></div>`;
     panel.querySelector('.pr-my-records').addEventListener('click', () => {
       if (!onlyMyRecords && !window.getKakaoUser?.()) { window.requireLogin?.(() => {}); return; }
       onlyMyRecords = !onlyMyRecords;
@@ -1208,7 +1200,7 @@
         }
       }
     }
-    bindToggle(panel);
+    bindToggle(panel, data, user, initialDate);
 
     const openLatestDate = month => {
       if (!month) return;
@@ -1593,16 +1585,41 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     });
   }
 
-  function bindToggle(panel) {
+  function renderRecordView(view, data, user, initialDate = '') {
+    if (!data?.length) return '<p class="pr-empty">기록이 없어요.</p>';
+    if (view === 'date') return renderDateView(data, user, initialDate);
+    return view === 'group' ? renderGroupView(data, user) : renderGameView(data, user);
+  }
+
+  function renderRecordViewOptions(view) {
+    const autoAdvanceEnabled = autoAdvanceViews.get(view) ?? true;
+    const autoAdvance = view === 'game' ? '' :
+      `<button class="pr-auto-advance" data-view="${view}" type="button" role="switch" aria-checked="${autoAdvanceEnabled}">
+        <span>스크롤로 날짜 자동 펼치기</span><span class="pr-switch-knob" aria-hidden="true"></span><span class="pr-switch-state pr-auto-advance-state" aria-hidden="true">${autoAdvanceEnabled ? '켜짐' : '꺼짐'}</span>
+      </button>`;
+    const myToggle = `<button class="pr-my-records" type="button" role="switch" aria-checked="${onlyMyRecords}"><span>내 기록만</span><span class="pr-switch-knob" aria-hidden="true"></span><span class="pr-switch-state pr-my-records-state" aria-hidden="true">${onlyMyRecords ? '켜짐' : '꺼짐'}</span></button>`;
+    return `<div class="pr-view-options">${autoAdvance}${myToggle}</div>`;
+  }
+
+  function bindToggle(panel, data, user, initialDate) {
     const tabRow = panel.querySelector('.pr-view-toggle');
-    window.bindAdjacentTabSwipe?.(tabRow);
-    panel.querySelectorAll('.pr-vt-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (currentView === btn.dataset.view) return;
-        currentView = btn.dataset.view;
+    const stage = panel.querySelector('.tab-page-stage');
+    window.bindAdjacentTabSwipe?.(tabRow, {
+      stage,
+      currentPanel: () => stage.firstElementChild,
+      previewPanel(tab) {
+        const view = tab.dataset.view;
+        const preview = document.createElement('div');
+        const date = !recordTargetShown && view === 'date' ? focusedMeetingDate || initialDate : '';
+        preview.innerHTML = renderRecordViewOptions(view) + renderRecordView(view, data, user, date);
+        preview.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+        return preview;
+      },
+      onChange(tab, focus) {
+        currentView = tab.dataset.view;
         renderRecords(recordsData);
-        panel.querySelector(`.pr-vt-btn[data-view="${currentView}"]`)?.focus({ preventScroll: true });
-      });
+        if (focus) panel.querySelector(`.pr-vt-btn[data-view="${currentView}"]`)?.focus({ preventScroll: true });
+      },
     });
   }
 

@@ -1364,16 +1364,76 @@
     };
   }
 
-  function bindAdjacentTabSwipe(tabRow, { surfaces = [], ignore = '' } = {}) {
+  function bindAdjacentTabSwipe(tabRow, { surfaces = [], ignore = '', stage, currentPanel, previewPanel, onChange }) {
     if (!tabRow) return;
-    function goToAdjacentTab(step, focus = false) {
-      const tabs = [...tabRow.querySelectorAll('button[aria-pressed]')];
-      const current = tabs.findIndex(tab => tab.getAttribute('aria-pressed') === 'true');
-      const next = current === -1 ? null : tabs[current + step];
-      if (!next) return;
-      if (focus) next.focus({ preventScroll: true });
-      next.click();
+    const tabs = [...tabRow.querySelectorAll('button[aria-pressed]')];
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const activeIndex = () => tabs.findIndex(tab => tab.getAttribute('aria-pressed') === 'true');
+    let slide;
+
+    function resetSlide() {
+      if (!slide) return;
+      const { outgoing, incoming, temporary, inert, animations } = slide;
+      slide = null;
+      animations?.forEach(animation => animation.cancel());
+      for (const page of [outgoing, incoming]) {
+        delete page.dataset.tabPageMotion;
+        page.style.transform = '';
+      }
+      incoming.inert = inert;
+      if (temporary) incoming.remove();
+      stage.classList.remove('is-tab-sliding');
+      stage.style.blockSize = '';
     }
+
+    function showSlide(next, step) {
+      if (slide?.next === next) return slide;
+      resetSlide();
+      if (!next || !stage?.clientWidth || reducedMotion.matches) return null;
+      const outgoing = currentPanel();
+      const incoming = previewPanel(next);
+      if (!outgoing || !incoming || outgoing === incoming) return null;
+      const temporary = !incoming.isConnected;
+      const inert = incoming.inert;
+      const width = stage.clientWidth;
+      stage.style.blockSize = `${stage.getBoundingClientRect().height}px`;
+      stage.classList.add('is-tab-sliding');
+      outgoing.dataset.tabPageMotion = 'outgoing';
+      incoming.dataset.tabPageMotion = 'incoming';
+      incoming.inert = true;
+      if (temporary) stage.append(incoming);
+      slide = { outgoing, incoming, temporary, inert, width, next, step, offset: 0 };
+      moveSlide(slide, 0);
+      return slide;
+    }
+
+    function moveSlide(active, offset) {
+      active.offset = offset;
+      active.outgoing.style.transform = `translateX(${offset}px)`;
+      active.incoming.style.transform = `translateX(${active.step * active.width + offset}px)`;
+    }
+
+    function settleSlide(active, next, focus) {
+      if (!active) {
+        if (next) onChange(next, focus);
+        return;
+      }
+      const end = next ? -active.step * active.width : 0;
+      const options = { duration: 220, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' };
+      active.animations = [active.outgoing, active.incoming].map((page, index) => {
+        const base = index * active.step * active.width;
+        return page.animate([
+          { transform: `translateX(${base + active.offset}px)` },
+          { transform: `translateX(${base + end}px)` },
+        ], options);
+      });
+      void Promise.allSettled(active.animations.map(animation => animation.finished)).then(() => {
+        if (slide !== active) return;
+        resetSlide();
+        if (next && stage.isConnected) onChange(next, focus);
+      });
+    }
+
     for (const surface of [tabRow, ...surfaces]) {
       surface.classList.add('adjacent-tab-swipe');
       let drag;
@@ -1381,34 +1441,41 @@
 
       surface.addEventListener('pointerdown', event => {
         suppressClick = false;
-        if (event.pointerType !== 'touch' || !event.isPrimary || (ignore && event.target.closest(ignore))) {
+        if (event.pointerType !== 'touch' || !event.isPrimary || slide?.animations ||
+            (ignore && event.target.closest(ignore))) {
           drag = null;
           return;
         }
         drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
       });
       surface.addEventListener('pointermove', event => {
-        if (!drag || drag.id !== event.pointerId || drag.horizontal) return;
-        const x = Math.abs(event.clientX - drag.x);
-        const y = Math.abs(event.clientY - drag.y);
-        if (Math.max(x, y) < 10) return;
-        if (x < y * 1.5) { drag = null; return; }
-        drag.horizontal = true;
-        surface.setPointerCapture(event.pointerId);
+        if (!drag || drag.id !== event.pointerId) return;
+        const dx = event.clientX - drag.x;
+        const dy = Math.abs(event.clientY - drag.y);
+        if (!drag.horizontal) {
+          if (Math.max(Math.abs(dx), dy) < 10) return;
+          if (Math.abs(dx) < dy * 1.5) { drag = null; return; }
+          drag.horizontal = true;
+          surface.setPointerCapture(event.pointerId);
+        }
+        const step = dx < 0 ? 1 : -1;
+        const active = showSlide(tabs[activeIndex() + step], step);
+        if (active) moveSlide(active, -step * Math.min(Math.abs(dx), active.width));
       });
-      surface.addEventListener('pointerup', event => {
+      const endDrag = event => {
         if (!drag || drag.id !== event.pointerId) return;
         const { x, y, horizontal } = drag;
         drag = null;
         if (!horizontal) return;
         suppressClick = true;
         const dx = event.clientX - x;
-        if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(event.clientY - y) * 1.5) return;
-        goToAdjacentTab(dx < 0 ? 1 : -1);
-      });
-      surface.addEventListener('pointercancel', event => {
-        if (drag?.id === event.pointerId) drag = null;
-      });
+        const step = dx < 0 ? 1 : -1;
+        const complete = event.type === 'pointerup' && Math.abs(dx) >= 42 && Math.abs(dx) >= Math.abs(event.clientY - y) * 1.5;
+        const next = complete ? tabs[activeIndex() + step] : null;
+        settleSlide(next ? showSlide(next, step) : slide, next, false);
+      };
+      surface.addEventListener('pointerup', endDrag);
+      surface.addEventListener('pointercancel', endDrag);
       surface.addEventListener('click', event => {
         if (!suppressClick || event.detail === 0) return;
         suppressClick = false;
@@ -1417,9 +1484,16 @@
       }, true);
       surface.addEventListener('click', event => {
         const arrow = event.target.closest('button[data-tab-step]');
-        if (arrow) goToAdjacentTab(Number(arrow.dataset.tabStep), document.activeElement === arrow);
+        const clicked = event.target.closest('button[aria-pressed]');
+        const index = activeIndex();
+        const next = arrow ? tabs[index + Number(arrow.dataset.tabStep)] : tabs.find(tab => tab === clicked);
+        if (!next) return;
+        if (slide?.animations) resetSlide();
+        const step = Math.sign(tabs.indexOf(next) - index);
+        if (step) settleSlide(showSlide(next, step), next, document.activeElement === (arrow || clicked));
       });
     }
+    return resetSlide;
   }
 
   // 전역 노출

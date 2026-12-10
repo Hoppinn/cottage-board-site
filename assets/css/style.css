@@ -1680,7 +1680,15 @@ body.recommend-page main{
 }
 .adjacent-tab-arrow[data-tab-step="-1"] { inset-inline-start: -10px; }
 .adjacent-tab-arrow[data-tab-step="1"] { inset-inline-end: -10px; }
+#recommendTabArrow[data-tab-step="1"] { inset-inline-end: -24px; }
 .adjacent-tab-arrow:active { background: #f3e6d5; }
+.tab-page-stage { position: relative; }
+.tab-page-stage.is-tab-sliding { overflow: clip; }
+.tab-page-stage.is-tab-sliding > [data-tab-page-motion] {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.rec-tab-panel.is-hidden[data-tab-page-motion] { display: block !important; }
 
 #recTabRow { position: relative; }
 #recTabRow:has([data-rec-tab="filter"].is-active),

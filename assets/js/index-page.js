@@ -387,6 +387,7 @@ function switchRecTab(tabName){
 const recTabRow = document.getElementById('recTabRow');
 const recommendTabArrow = document.getElementById('recommendTabArrow');
 const coursePickerRow = document.getElementById('coursePickerRow');
+const recommendTabPages = document.getElementById('recommendTabPages');
 
 function positionRecommendTabArrow() {
   const filterActive = recTabRow.querySelector('[data-rec-tab="filter"]').classList.contains('is-active');
@@ -398,23 +399,26 @@ function positionRecommendTabArrow() {
     `${(lowerEdge.getBoundingClientRect().bottom - recTabRow.getBoundingClientRect().top) / 2 - recTabRow.clientTop}px`;
 }
 
+const cancelRecommendTabSlide = window.bindAdjacentTabSwipe?.(recTabRow, {
+  surfaces: [...recommendTabPages.querySelectorAll('[data-rec-panel]')],
+  ignore: '.game-scroll, .recommend-filter-dropdown',
+  stage: recommendTabPages,
+  currentPanel: () => recommendTabPages.querySelector('[data-rec-panel]:not(.is-hidden)'),
+  previewPanel: tab => document.getElementById(tab.getAttribute('aria-controls')),
+  onChange(tab, focus) {
+    switchRecTab(tab.dataset.recTab);
+    if (focus) tab.focus({ preventScroll: true });
+    window.CottageDB?.trackEvent('home_recommend_tab_click', { tab: tab.dataset.recTab });
+  },
+});
 if(recTabRow){
-  window.bindAdjacentTabSwipe?.(recTabRow, {
-    surfaces: [...document.querySelectorAll('[data-rec-panel]')],
-    ignore: '.game-scroll, .recommend-filter-dropdown',
-  });
-  recTabRow.addEventListener('click', (event)=>{
-    const btn = event.target.closest('[data-rec-tab]');
-    if(!btn) return;
-    switchRecTab(btn.dataset.recTab);
-    window.CottageDB?.trackEvent('home_recommend_tab_click', { tab: btn.dataset.recTab });
-  });
   const arrowLayout = new ResizeObserver(positionRecommendTabArrow);
   for (const area of [recTabRow, coursePickerRow, recommendFilter]) arrowLayout.observe(area);
 }
 
 // 히어로 버튼·헤더메뉴·QR 진입이 공유하는 진입 함수 — 항상 지정한 탭을 켜고 섹션을 연다.
 function openRecommendSectionOnTab(tabName){
+  cancelRecommendTabSlide?.();
   switchRecTab(tabName);
   setRecommendMenuActive(true);
 
