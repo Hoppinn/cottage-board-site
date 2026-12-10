@@ -44,7 +44,11 @@
     for (const card of document.querySelectorAll(selectors)) {
       const key = keyFor(card.dataset.game || card.dataset.recordGameKey);
       const status = statuses.get(key);
-      const flags = [status?.played && 'played', status?.liked && 'liked', status?.curious && 'curious'].filter(Boolean);
+      const flags = [
+        status?.played && !card.dataset.recordGameKey && 'played',
+        status?.liked && 'liked',
+        status?.curious && 'curious',
+      ].filter(Boolean);
       const signature = flags.join(' ');
       if ((card.dataset.personalGameStatus || '') === signature) continue;
       card.dataset.personalGameStatus = signature;
@@ -54,7 +58,7 @@
       const ownedMeta = card.querySelector('.owned-game-meta');
       const recommendMeta = card.querySelector('.game-meta');
       const reactions = cover ? flags.filter(flag => flag !== 'played') : flags;
-      if (cover && status?.played) addBadges(cover, ['played'], 'cover');
+      if (cover && flags.includes('played')) addBadges(cover, ['played'], 'cover');
       if (note) {
         note.hidden = !note.textContent.trim() && !reactions.length;
         addBadges(note, reactions, 'course');
