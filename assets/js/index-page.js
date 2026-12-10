@@ -599,7 +599,6 @@ const coursePickerRow = document.getElementById('coursePickerRow');
 const courseChipGrid = document.getElementById('courseChipGrid');
 const courseChangeButton = document.getElementById('courseChangeButton');
 const courseCaption = document.getElementById('courseChipCaption');
-const courseListHint = document.getElementById('courseListHint');
 
 function renderCourseChips(){
   if(!courseChipGrid || !window.BOOKLET_COURSES) return;
@@ -617,7 +616,6 @@ function selectCourse(courseId){
   document.getElementById('courseChangeName').textContent = course.name;
   courseChipGrid.hidden = true;
   courseCaption.hidden = true;
-  courseListHint.classList.remove('is-hidden');
   courseChangeButton.focus({ preventScroll: true });
 
   renderCourseList(course);
@@ -640,7 +638,6 @@ if(courseChangeButton){
     coursePickerRow.hidden = true;
     courseChipGrid.hidden = false;
     courseCaption.hidden = false;
-    courseListHint.classList.add('is-hidden');
     courseListEl.replaceChildren();
     selectedChip?.focus({ preventScroll: true });
   });

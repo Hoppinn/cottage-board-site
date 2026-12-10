@@ -632,8 +632,8 @@ function renderOwnedPageCards(pageGames) {
                   loading="lazy"
                   onerror="this.onerror=null; this.src='${DEFAULT_GAME_IMAGE}';"
                 >
+                ${detail.rating > 0 ? `<span class="game-card-rating">⭐ ${formatRating(detail.rating)}</span>` : ''}
               </span>
-              <span class="owned-img-rating">⭐ ${formatRating(detail.rating)}</span>
             </div>
 
             <div class="owned-game-info">
