@@ -1,12 +1,40 @@
 (() => {
   const selectors = '.game-card[data-game], .course-item-card[data-game], .owned-game-item[data-game], .pr-game-card[data-record-game-key]';
-  const titles = '.course-item-text strong, .owned-game-info strong, .pr-game-card-name, strong';
+  const badgeLabels = {
+    played: ['해봄', '해본 게임'],
+    liked: ['👍', '좋아하는 게임'],
+    curious: ['🤔', '궁금한 게임'],
+  };
   const statuses = new Map();
   const normalize = value => String(value || '').trim().normalize('NFC').toLowerCase();
   const keyFor = value => normalize(window.getGameKeyById?.(value) || value);
   let account = null;
   let revision = 0;
   let pendingPaint = 0;
+
+  function addBadges(target, flags, placement) {
+    if (!target || !flags.length) return;
+    const badges = document.createElement('span');
+    badges.dataset.personalGameBadges = placement;
+    if (placement === 'course' && target.textContent.trim()) {
+      const dot = document.createElement('span');
+      dot.setAttribute('aria-hidden', 'true');
+      dot.textContent = '·';
+      badges.append(dot);
+    }
+    for (const flag of flags) {
+      const [text, label] = badgeLabels[flag];
+      const badge = document.createElement('span');
+      badge.className = `personal-game-badge personal-game-badge--${flag}`;
+      badge.setAttribute('role', 'img');
+      badge.setAttribute('aria-label', label);
+      badge.title = label;
+      badge.textContent = text;
+      if (placement === 'title') badges.append(document.createElement('wbr'));
+      badges.append(badge);
+    }
+    target.append(badges);
+  }
 
   function paint() {
     pendingPaint = 0;
@@ -17,30 +45,26 @@
       const flags = [status?.played && 'played', status?.liked && 'liked', status?.curious && 'curious'].filter(Boolean);
       const signature = flags.join(' ');
       if ((card.dataset.personalGameStatus || '') === signature) continue;
-      const title = card.querySelector(titles);
-      if (!title) continue;
       card.dataset.personalGameStatus = signature;
-      if (card.matches('.course-item-card')) courseChanged = true;
-      title.querySelector('[data-personal-game-badges]')?.remove();
-      if (!flags.length) continue;
-
-      const badges = document.createElement('span');
-      badges.dataset.personalGameBadges = '';
-      for (const flag of flags) {
-        const [text, label] = {
-          played: ['해봄', '해본 게임'],
-          liked: ['👍', '좋아하는 게임'],
-          curious: ['🤔', '궁금한 게임'],
-        }[flag];
-        const badge = document.createElement('span');
-        badge.className = `personal-game-badge personal-game-badge--${flag}`;
-        badge.setAttribute('role', 'img');
-        badge.setAttribute('aria-label', label);
-        badge.title = label;
-        badge.textContent = text;
-        badges.append(document.createElement('wbr'), badge);
+      card.querySelectorAll('[data-personal-game-badges]').forEach(badges => badges.remove());
+      const note = card.querySelector('.course-item-note');
+      const cover = card.querySelector('.game-card-cover');
+      const ownedMeta = card.querySelector('.owned-game-meta');
+      const recommendMeta = card.querySelector('.game-meta');
+      if (note) {
+        note.hidden = !note.textContent.trim() && !flags.length;
+        addBadges(note, flags, 'course');
+        courseChanged = true;
+      } else if (cover) {
+        addBadges(cover, flags.filter(flag => flag === 'played'), 'cover');
+        addBadges(recommendMeta, flags.filter(flag => flag !== 'played'), 'recommend');
+      } else if (ownedMeta) {
+        addBadges(ownedMeta, ['liked', 'curious', 'played'].filter(flag => status?.[flag]), 'tags');
+      } else if (recommendMeta) {
+        addBadges(recommendMeta, flags, 'recommend');
+      } else {
+        addBadges(card.querySelector('.pr-game-card-name, strong'), flags, 'title');
       }
-      title.append(badges);
     }
     if (courseChanged) window.positionCourseFlowArrows?.();
   }

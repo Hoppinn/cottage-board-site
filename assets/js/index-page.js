@@ -276,8 +276,10 @@ function openRecommendOverlay(){
     const card = GameView.getGameCardData(game);
     const difficulty = GameView.getDifficultyData(card.difficultyWeight);
     return `<button class="game-card" type="button" data-game="${game.id}">
-      <img src="${card.image || DEFAULT_GAME_IMAGE}" alt="${card.title}" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_GAME_IMAGE}';">
-      ${card.rating > 0 ? `<span class="game-card-rating">⭐ ${formatRating(card.rating)}</span>` : ''}
+      <span class="game-card-cover">
+        <img src="${card.image || DEFAULT_GAME_IMAGE}" alt="${card.title}" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_GAME_IMAGE}';">
+        ${card.rating > 0 ? `<span class="game-card-rating">⭐ ${formatRating(card.rating)}</span>` : ''}
+      </span>
       <strong>${card.title}</strong>
       <div class="game-meta">
         <span>👥 ${(p => p.includes('~') ? p.replace(/명$/, '') : p)(formatPlayers(card.bestPlayers))}</span>
@@ -477,7 +479,7 @@ function _courseItemCardHtml(gameKey, note, opts){
       >
       <span class="course-item-text">
         <strong>${titleText}</strong>
-        ${note ? `<em>${note}</em>` : ''}
+        <em class="course-item-note"${note ? '' : ' hidden'}>${note || ''}</em>
       </span>
     </button>
   `;
