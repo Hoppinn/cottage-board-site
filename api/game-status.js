@@ -1,8 +1,7 @@
-const { createHmac, timingSafeEqual } = require('node:crypto');
-
 const SESSION_COOKIE = '__Host-cottage_game_session';
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
-const REACTIONS = new Set(['liked', 'curious', 'played']);
+const edgeUrl = 'https://fqddfvprknwcgojwfrbs.supabase.co/functions/v1/game-status';
+const fixedPreviewOrigin = 'https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app';
 
 function send(res, status, body, cookie) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -12,22 +11,14 @@ function send(res, status, body, cookie) {
   res.end(JSON.stringify(body));
 }
 
-function cookie(value, maxAge) {
+function sessionCookie(value, maxAge) {
   return `${SESSION_COOKIE}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
 }
 
-function signature(payload, secret) {
-  return createHmac('sha256', secret).update(payload).digest('base64url');
-}
-
-function sessionUser(cookieHeader, secret) {
-  const match = String(cookieHeader || '').split(';').map(part => part.trim())
-    .find(part => part.startsWith(`${SESSION_COOKIE}=`));
-  const [userId, expiry, signed, ...rest] = (match?.slice(SESSION_COOKIE.length + 1) || '').split('.');
-  if (rest.length || !/^\d+$/.test(userId) || !/^\d+$/.test(expiry || '') || Number(expiry) <= Date.now()) return null;
-  const actual = Buffer.from(signed || '');
-  const expected = Buffer.from(signature(`${userId}.${expiry}`, secret));
-  return actual.length === expected.length && timingSafeEqual(actual, expected) ? userId : null;
+function readSession(header) {
+  const prefix = `${SESSION_COOKIE}=`;
+  return String(header || '').split(';').map(part => part.trim())
+    .find(part => part.startsWith(prefix))?.slice(prefix.length);
 }
 
 async function jsonBody(req) {
@@ -55,56 +46,36 @@ module.exports = async function gameStatus(req, res) {
     return send(res, 400, { error: 'invalid' });
   }
   if (!body || typeof body !== 'object') return send(res, 400, { error: 'invalid' });
-  if (body.action === 'logout') return send(res, 200, { success: true }, cookie('', 0));
+  if (body.action === 'logout') return send(res, 200, { success: true }, sessionCookie('', 0));
 
-  const { COTTAGE_GAME_SESSION_SECRET, COTTAGE_KAKAO_APP_ID,
-    SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
-  if (!COTTAGE_GAME_SESSION_SECRET || Buffer.byteLength(COTTAGE_GAME_SESSION_SECRET) < 32 || !COTTAGE_KAKAO_APP_ID
-    || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return send(res, 503, { error: 'unavailable' });
+  const origin = req.headers.origin;
+  let payload;
+  if (body.action === 'session') {
+    if (origin !== fixedPreviewOrigin) return send(res, 404, { error: 'unavailable' });
+    payload = { action: 'session', origin, code: body.code };
+  } else if (body.action === 'set') {
+    const session = readSession(req.headers.cookie);
+    if (!session) return send(res, 401, { error: 'login_required' });
+    const { userId, gameId, customName, reaction, enabled } = body;
+    payload = { action: 'set', session, userId, gameId, customName, reaction, enabled };
+  } else {
+    return send(res, 400, { error: 'invalid' });
+  }
 
   try {
-    if (body.action === 'session') {
-      if (typeof body.token !== 'string' || body.token.length > 4096 || /[\s\x00-\x1f]/.test(body.token)) {
-        return send(res, 400, { error: 'invalid' });
-      }
-      const response = await fetch('https://kapi.kakao.com/v1/user/access_token_info', {
-        headers: { Authorization: `Bearer ${body.token}` },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) return send(res, 401, { error: 'login_required' });
-      const verified = await response.json();
-      const userId = String(verified.id);
-      if (!/^\d+$/.test(userId) || String(verified.app_id) !== COTTAGE_KAKAO_APP_ID) {
-        return send(res, 401, { error: 'login_required' });
-      }
-      const payload = `${userId}.${Date.now() + SESSION_SECONDS * 1000}`;
-      return send(res, 200, { success: true }, cookie(`${payload}.${signature(payload, COTTAGE_GAME_SESSION_SECRET)}`, SESSION_SECONDS));
-    }
-
-    const userId = sessionUser(req.headers.cookie, COTTAGE_GAME_SESSION_SECRET);
-    if (!userId || userId !== body.userId) return send(res, 401, { error: 'login_required' });
-    const { gameId, customName, reaction, enabled } = body;
-    const textOrNull = value => value === null || (typeof value === 'string' && value.trim() && value.length <= 300);
-    if (body.action !== 'set' || !REACTIONS.has(reaction) || typeof enabled !== 'boolean'
-      || !textOrNull(gameId) || !textOrNull(customName) || (!gameId && !customName)) {
-      return send(res, 400, { error: 'invalid' });
-    }
-    const headers = { apikey: SUPABASE_SERVICE_ROLE_KEY, 'Content-Type': 'application/json' };
-    if (!SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_')) headers.Authorization = `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`;
-    const response = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/set_game_status`, {
-      method: 'POST', headers,
-      body: JSON.stringify({ p_user_id: userId, p_game_id: gameId, p_custom_name: customName,
-        p_reaction: reaction, p_enabled: enabled }),
-      signal: AbortSignal.timeout(12000),
+    const reply = await fetch(edgeUrl, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(14000),
     });
-    const result = await response.json();
-    if (!response.ok) {
-      console.error('[game-status] database request failed', response.status, result.code);
-      return send(res, 503, { error: 'unavailable' });
+    const result = await reply.json();
+    if (!reply.ok) return send(res, reply.status, { error: result.error || 'unavailable' });
+    if (body.action === 'session') {
+      if (!/^[A-Za-z0-9_.-]+$/.test(result.session || '') || !result.user?.id) return send(res, 503, { error: 'unavailable' });
+      return send(res, 200, { user: result.user }, sessionCookie(result.session, SESSION_SECONDS));
     }
-    return send(res, result.error ? 409 : 200, result);
+    return send(res, 200, result);
   } catch (error) {
-    console.error('[game-status] request failed', error.name);
+    console.error('[game-status proxy] request failed', error.name);
     return send(res, 503, { error: 'unavailable' });
   }
 };

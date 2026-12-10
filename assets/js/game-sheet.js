@@ -778,7 +778,7 @@ function _buildSheetRecordsHtml(gameKey) {
 const sheetReactions = {
   liked: { name: '👍 좋아요', listLabel: '좋아요한 회원', buttonId: 'sheetLikeBtn', panelId: 'sheetLikerPanel', limit: 6 },
   curious: { name: '🤔 궁금해요', listLabel: '궁금해요한 회원', buttonId: 'sheetCuriousBtn', panelId: 'sheetCuriousPanel', limit: 6 },
-  played: { name: '✓ 해봤어요', listLabel: '해본 회원', buttonId: 'sheetPlayedBtn', panelId: 'sheetPlayedPanel' },
+  played: { name: '해봤어요', listLabel: '해본 회원', buttonId: 'sheetPlayedBtn', panelId: 'sheetPlayedPanel' },
 };
 
 function _buildSheetReactionsHtml(gameKey) {
@@ -788,7 +788,7 @@ function _buildSheetReactionsHtml(gameKey) {
     return `
       <div class="sheet-reaction-btn-wrap" id="${buttonId}Wrap" data-reaction="${reaction}">
         <div class="sheet-reaction-btn-row">
-          <button class="sheet-reaction-btn" id="${buttonId}" type="button" aria-pressed="false"${description} disabled>${name}</button>
+          <button class="sheet-reaction-btn" id="${buttonId}" type="button" aria-pressed="false"${description} disabled>${reaction === 'played' ? '○ ' : ''}${name}</button>
           <button class="sheet-reaction-expand-btn" id="${buttonId.replace('Btn', 'ExpandBtn')}" type="button" aria-label="${listLabel} 보기" aria-controls="${panelId}" aria-expanded="false">▾</button>
         </div>
         ${reaction === 'played' ? '<p class="sheet-reaction-reason" id="sheetPlayedReason" hidden>플레이 기록이 있어요</p>' : ''}
@@ -1945,7 +1945,8 @@ async function initSheetLikes(gameKey) {
         (a.nickname || '').localeCompare(b.nickname || '', 'ko'));
       const active = !!myStatus?.[reaction];
       const locked = reaction === 'played' && !!myStatus?.has_record;
-      button.textContent = `${config.name} ${matches.length}`;
+      const mark = reaction === 'played' ? (active ? '✓ ' : '○ ') : '';
+      button.textContent = `${mark}${config.name} ${matches.length}`;
       button.setAttribute('aria-pressed', String(active));
       button.disabled = locked || !!root._savingReaction;
       button.onclick = () => onSheetReaction(root, gameKey, reaction, active, userId);

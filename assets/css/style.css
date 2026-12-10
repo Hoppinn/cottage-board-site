@@ -4171,8 +4171,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .sheet-reaction-btn-wrap.has-users .sheet-reaction-expand-btn{display:flex;}
 .sheet-reaction-users-panel{display:none;flex-wrap:wrap;gap:4px;padding:6px 8px 8px;}
 .sheet-reaction-users-panel.is-open{display:flex;border-top:1px solid var(--line-soft);}
-#sheetPlayedBtnWrap.is-active { border-color: #8198a2; background: #e8eff2; }
-#sheetPlayedBtnWrap.is-active .sheet-reaction-btn { color: #304c57; }
+#sheetPlayedBtnWrap.is-active .sheet-reaction-btn { color: #2d5c3a; font-weight: 700; }
 #sheetPlayedBtn:disabled[aria-pressed="true"] { cursor: default; opacity: 1; }
 .sheet-reaction-reason { margin: 0 8px 6px; color: var(--muted); font-size: 11px; text-align: center; }
 .sheet-reaction-error, .sheet-reaction-preview { width: 100%; margin: 0; color: var(--muted); font-size: 12px; }
