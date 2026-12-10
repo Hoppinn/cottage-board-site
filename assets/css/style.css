@@ -4176,15 +4176,11 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   align-items: center;
   gap: 4px;
   padding: 2px 4px;
-  border-radius: 5px;
   white-space: nowrap;
 }
-.sheet-reaction-btn:not(:disabled):hover .sheet-reaction-label { background: var(--line-soft); }
-.sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-label {
-  background: #f2e6d9;
-  color: var(--green);
-  font-weight: 700;
-}
+.sheet-reaction-btn:not(:disabled):hover .sheet-reaction-label,
+.sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-label { color: var(--green); }
+.sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-label { font-weight: 750; }
 .sheet-reaction-icon { flex: 0 0 1.1em; text-align: center; font-weight: 700; }
 .sheet-reaction-count,
 .sheet-reaction-expand-btn {
@@ -10676,26 +10672,20 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .sheet-my-record-item > .sheet-rec-more-actions{margin:0 14px 8px;}
 
 /* Personal game status in browse and record lists */
-.personal-game-title-row {
-  display: flex;
-  align-items: flex-start;
-  min-width: 0;
-  gap: 7px;
-  container-type: inline-size;
-}
-.personal-game-title-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.game-card .personal-game-title-row { justify-content: center; }
-.personal-game-badges {
-  display: inline-flex;
-  flex: none;
-  gap: 4px;
-  align-items: center;
-  margin-top: 2px;
+strong:has(> [data-personal-game-badges]),
+.course-item-text strong:has(> [data-personal-game-badges]),
+.pr-game-card-name:has(> [data-personal-game-badges]) {
+  display: block;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
 }
 .personal-game-badge {
-  display: inline-flex;
-  gap: 2px;
-  align-items: center;
+  display: inline-block;
+  margin-inline-start: 4px;
+  vertical-align: middle;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.35;
@@ -10706,11 +10696,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   border-radius: 5px;
   background: var(--green);
   color: white;
-}
-.game-card .personal-game-badge-text,
-.course-item-card .personal-game-badge-text { display: none; }
-@container (max-width: 145px) {
-  .personal-game-badge-text { display: none; }
 }
 
 .guide-usage h2 { margin: 0 0 14px; font-size: clamp(20px, 3vw, 26px); }

@@ -1446,7 +1446,7 @@ async function initRecentPlay() {
       return `
         <div class="rp-rich-card" data-record-id="${esc(r.id)}">
           <div class="rp-rich-date">${date}</div>
-          <div class="pr-rec-row pr-rec-row--game" data-personal-game="${esc(r.game_id || '')}" data-record-preview data-id="${esc(r.id)}" data-record="${esc(JSON.stringify({ gameId: r.game_id || '', mine: _canManagePhoto }))}">
+          <div class="pr-rec-row pr-rec-row--game" data-record-preview data-id="${esc(r.id)}" data-record="${esc(JSON.stringify({ gameId: r.game_id || '', mine: _canManagePhoto }))}">
             <button type="button" data-open-play-record aria-haspopup="dialog" aria-label="${esc(name)}의 ${esc(date)} 기록 더보기"></button>
             <div class="pr-rec-row-top">
               ${thumbHtml}
