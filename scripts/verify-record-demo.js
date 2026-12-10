@@ -769,7 +769,18 @@ async function verifyMemberProfiles(context) {
 async function verifyRecommendationSheets(context) {
   const page = await context.newPage();
   page.setDefaultTimeout(7000);
-  await page.goto(route + '?view=home#recommend');
+  const waitForAlignedRecommendation = () => page.waitForFunction(() => {
+    const header = document.querySelector('.site-header');
+    const section = document.querySelector('#recommend');
+    return Math.abs(section.getBoundingClientRect().top - header.getBoundingClientRect().bottom) < 2;
+  }, undefined, { timeout: 3000 });
+  const home = route + '?view=home';
+  await page.goto(home);
+  await page.locator('#openRecommendModal').click();
+  await waitForAlignedRecommendation();
+  await page.goto('about:blank');
+  await page.goto(home + '#recommend');
+  await waitForAlignedRecommendation();
   const sheet = page.locator('#gameSheet.is-active');
   const title = sheet.locator('.sheet-sticky-title');
   const previous = sheet.getByRole('button', { name: '이전 게임' });
