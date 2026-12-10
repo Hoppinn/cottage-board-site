@@ -1,5 +1,5 @@
 (() => {
-  const selectors = '.game-card[data-game], .course-item-card[data-game], .owned-game-item[data-game], .pr-game-card[data-record-game-key]';
+  const selectors = '.game-card[data-game], .course-item-card[data-game], .owned-game-item[data-game]';
   const badgeLabels = {
     played: ['해봄', '해본 게임'],
     liked: ['👍', '좋아하는 게임'],
@@ -32,7 +32,6 @@
       badge.setAttribute('aria-label', label);
       badge.title = label;
       badge.textContent = text;
-      if (placement === 'title') badges.append(document.createElement('wbr'));
       badges.append(badge);
     }
     target.append(badges);
@@ -42,10 +41,10 @@
     pendingPaint = 0;
     let courseChanged = false;
     for (const card of document.querySelectorAll(selectors)) {
-      const key = keyFor(card.dataset.game || card.dataset.recordGameKey);
+      const key = keyFor(card.dataset.game);
       const status = statuses.get(key);
       const flags = [
-        status?.played && !card.dataset.recordGameKey && 'played',
+        status?.played && 'played',
         status?.liked && 'liked',
         status?.curious && 'curious',
       ].filter(Boolean);
@@ -67,8 +66,6 @@
         addBadges(ownedMeta, reactions, 'tags');
       } else if (recommendMeta) {
         addBadges(recommendMeta, reactions, 'recommend');
-      } else {
-        addBadges(card.querySelector('.pr-game-card-name, strong'), flags, 'title');
       }
     }
     if (courseChanged) window.positionCourseFlowArrows?.();

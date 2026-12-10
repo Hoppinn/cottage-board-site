@@ -84,10 +84,46 @@
   }
   sessionStorage.setItem('cottage_record_demo_user', JSON.stringify(user));
 
+  function gameStatusRows({ p_user_id, p_raw_game }) {
+    const canonicalGame = game => window.getGameKeyById?.(game) || game;
+    const rows = new Map();
+    function mark(game, userId, flag) {
+      if (!game || !userId) return;
+      const gameId = canonicalGame(game);
+      if (p_user_id && userId !== String(p_user_id)) return;
+      if (p_raw_game && gameId !== canonicalGame(p_raw_game)) return;
+      const key = JSON.stringify([userId, gameId]);
+      if (!rows.has(key)) {
+        const profile = data.profiles.find(row => row.user_id === userId);
+        rows.set(key, {
+          game_id: gameId, game_key: 'id:' + gameId, user_id: userId,
+          nickname: profile?.nickname || '', played: false, liked: false, curious: false, has_record: false,
+        });
+      }
+      rows.get(key)[flag] = true;
+    }
+    for (const record of data.game_play_records) {
+      mark(record.game_id, record.user_id, 'has_record');
+      const names = (record.player_names || '').split(',').map(name => name.trim());
+      for (const profile of data.profiles) {
+        if (names.includes(profile.nickname)) mark(record.game_id, profile.user_id, 'has_record');
+      }
+    }
+    for (const row of data.game_likes || []) mark(row.game_id, row.user_id, 'liked');
+    for (const row of data.game_curious || []) mark(row.game_id, row.user_id, 'curious');
+    return [...rows.values()].map(row => {
+      const played = row.has_record || row.liked;
+      return { ...row, played, curious: row.curious && !played };
+    });
+  }
+
   window.SUPABASE_CONFIG = { url: backend, anonKey: 'record-demo-fixture' };
   window.fetch = async (input, init) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
+    if (url.origin === backend && url.pathname === '/rest/v1/rpc/get_game_status' && req.method === 'POST') {
+      return respond(gameStatusRows(await req.json()));
+    }
     const match = url.pathname.match(/^\/rest\/v1\/([a-z_]+)$/);
     if (url.origin !== backend || !match) return respond({ message: 'Request unavailable in demo' }, 404);
     const table = match[1];

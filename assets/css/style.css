@@ -1883,7 +1883,10 @@ body.recommend-page main{
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:8px;
 }
-.course-picker-row:not([hidden]) { column-gap: 16px; }
+.course-picker-row:not([hidden]) {
+  grid-template-columns: calc((100% - 8px) / 2) minmax(0, 1fr);
+  column-gap: 16px;
+}
 .course-picker:has(.course-picker-row:not([hidden])) { margin-bottom: 22px; }
 .course-chip{
   box-sizing:border-box;
@@ -10875,11 +10878,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .sheet-my-record-item > .sheet-play-record-photos{padding:0 14px 12px;box-sizing:border-box;}
 .sheet-my-record-item > .sheet-rec-more-actions{margin:0 14px 8px;}
 
-/* Personal game status in browse and record lists */
-.pr-game-card-name:has(> [data-personal-game-badges]) {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
+/* Personal game status in browse lists */
 .personal-game-badge {
   display: inline-block;
   vertical-align: middle;
@@ -10887,13 +10886,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   font-weight: 600;
   line-height: 1.35;
   white-space: nowrap;
-}
-[data-personal-game-badges="title"] .personal-game-badge { margin-inline-start: 4px; }
-[data-personal-game-badges="title"] .personal-game-badge--played {
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--green);
-  color: white;
 }
 [data-personal-game-badges="course"] {
   display: inline-flex;

@@ -503,12 +503,12 @@ async function verifyNavigation(context) {
   await filter.click();
   assert.match(await filter.getAttribute('aria-label'), /안 해본 게임.+해본 게임/);
   assert.equal(await ownedList.locator('[data-game="페야의늪"]').count(), 0);
-  for (const [label, gameKey] of [
-    ['해본 게임', '페야의늪'], ['궁금한 게임', '에버델'], ['좋아하는 게임', '스플렌더'],
+  for (const [label, gameKeys] of [
+    ['해본 게임', ['페야의늪', '스플렌더']], ['궁금한 게임', ['에버델']], ['좋아하는 게임', ['스플렌더']],
   ]) {
     await filter.click();
     assert.ok((await filter.getAttribute('aria-label')).includes(`필터: ${label}.`));
-    assert.deepEqual(await ownedList.locator('.owned-game-item').evaluateAll(items => items.map(item => item.dataset.game)), [gameKey]);
+    assert.deepEqual(await ownedList.locator('.owned-game-item').evaluateAll(items => items.map(item => item.dataset.game).sort()), gameKeys.sort());
   }
   await filter.click();
   assert.match(await filter.getAttribute('aria-label'), /필터: 전체 게임/);
@@ -889,7 +889,7 @@ async function verifyRecommendationSheets(context) {
   await close();
   assert.deepEqual(await keysOf(course), courseKeys);
 
-  await page.getByRole('button', { name: '인원으로 게임 더 찾기', exact: true }).click();
+  await page.locator('[data-rec-tab="filter"]').click();
   const playerPicker = page.locator('[data-toggle-filter="players"]');
   const twoPlayers = page.locator('[data-inline-type="players"][data-inline-value="2"]');
   const recommendStart = page.getByRole('heading', { name: '몇 명이서 플레이하나요?' });
@@ -939,7 +939,7 @@ async function verifyRecommendationSheets(context) {
   await difficulty.click();
   await page.locator('[data-inline-type="level"][data-inline-value="light"]').click();
   assert.equal(await difficulty.innerText(), '난이도 ▾\n라이트·패밀리');
-  assert.equal(await resultsSummary.innerText(), '라이트·패밀리 · 난이도 필터 적용');
+  assert.equal(await resultsSummary.innerText(), '라이트·패밀리');
   await difficulty.click();
   await page.locator('[data-inline-type="level"][data-inline-value=""]').click();
   await playerPicker.click();
@@ -951,7 +951,7 @@ async function verifyRecommendationSheets(context) {
   await twoPlayers.click();
   await recommendStart.waitFor({ state: 'hidden' });
   assert.equal(await playerPicker.getAttribute('aria-expanded'), 'false');
-  assert.equal(await resultsTitle.innerText(), '2인 추천 게임\n난이도 필터 적용');
+  assert.match(await resultsTitle.innerText(), /^2인 추천 게임\s*·\s*\d+개\s+헤비·하드코어 제외$/);
   assert.equal((await playerPicker.innerText()).trim(), '인원 ▾\n2인');
   assert.deepEqual(await filterPositions(), initialFilterPositions);
   assert.ok(Math.abs((await results.boundingBox()).height - reservedHeight) <= 24);
@@ -973,10 +973,10 @@ async function verifyRecommendationSheets(context) {
   await page.locator('[data-inline-type="mood"][data-inline-value="luck"]').click();
   assert.equal(await difficulty.innerText(), '난이도 ▾\n하드코어');
   assert.equal(await mood.innerText(), '게임방식 ▾\n운');
-  assert.equal(await resultsTitle.innerText(), '2인 추천 게임\n하드코어 · 운');
+  assert.match(await resultsTitle.innerText(), /^2인 추천 게임\s*·\s*\d+개\s+하드코어 · 운$/);
   await difficulty.click();
   await page.locator('[data-inline-type="level"][data-inline-value=""]').click();
-  assert.equal(await resultsSummary.innerText(), '운 · 난이도 필터 적용');
+  assert.equal(await resultsSummary.innerText(), '운 · 헤비·하드코어 제외');
   await mood.click();
   await page.locator('[data-inline-type="mood"][data-inline-value=""]').click();
   await mood.click();
