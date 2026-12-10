@@ -1364,7 +1364,56 @@
     };
   }
 
+  function bindAdjacentTabSwipe(tabRow, ...extraSurfaces) {
+    if (!tabRow) return;
+    for (const surface of [tabRow, ...extraSurfaces].filter(Boolean)) {
+      surface.classList.add('adjacent-tab-swipe');
+      let drag;
+      let suppressClick = false;
+
+      surface.addEventListener('pointerdown', event => {
+        suppressClick = false;
+        if (event.pointerType !== 'touch' || !event.isPrimary) {
+          drag = null;
+          return;
+        }
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
+      });
+      surface.addEventListener('pointermove', event => {
+        if (!drag || drag.id !== event.pointerId || drag.horizontal) return;
+        const x = Math.abs(event.clientX - drag.x);
+        const y = Math.abs(event.clientY - drag.y);
+        if (Math.max(x, y) < 10) return;
+        if (x < y * 1.5) { drag = null; return; }
+        drag.horizontal = true;
+        surface.setPointerCapture(event.pointerId);
+      });
+      surface.addEventListener('pointerup', event => {
+        if (!drag || drag.id !== event.pointerId) return;
+        const { x, y, horizontal } = drag;
+        drag = null;
+        if (!horizontal) return;
+        suppressClick = true;
+        const dx = event.clientX - x;
+        if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(event.clientY - y) * 1.5) return;
+        const tabs = [...tabRow.querySelectorAll('button[aria-pressed]')];
+        const current = tabs.findIndex(tab => tab.getAttribute('aria-pressed') === 'true');
+        if (current !== -1) tabs[current + (dx < 0 ? 1 : -1)]?.click();
+      });
+      surface.addEventListener('pointercancel', event => {
+        if (drag?.id === event.pointerId) drag = null;
+      });
+      surface.addEventListener('click', event => {
+        if (!suppressClick || event.detail === 0) return;
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }, true);
+    }
+  }
+
   // 전역 노출
+  window.bindAdjacentTabSwipe = bindAdjacentTabSwipe;
   window.bindPlayDateNavigation = bindPlayDateNavigation;
   window.buildPlayScoreField = buildPlayScoreField;
   window.bindPlayScoreField = bindPlayScoreField;

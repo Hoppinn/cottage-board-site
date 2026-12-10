@@ -385,6 +385,7 @@ function switchRecTab(tabName){
 
 const recTabRow = document.getElementById('recTabRow');
 if(recTabRow){
+  window.bindAdjacentTabSwipe?.(recTabRow, document.getElementById('recommendResultsTitle'));
   recTabRow.addEventListener('click', (event)=>{
     const btn = event.target.closest('[data-rec-tab]');
     if(!btn) return;

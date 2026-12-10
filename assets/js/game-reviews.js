@@ -1592,6 +1592,8 @@ const toggle = hd?.querySelector('.pr-session-toggle');
   }
 
   function bindToggle(panel) {
+    const tabRow = panel.querySelector('.pr-view-toggle');
+    window.bindAdjacentTabSwipe?.(tabRow);
     panel.querySelectorAll('.pr-vt-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         if (currentView === btn.dataset.view) return;

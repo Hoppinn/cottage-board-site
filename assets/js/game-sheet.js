@@ -776,20 +776,20 @@ function _buildSheetRecordsHtml(gameKey) {
 }
 
 const sheetReactions = {
-  liked: { icon: '👍', name: '좋아요', listLabel: '좋아요한 회원', buttonId: 'sheetLikeBtn', panelId: 'sheetLikerPanel' },
-  curious: { icon: '🤔', name: '궁금해요', listLabel: '궁금해요한 회원', buttonId: 'sheetCuriousBtn', panelId: 'sheetCuriousPanel' },
-  played: { icon: '✓', name: '해봤어요', listLabel: '해본 회원', buttonId: 'sheetPlayedBtn', panelId: 'sheetPlayedPanel' },
+  liked: { name: '좋아요', listLabel: '좋아요한 회원', buttonId: 'sheetLikeBtn', panelId: 'sheetLikerPanel' },
+  curious: { name: '궁금해요', listLabel: '궁금해요한 회원', buttonId: 'sheetCuriousBtn', panelId: 'sheetCuriousPanel' },
+  played: { name: '해봤어요', listLabel: '해본 회원', buttonId: 'sheetPlayedBtn', panelId: 'sheetPlayedPanel' },
 };
 
 function _buildSheetReactionsHtml(gameKey, surface = 'info') {
   const reactionHtml = reaction => {
-    const { icon, name, listLabel, buttonId, panelId } = sheetReactions[reaction];
+    const { name, listLabel, buttonId, panelId } = sheetReactions[reaction];
     return `
       <div class="sheet-reaction-btn-wrap" id="${buttonId}Wrap" data-reaction="${reaction}">
-        <button class="sheet-reaction-btn" id="${buttonId}" type="button" aria-pressed="false" disabled>
-          <span class="sheet-reaction-label"><span class="sheet-reaction-icon" aria-hidden="true">${icon}</span><span>${name}</span></span>
+        <button class="sheet-reaction-btn" id="${buttonId}" type="button" aria-labelledby="${buttonId}Label" aria-pressed="false" disabled>
+          <span class="sheet-reaction-label"><span id="${buttonId}Label">${name}</span><span class="sheet-reaction-check" aria-hidden="true"></span></span>
+          ${reaction === 'played' ? '<span class="sheet-reaction-reason" id="sheetPlayedReason" hidden>플레이 기록 있음</span>' : ''}
         </button>
-        ${reaction === 'played' ? '<span class="sheet-reaction-reason" id="sheetPlayedReason" hidden>플레이 기록 있음</span>' : ''}
         <span class="sheet-reaction-count">—</span>
         <button class="sheet-reaction-expand-btn" id="${buttonId.replace('Btn', 'ExpandBtn')}" type="button" aria-label="${listLabel} 보기" aria-controls="${panelId}" aria-expanded="false" hidden>
           <span class="sheet-reaction-counter"><span class="sheet-reaction-members-count"></span><span class="sheet-reaction-arrow" aria-hidden="true">▾</span></span>
