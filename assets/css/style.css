@@ -654,6 +654,13 @@ body.owned-page .site-header{
   backdrop-filter:blur(4px);
 }
 
+.hero-catchphrase{
+  max-inline-size:100%;
+  line-height:1.45;
+  text-wrap:balance;
+}
+.hero-catchphrase span{white-space:nowrap;}
+
 .hero h1{
   margin:0 0 clamp(100px,17vw,126px);
   color:#fff;
@@ -5818,7 +5825,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   letter-spacing:.06em;
   color:#fff;
 }
-.about-hero h2{
+.about-hero h2,
+.about-hero .about-hero-title--oneline{
   margin:0;
   font-size:clamp(22px,6vw,36px);
   font-weight:900;
@@ -5837,6 +5845,11 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   font-weight:500;
   line-height:1.5;
   word-break:keep-all;
+}
+.club-hero-title{text-wrap:balance;}
+.club-hero-sub{
+  margin-top:6px;
+  text-wrap:balance;
 }
 .about-section{
   padding:clamp(28px,7vw,48px) var(--page-x);
@@ -5977,6 +5990,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .about-why-text{
   margin:0 0 20px;
 }
+.about-why-heading--balanced{text-wrap:balance;}
+.about-why-text--end{margin-bottom:0;}
 .about-why-text p{
   margin:0 0 18px;
   font-size:clamp(14px,3.5vw,16px);
@@ -6047,6 +6062,38 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 }
 .about-constraint-photo--sm img{
   width:100%;height:100%;object-fit:cover;
+}
+
+.about-value-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:12px;
+}
+.about-value{
+  padding:16px;
+  background:var(--paper-2);
+  border:1px solid var(--line);
+  border-radius:12px;
+}
+.about-value .about-constraint-title{
+  font-size:17px;
+  margin-bottom:4px;
+}
+.about-value .about-constraint-keywords{
+  margin-bottom:14px;
+  line-height:1.5;
+}
+.about-value .about-why-text p{
+  font-size:14px;
+  line-height:1.7;
+}
+.about-value .about-why-text p:not(:last-child){
+  margin-bottom:12px;
+}
+@media(min-width:760px){
+  .about-value-grid{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
 }
 
 /* =========================
@@ -10087,7 +10134,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     align-items:baseline;
     gap:clamp(10px,2vw,20px);
   }
-  .about-hero h2{
+  .about-hero h2,
+  .about-hero .about-hero-title--oneline{
     font-size:clamp(15px,1.9vw,22px);
     white-space:nowrap;
     flex-shrink:0;
@@ -10100,6 +10148,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .about-hero-sub{
     font-size:clamp(11px,1.1vw,13px);
   }
+  .club-hero-sub{margin-top:0;}
   .about-hero-eyebrow{
     font-size:11px;
     padding:4px 12px;
