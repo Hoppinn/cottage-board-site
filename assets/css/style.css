@@ -809,7 +809,7 @@ body.recommend-page main{
   padding:12px 18px 20px;
   background:var(--cream);
   border-top:1px solid rgba(223,199,161,0.55);
-  scroll-margin-top:calc(var(--header-total-h) + 8px);
+  scroll-margin-top:8px;
 }
 
 .recommend-catalog-row{
@@ -1688,7 +1688,19 @@ body.recommend-page main{
   position: absolute;
   inset: 0 0 auto;
 }
-.rec-tab-panel.is-hidden[data-tab-page-motion] { display: block !important; }
+#recommendTabPages {
+  display: grid;
+  overflow-anchor: none;
+}
+#recommendTabPages > .rec-tab-panel { grid-area: 1 / 1; min-width: 0; }
+#recommendTabPages > .rec-tab-panel.is-hidden {
+  display: block !important;
+  visibility: hidden;
+}
+#recommendTabPages > .rec-tab-panel[data-tab-page-motion] {
+  inset-block-end: 0;
+  visibility: visible;
+}
 
 #recTabRow { position: relative; }
 #recTabRow:has([data-rec-tab="filter"].is-active),
@@ -9192,12 +9204,23 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-rec-photo-more { height: 80px; min-width: 52px; background: rgba(0,0,0,0.45); color: #fff; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
 
 /* view toggle */
+#prPanelRecords { isolation: isolate; }
 .pr-view-toggle.rec-tab-row {
   position: relative;
   width: 100%;
   max-width: none;
   margin-bottom: 16px;
   padding-inline: 28px;
+}
+.pr-view-toggle:has(.is-tab-entering) .rec-tab-btn.is-active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.pr-view-toggle .rec-tab-btn.is-tab-entering {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
 }
 .pr-view-options {
   display: flex;
@@ -9632,7 +9655,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   /* 추천 섹션 PC 레이아웃 */
   .recommend-section{
     padding:0 0 60px;
-    scroll-margin-top:calc(var(--header-total-h) + 24px);
+    scroll-margin-top:24px;
   }
 
   /* 배너 720px 카드 — 히어로와 동일 패턴 */

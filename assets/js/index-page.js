@@ -378,7 +378,9 @@ function switchRecTab(tabName){
     btn.setAttribute('aria-pressed', String(active));
   });
   document.querySelectorAll('.rec-tab-panel').forEach(panel=>{
-    panel.classList.toggle('is-hidden', panel.dataset.recPanel !== tabName);
+    const inactive = panel.dataset.recPanel !== tabName;
+    panel.classList.toggle('is-hidden', inactive);
+    panel.inert = inactive;
   });
   positionRecommendTabArrow();
   if (tabName === 'course' && _selectedCourseId) requestAnimationFrame(positionCourseFlowArrows);
@@ -417,21 +419,14 @@ if(recTabRow){
 }
 
 // 히어로 버튼·헤더메뉴·QR 진입이 공유하는 진입 함수 — 항상 지정한 탭을 켜고 섹션을 연다.
-function openRecommendSectionOnTab(tabName){
+function openRecommendSectionOnTab(tabName, behavior = 'smooth'){
   cancelRecommendTabSlide?.();
   switchRecTab(tabName);
   setRecommendMenuActive(true);
 
   if(recommendSection){
     recommendSection.classList.remove('is-hidden');
-
-    const header = document.querySelector('.site-header');
-    const headerHeight = header ? header.offsetHeight : 0;
-
-    window.scrollTo({
-      top: recommendSection.offsetTop - headerHeight + 12,
-      behavior: 'smooth',
-    });
+    recommendSection.scrollIntoView({ block: 'start', behavior });
   }
 }
 
@@ -1307,16 +1302,14 @@ const heroStatsReady = (async function initHeroStats() {
     }
   } catch (err) {
     console.error('[히어로 오늘 통계]', err);
-  } finally {
-    // index.html#recommend 로 직접 진입 시 추천 섹션 자동 열기.
-    // 히어로 통계 텍스트가 늦게 채워지며 #recommend 위쪽 높이가 바뀌므로,
-    // 통계 반영(성공/실패 무관)이 끝난 뒤에 스크롤 위치를 계산해야 정확하다.
-    const _hashParams = new URLSearchParams(location.hash.slice(1));
-    if ((location.hash === '#recommend' || _hashParams.has('recommend')) && document.getElementById('recommend')) {
-      openRecommendSectionOnTab('course');
-    }
   }
 })();
+
+// 추천 링크의 첫 위치는 통계 조회와 별도로 맞춘다.
+const recommendHash = new URLSearchParams(location.hash.slice(1));
+if (recommendSection && (location.hash === '#recommend' || recommendHash.has('recommend'))) {
+  openRecommendSectionOnTab('course', 'instant');
+}
 
 
 /* =========================

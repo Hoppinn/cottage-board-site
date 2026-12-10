@@ -2617,9 +2617,8 @@ window._cottageSess = (function () {
     return data;
   }
 
-  async function fetchPlayRecordPages(query) {
+  async function fetchPlayRecordPages(query, batchSize = 100) {
     const records = [];
-    const batchSize = 100;
     let afterId = null;
     for (;;) {
       const page = query().order('id', { ascending: true }).limit(batchSize);
@@ -2635,7 +2634,7 @@ window._cottageSess = (function () {
   async function getAllPlayRecordsForHub(limit = 200) {
     const query = () => db.from('game_play_records').select(playRecordHubColumns);
     if (limit === null) {
-      const records = await fetchPlayRecordPages(query);
+      const records = await fetchPlayRecordPages(query, 500);
       return records.sort(comparePlayRecordsNewestFirst);
     }
 

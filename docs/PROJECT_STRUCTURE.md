@@ -328,13 +328,8 @@ assets/js/
 │                               #   ⚠️ recommendModal(전체화면 조건선택 모달)은 죽은 코드 —
 │                               #   여는 버튼이 DOM에 없다(2026-08 확인). 되살리지 말 것,
 │                               #   인라인 recommendFilter에서 인원·난이도·게임방식 조건을 제공한다.
-│                               # ⚠️ initHeroStats 블록을 정리할 때 주의 — 그 finally에
-│                               #   index.html#recommend 딥링크 자동 열기가 얹혀 있다.
-│                               #   히어로 통계 요소가 없으면 조기 return 하지만
-│                               #   **return이어도 finally는 실행**되므로 딥링크는 살아 있다
-│                               #   (Playwright 실측: scrollY 740). 블록을 지우면 딥링크가
-│                               #   같이 죽는다. 히어로 <p>는 제거됐어도 JS는 살아 있어
-│                               #   record_complete/recommend_complete를 계속 읽는다
+│                               # index.html#recommend는 히어로 통계와 별도로
+│                               # 기본 입문 코스를 열고 고정 헤더 아래로 이동한다.
 ├── owned-games-page.js         # owned-games.html 전용 (게임 목록 필터·렌더)
 ├── play-records-utils.js       # 공유 유틸 (parsePhotoUrls / openLightbox / attachAc / initTagInput 등)
 │                               # renderCrossBackLink: ?from= 키로 게시판 간 복귀 링크 삽입

@@ -88,7 +88,7 @@ return data || [];
 | `getGroupNames()` | 그룹명 목록 조회 |
 | `getPlayerNames()` | 참여자 이름 목록 조회 (조합+개별) |
 | `getAllPlayRecordsForHistory(limit, groupName)` | `groupName`을 주면 DB에서 해당 모임을 먼저 고른다. 기본 호출은 등록일 최신순 500건이다. 모임 기록 & 사진은 `null`과 동호회 이름을 전달해 해당 모임 전체를 조회한다. 전 기간 조회의 오류는 화면에서 처리한다. |
-| `getAllPlayRecordsForHub(limit)` | 기본 200건을 조회한다. 기록 보기는 `null`로 기록 ID 기준 전체를 나눠 조회하며 실패는 호출부에 전달한다. 두 방식 모두 `playRecordSortDate` 내림차순으로 반환한다. |
+| `getAllPlayRecordsForHub(limit)` | 기본 200건을 조회한다. 기록 보기는 `null`로 기록 ID 기준 전체를 최대 500건씩 나눠 조회하며 실패는 호출부에 전달한다. 두 방식 모두 `playRecordSortDate` 내림차순으로 반환한다. |
 | `getPlayRecordById(id)` | 플레이 기록 ID 한 건의 허브용 필드를 조회한다. 조회 결과가 없으면 `null`, 조회 실패는 오류를 전달한다. |
 | `playRecordSortDate(rec)` | 기록의 정렬·표시 기준 날짜 = `played_at ?? created_at의 날짜부분`. 🚨 **플레이기록을 날짜순으로 다룰 땐 반드시 이걸 쓴다** — `played_at`은 NULL일 수 있고(2026-07-21 실측 70행 중 8건), Postgres는 `DESC`에서 NULL을 **맨 앞**에 둔다. 각자 폴백을 재구현하면 화면마다 다른 「최신」이 나온다 |
 | `getGamePlayCount(gameId)` | 게임 플레이 건수. `gameId` 배열 지원 |
@@ -312,7 +312,7 @@ window.escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 | `initPlayWidget(gameKey)` 기록별 ⋯메뉴 | 플레이 기록의 ⋯ 메뉴는 `.sheet-rec-more-actions.is-open`으로 기록 항목 아래에 펼친다. 사진 추가에서 해당 기록을 기본값으로 `onOpenPhotoInput`을 연다. 게임평 쓰기는 개별게임 상단 게임평 영역에서 제공한다. |
 | `buildSessionBody(recs, user, orderMap)` (game-reviews.js) | 날짜별·모임별 기록 목록과 판 상세의 기록 행을 렌더링한다. 기록 작성자의 후기(`review_text`)와 `getRecordComments`로 불러온 해당 판의 게임평을 순서대로 잇고 마지막에 쓰기 버튼을 둔다. |
 | `formatPlayDateLabel(value)` (play-records-utils.js) | 플레이·게임평 날짜와 사진 캡션에 쓰는 `26.12.07(월)` 형식. 날짜 값이나 ISO 시각을 받아 한국 날짜와 요일을 표시하고, 비어 있거나 읽을 수 없으면 빈 문자열을 반환한다. |
-| `bindAdjacentTabSwipe(tabRow, { surfaces, ignore, stage, currentPanel, previewPanel, onChange })` (play-records-utils.js) | 지정 영역의 수평 터치를 따라 두 화면을 움직이고 탭·화살표 클릭에도 동일한 방향으로 전환한다. 완료 시 `onChange(tab, focus)`를 호출하고 취소 시 원래 화면으로 돌아간다. `ignore` 영역은 자체 스크롤을 유지하며 모션 감소 설정을 따른다. 반환 함수는 전환을 취소한다. |
+| `bindAdjacentTabSwipe(tabRow, { surfaces, ignore, stage, currentPanel, previewPanel, onChange })` (play-records-utils.js) | 지정 영역의 수평 터치를 따라 두 화면을 움직이고 탭·화살표 클릭에도 동일한 방향으로 전환한다. 완료 시 `onChange(tab, focus, preparedView)`를 호출한다. 전환 중 임시로 붙인 본문이 있으면 떼어낸 뒤 `preparedView`로 넘겨 재사용할 수 있게 한다. 취소 시 원래 화면으로 돌아간다. `ignore` 영역은 자체 스크롤을 유지하며 모션 감소 설정을 따른다. 반환 함수는 전환을 취소한다. |
 | `bindPlayDateNavigation(root, { groups, scrollOwner, viewport, reveal, sheetControls, labels, keepScrollPosition, autoAdvanceToggle, initialAnchor })` (play-records-utils.js) | 범위별로 정렬된 카드 목록에 버튼과 스와이프를 연결한다. 가로 목록과 게임정보 미리보기 섹션에서는 터치 방향으로 가로 목록이 더 움직일 수 있는지 보고, 손을 뗄 때까지 목록 또는 카드에 동작을 맡긴다. 홈 기록에서 특정 판을 열 때 `initialAnchor`를 기능헤더 바로 아래에 맞춘다. 날짜 카드는 최신순으로 넘기며 `reveal` 뒤에 헤더를 맞춘다. `sheetControls`에는 게임 기록 시트 외곽을 넘기며, 시트 중앙에 버튼을 고정하고 인접 게임의 미리보기 카드와 `reveal`로 전환한다. 전체 게임 보기는 `labels`로 페이지 버튼 이름을 지정하고 `keepScrollPosition`으로 들어오는 목록의 세로 위치를 맞춘다. `reveal`에서 필터가 적용된 목록을 다시 그린다. `autoAdvanceToggle`이 있으면 해당 스위치가 켜져 있을 때 스크롤 방향에 맞는 카드 가장자리가 화면 중간을 지나면 인접 날짜를 열고 날짜 헤더의 세로 위치를 보정한다. 반환된 정리 함수는 목록 갱신과 시트 닫기에 호출한다. |
 | `_linkedReviewHtml(c, recordId, user)` / `_bindLinkedReview(scope)` / `window.addRecordCommentToBoard(recordId, comment)` | 저장 직후 같은 기록의 게임평 영역에서 쓰기 버튼 앞에 새 글 한 줄을 삽입하고 목록 캐시에도 반영한다. 작성자에게는 해당 글의 ⋯ 메뉴에서 기존 수정·삭제 동작을 제공한다. |
 

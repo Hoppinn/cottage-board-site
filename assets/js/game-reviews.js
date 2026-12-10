@@ -626,6 +626,7 @@
   // (014) 기록 id → 그 기록에 매인 게임평(game_comments.record_id) 배열. loadRecords에서 1회 로드,
   // buildSessionBody가 동기로 읽는다. 위 맵과 같은 이유로 여기 한 번만 조회한다.
   let _recordCommentsMap = new Map();
+  let recordCommentsRevision = 0;
   // 게임평/사진 추가 등 전체 리로드(refreshPlayRecordsBoard) 시 펼침·스크롤 보존용.
   // loadRecords가 "불러오는 중"으로 DOM을 지우기 전에 _saveViewState 결과를 여기 담아두고,
   // 재렌더가 끝나는 renderRecords 끝에서 _restoreViewState로 되살린다(동기 편집 경로가 쓰는 것과 같은 헬퍼).
@@ -825,7 +826,7 @@
       if (res?.error) { alert('게임평 수정에 실패했어요.'); return; }
       if (textSpan) textSpan.textContent = nt;
       const arr = _recordCommentsMap.get(String(recordId));
-      if (arr) { const c = arr.find(x => String(x.id) === String(commentId)); if (c) c.comment_text = nt; }
+      if (arr) { const c = arr.find(x => String(x.id) === String(commentId)); if (c) { c.comment_text = nt; recordCommentsRevision++; } }
       done();
     });
   }
@@ -835,7 +836,10 @@
     const k = String(recordId);
     if (recordsData) {   // 캐시에도 반영(다음 전체 렌더 일관성)
       if (!_recordCommentsMap.has(k)) _recordCommentsMap.set(k, []);
-      if (!_recordCommentsMap.get(k).some(c => String(c.id) === String(comment.id))) _recordCommentsMap.get(k).push(comment);
+      if (!_recordCommentsMap.get(k).some(c => String(c.id) === String(comment.id))) {
+        _recordCommentsMap.get(k).push(comment);
+        recordCommentsRevision++;
+      }
     }
     const panel = document.getElementById('prPanelRecords');
     if (!panel) return;
@@ -1098,7 +1102,7 @@
   const autoAdvanceViews = new Map();
   let onlyMyRecords = false;
 
-  function renderRecords(data) {
+  function renderRecords(data, { viewCache = { revision: recordCommentsRevision, html: new Map() }, preparedView } = {}) {
     const panel = document.getElementById('prPanelRecords');
     const previousAutoAdvance = panel.querySelector('.pr-auto-advance');
     if (previousAutoAdvance) {
@@ -1114,9 +1118,9 @@
     // 종전엔 recorder만 썼는데, 그러면 "기록을 한 번도 등록한 적 없는 회원"이 맵에 없어 참여자로
     // 태그만 된 이름이 조용히 클릭 불가였다(커서도 안 바뀜). 반대로 profiles만 쓰면 닉네임을 바꾼
     // 회원의 옛 이름(player_names에 텍스트로 박혀 있음)이 안 잡히므로 둘 다 필요하다.
-    _nickUserMap = new Map(_profileNickMap);
-    if (data?.length) {
-      for (const r of data) {
+    if (!viewCache.html.size) {
+      _nickUserMap = new Map(_profileNickMap);
+      for (const r of data || []) {
         if (r.user_id && r.nickname) _setUniqueNicknameMap(_nickUserMap, r.nickname, r.user_id);
       }
     }
@@ -1140,9 +1144,15 @@
         ? '<p class="pr-empty">해당 날짜의 플레이 기록을 찾을 수 없어요.</p>' : '';
     const initialDate = recordTargetShown ? '' : targetDate ||
       (targetRecord ? window.CottageDB.playRecordSortDate(targetRecord) || '?' : '');
-    panel.innerHTML = toggleHtml + `<div class="tab-page-stage"><div class="tab-page-live">
-      ${renderRecordViewOptions(currentView)}${missingTarget}${renderRecordView(currentView, data, user, initialDate)}
-    </div></div>`;
+    panel.innerHTML = toggleHtml + '<div class="tab-page-stage"></div>';
+    const stage = panel.querySelector('.tab-page-stage');
+    const content = preparedView || buildRecordViewPage(currentView, data, user, initialDate, viewCache);
+    for (const node of content.querySelectorAll('[data-record-preview-id]')) {
+      node.id = node.dataset.recordPreviewId;
+      delete node.dataset.recordPreviewId;
+    }
+    if (missingTarget) content.querySelector('.pr-view-options').insertAdjacentHTML('afterend', missingTarget);
+    stage.append(content);
     panel.querySelector('.pr-my-records').addEventListener('click', () => {
       if (!onlyMyRecords && !window.getKakaoUser?.()) { window.requireLogin?.(() => {}); return; }
       onlyMyRecords = !onlyMyRecords;
@@ -1200,7 +1210,7 @@
         }
       }
     }
-    bindToggle(panel, data, user, initialDate);
+    bindToggle(panel, stage, data, user, initialDate, viewCache);
 
     const openLatestDate = month => {
       if (!month) return;
@@ -1601,23 +1611,54 @@ const toggle = hd?.querySelector('.pr-session-toggle');
     return `<div class="pr-view-options">${autoAdvance}${myToggle}</div>`;
   }
 
-  function bindToggle(panel, data, user, initialDate) {
+  function cachedRecordView(view, data, user, date, cache) {
+    if (cache.revision !== recordCommentsRevision) {
+      cache.html.clear();
+      cache.revision = recordCommentsRevision;
+    }
+    const key = `${view}:${date}`;
+    if (!cache.html.has(key)) cache.html.set(key, renderRecordView(view, data, user, date));
+    return cache.html.get(key);
+  }
+
+  function buildRecordViewPage(view, data, user, date, cache) {
+    const page = document.createElement('div');
+    page.className = 'tab-page-live';
+    page.innerHTML = renderRecordViewOptions(view) + cachedRecordView(view, data, user, date, cache);
+    return page;
+  }
+
+  function bindToggle(panel, stage, data, user, initialDate, viewCache) {
     const tabRow = panel.querySelector('.pr-view-toggle');
-    const stage = panel.querySelector('.tab-page-stage');
+    let previewRevision;
+    const dateForView = view => !recordTargetShown && view === 'date' ? focusedMeetingDate || initialDate : '';
+    if (window.requestIdleCallback) {
+      for (const view of ['date', 'group', 'game']) {
+        if (view === currentView) continue;
+        window.requestIdleCallback(() => {
+          if (stage.isConnected) cachedRecordView(view, data, user, dateForView(view), viewCache);
+        });
+      }
+    }
     window.bindAdjacentTabSwipe?.(tabRow, {
       stage,
       currentPanel: () => stage.firstElementChild,
       previewPanel(tab) {
         const view = tab.dataset.view;
-        const preview = document.createElement('div');
-        const date = !recordTargetShown && view === 'date' ? focusedMeetingDate || initialDate : '';
-        preview.innerHTML = renderRecordViewOptions(view) + renderRecordView(view, data, user, date);
-        preview.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+        const preview = buildRecordViewPage(view, data, user, dateForView(view), viewCache);
+        previewRevision = recordCommentsRevision;
+        for (const node of preview.querySelectorAll('[id]')) {
+          node.dataset.recordPreviewId = node.id;
+          node.removeAttribute('id');
+        }
         return preview;
       },
-      onChange(tab, focus) {
+      onChange(tab, focus, preparedView) {
         currentView = tab.dataset.view;
-        renderRecords(recordsData);
+        renderRecords(recordsData, {
+          viewCache,
+          preparedView: previewRevision === recordCommentsRevision ? preparedView : null,
+        });
         if (focus) panel.querySelector(`.pr-vt-btn[data-view="${currentView}"]`)?.focus({ preventScroll: true });
       },
     });

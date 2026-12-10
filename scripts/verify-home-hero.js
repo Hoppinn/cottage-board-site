@@ -7,10 +7,7 @@
 //      2026-07-18 결정 — 메인은 깔끔하게. index.html에서 <p> 2개를 뺐고,
 //      되살리는 법은 그 자리 주석에 있다.
 //   ② index.html#recommend 딥링크로 추천 섹션이 자동으로 열린다.
-//      ⚠️ 이 로직은 index-page.js `initHeroStats`의 **finally**에 얹혀 있다.
-//      ①의 요소가 없으면 그 함수는 조기 return 하지만 return이어도 finally는
-//      실행되므로 딥링크가 살아남는다 — 이 결합이 비직관적이라 회귀 위험이 크다.
-//      그 블록을 정리·이동할 때 반드시 이 스크립트를 다시 돌릴 것.
+//      추천 섹션은 히어로 통계가 없거나 조회가 끝나기 전에도 열린다.
 const { chromium } = require('../node_modules/playwright');
 
 const BASE = (process.argv[2] || 'http://127.0.0.1:5500').replace(/\/$/, '') + '/index.html';
@@ -42,7 +39,7 @@ const ok = (n, c, e = '') => { console.log((c ? '  PASS ' : '  FAIL ') + n + (e 
   ok('통계 문구가 화면에 없음', !r1.hasText);
   console.log('    히어로:', r1.heroText);
 
-  console.log('② #recommend 딥링크 (initHeroStats의 finally에 의존)');
+  console.log('② #recommend 딥링크');
   await page.goto(BASE + '#recommend', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(4000);
   const r2 = await page.evaluate(() => {

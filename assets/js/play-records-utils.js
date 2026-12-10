@@ -1373,8 +1373,9 @@
 
     function resetSlide() {
       if (!slide) return;
-      const { outgoing, incoming, temporary, inert, animations } = slide;
+      const { outgoing, incoming, temporary, inert, animations, next } = slide;
       slide = null;
+      next.classList.remove('is-tab-entering');
       animations?.forEach(animation => animation.cancel());
       for (const page of [outgoing, incoming]) {
         delete page.dataset.tabPageMotion;
@@ -1419,7 +1420,9 @@
         return;
       }
       const end = next ? -active.step * active.width : 0;
-      const options = { duration: 220, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' };
+      if (next) next.classList.add('is-tab-entering');
+      const remaining = Math.min(1, Math.abs(end - active.offset) / active.width);
+      const options = { duration: 110 + 65 * remaining, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' };
       active.animations = [active.outgoing, active.incoming].map((page, index) => {
         const base = index * active.step * active.width;
         return page.animate([
@@ -1429,8 +1432,9 @@
       });
       void Promise.allSettled(active.animations.map(animation => animation.finished)).then(() => {
         if (slide !== active) return;
+        const prepared = active.temporary ? active.incoming : null;
         resetSlide();
-        if (next && stage.isConnected) onChange(next, focus);
+        if (next && stage.isConnected) onChange(next, focus, prepared);
       });
     }
 
