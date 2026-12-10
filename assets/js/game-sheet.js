@@ -1957,6 +1957,12 @@ async function initSheetLikes(gameKey) {
 
 function renderSheetReactions(root, gameKey, members, userId) {
   const myStatus = members.find(member => member.user_id === userId);
+  function labelRoster(expand, label, open) {
+    const count = expand.querySelector('.sheet-reaction-members-count').textContent;
+    const includesMe = expand.hasAttribute('data-includes-me') ? ', 나 포함' : '';
+    expand.setAttribute('aria-label', `${label} ${count}명${includesMe} ${open ? '접기' : '보기'}`);
+  }
+
   function selectPanel(panelId) {
     for (const config of Object.values(sheetReactions)) {
       const panel = root.querySelector(`#${config.panelId}`);
@@ -1965,7 +1971,7 @@ function renderSheetReactions(root, gameKey, members, userId) {
       panel.hidden = !open;
       expand.setAttribute('aria-expanded', String(open));
       expand.querySelector('.sheet-reaction-arrow').textContent = open ? '▴' : '▾';
-      expand.setAttribute('aria-label', `${config.listLabel} ${expand.querySelector('.sheet-reaction-members-count').textContent}명 ${open ? '접기' : '보기'}`);
+      labelRoster(expand, config.listLabel, open);
     }
   }
 
@@ -1991,8 +1997,9 @@ function renderSheetReactions(root, gameKey, members, userId) {
     count.hidden = matches.length > 0;
     count.textContent = '0명';
     expand.hidden = !matches.length;
+    expand.toggleAttribute('data-includes-me', active);
     expand.querySelector('.sheet-reaction-members-count').textContent = matches.length;
-    expand.setAttribute('aria-label', `${config.listLabel} ${matches.length}명 ${panel.hidden ? '보기' : '접기'}`);
+    labelRoster(expand, config.listLabel, !panel.hidden);
     const renderMembers = () => {
       panel.replaceChildren();
       for (const member of matches) {

@@ -1746,6 +1746,18 @@ body.recommend-page main{
   margin:14px auto 0;
   text-align:center;
 }
+#recTabFilter .recommend-results-title {
+  max-width: 668px;
+  margin-inline: auto;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--line-soft);
+}
+#recTabFilter .recommend-results-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 #recTabFilter .recommend-results-summary{
   display:block;
   min-block-size:1lh;
@@ -1753,6 +1765,10 @@ body.recommend-page main{
   color:#775e46;
   font-size:12px;
   font-weight:600;
+}
+#recTabFilter .recommend-results-summary[hidden]{ display:none; }
+@media (max-width: 684px) {
+  #recTabFilter .recommend-results-title { margin-inline: 8px; }
 }
 #recTabFilter #gameScroll[hidden]{ display:none; }
 #recTabFilter #recommendDifficultyTools{
@@ -1894,6 +1910,13 @@ body.recommend-page main{
    그려지므로 심화가 있든 없든 다음 행까지 간격이 항상 똑같아진다. */
 .course-row-main{ min-width:0; position:relative; display:flex; align-items:center; }
 .course-row-branch{ min-width:0; display:flex; align-items:center; }
+.course-start-connector {
+  position: absolute;
+  width: 1px;
+  background: #b99a75;
+  transform-origin: top center;
+  pointer-events: none;
+}
 
 /* 메인 게임끼리 진행을 잇는 ↓ — CSS만으로 세 번 시도(연한 선→진한 선→카드 압축)
    했는데도 심화 유무에 따라 카드 높이가 달라 화살표가 계속 안 맞았다(2026-08,
@@ -4175,8 +4198,9 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   min-width: 0;
   padding: 0;
   font-weight: 600;
+  background: #f7eddf;
+  border-block-end: 1px solid var(--line-soft);
 }
-.sheet-reaction-btn-wrap .sheet-reaction-btn:hover { background: transparent; }
 .sheet-reaction-btn-wrap .sheet-reaction-btn[data-ui-pressed] {
   background: #f6eadd;
   outline: none;
@@ -4191,13 +4215,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   gap: 4px;
   white-space: nowrap;
 }
-.sheet-reaction-btn:not(:disabled) .sheet-reaction-label > span:last-child {
-  text-decoration: underline;
-  text-decoration-color: #a68667;
-  text-underline-offset: 4px;
-}
 @media (hover: hover) {
-  .sheet-reaction-btn:not(:disabled):hover .sheet-reaction-label > span:last-child { text-decoration-color: var(--green); }
+  .sheet-reaction-btn-wrap .sheet-reaction-btn:not(:disabled, [data-ui-pressed]):hover { background: #f3e6d5; }
 }
 .sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-label {
   color: var(--green);
@@ -4215,7 +4234,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   background: transparent;
   color: var(--muted);
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 13px;
 }
 .sheet-reaction-expand-btn {
   justify-self: center;
@@ -4232,7 +4251,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   padding: 3px 6px;
   border-radius: 7px;
 }
-.sheet-reaction-members-count { font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.sheet-reaction-members-count { font-weight: 500; font-variant-numeric: tabular-nums; }
+.sheet-reaction-expand-btn[data-includes-me] .sheet-reaction-members-count { font-weight: 750; }
 .sheet-reaction-arrow { color: var(--muted); }
 .sheet-reaction-expand-btn[data-ui-pressed] { background: transparent; outline: none; filter: none; }
 .sheet-reaction-expand-btn[data-ui-pressed] .sheet-reaction-counter,

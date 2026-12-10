@@ -24,21 +24,18 @@ function renderGameCards(){
     return;
   }
 
+  const filteredGames = _getRecommendedGames(playerValue, levelValue, moodValue);
   document.getElementById('recommendResultsHeading').textContent =
     playerValue ? `${playerTextMap[playerValue]} 추천 게임` : '조건에 맞는 추천 게임';
-  document.getElementById('recommendResultsSummary').textContent = [
+  document.getElementById('recommendResultsCount').textContent = `· ${filteredGames.length}개`;
+  const summary = document.getElementById('recommendResultsSummary');
+  summary.textContent = [
     levelShortMap[levelValue],
     moodShortMap[moodValue],
-    isRecommendWeightCapApplied(playerValue, levelValue) && '난이도 필터 적용',
+    !levelValue && isRecommendWeightCapApplied(playerValue, levelValue) && '헤비·하드코어 제외',
   ].filter(Boolean).join(' · ');
+  summary.hidden = !summary.textContent;
   gameScroll.style.cssText = '';
-
-  
-
-const filteredGames = _getRecommendedGames(playerValue, levelValue, moodValue);
-
-
-      
   if(filteredGames.length === 0){
     gameScroll.style.cssText = 'max-width:720px;margin:0 auto;padding:20px 40px;box-sizing:border-box;display:block;';
     gameScroll.innerHTML = `<p class="recommend-empty" style="max-width:480px;width:100%;margin:0 auto;display:block;text-align:center;">조건에 맞는 게임이 아직 없어요.<br>다른 조건으로 다시 찾아보세요.</p>`;
@@ -417,6 +414,7 @@ function switchRecTab(tabName){
   document.querySelectorAll('.rec-tab-panel').forEach(panel=>{
     panel.classList.toggle('is-hidden', panel.dataset.recPanel !== tabName);
   });
+  if (tabName === 'course' && _selectedCourseId) requestAnimationFrame(positionCourseFlowArrows);
 }
 
 const recTabRow = document.getElementById('recTabRow');
@@ -544,7 +542,7 @@ function renderCourseList(course){
         </div>
       </div>
     `;
-  }).join('');
+  }).join('') + '<span class="course-start-connector" aria-hidden="true" hidden></span>';
 
   // 화살표는 실제 렌더된 카드 위치를 재서 꽂는다 — 다음 프레임까지 기다려
   // innerHTML 반영 후 레이아웃이 끝난 값을 잡는다.
@@ -561,6 +559,24 @@ function positionCourseFlowArrows(){
   listEl.querySelectorAll('.course-flow-arrow').forEach(el => el.remove());
 
   const listRect = listEl.getBoundingClientRect();
+  const connector = listEl.querySelector('.course-start-connector');
+  const firstBadge = listEl.querySelector('.course-row-main .course-item-badge');
+  const changeButton = document.getElementById('courseChangeButton');
+  if (connector && firstBadge && changeButton) {
+    const badge = firstBadge.getBoundingClientRect();
+    const button = changeButton.getBoundingClientRect();
+    const endX = badge.left + badge.width / 2;
+    const startX = Math.max(button.left + 12, Math.min(button.right - 12, endX));
+    const dx = endX - startX;
+    const dy = badge.top - button.bottom;
+    connector.hidden = !badge.width || !button.width || dy <= 0;
+    if (!connector.hidden) {
+      connector.style.left = `${startX - listRect.left}px`;
+      connector.style.top = `${button.bottom - listRect.top}px`;
+      connector.style.height = `${Math.hypot(dx, dy)}px`;
+      connector.style.transform = `rotate(${-Math.atan2(dx, dy)}rad)`;
+    }
+  }
   const hasNextRows = Array.from(listEl.querySelectorAll('.course-row--has-next'));
 
   hasNextRows.forEach(row => {
@@ -592,7 +608,7 @@ function positionCourseFlowArrows(){
 }
 
 window.addEventListener('resize', () => {
-  if(document.querySelector('.course-flow-arrow')) positionCourseFlowArrows();
+  if(_selectedCourseId) positionCourseFlowArrows();
 });
 
 const coursePickerRow = document.getElementById('coursePickerRow');
