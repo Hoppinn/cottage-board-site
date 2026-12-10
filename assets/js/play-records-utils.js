@@ -1364,16 +1364,24 @@
     };
   }
 
-  function bindAdjacentTabSwipe(tabRow, ...extraSurfaces) {
+  function bindAdjacentTabSwipe(tabRow, { surfaces = [], ignore = '' } = {}) {
     if (!tabRow) return;
-    for (const surface of [tabRow, ...extraSurfaces].filter(Boolean)) {
+    function goToAdjacentTab(step, focus = false) {
+      const tabs = [...tabRow.querySelectorAll('button[aria-pressed]')];
+      const current = tabs.findIndex(tab => tab.getAttribute('aria-pressed') === 'true');
+      const next = current === -1 ? null : tabs[current + step];
+      if (!next) return;
+      if (focus) next.focus({ preventScroll: true });
+      next.click();
+    }
+    for (const surface of [tabRow, ...surfaces]) {
       surface.classList.add('adjacent-tab-swipe');
       let drag;
       let suppressClick = false;
 
       surface.addEventListener('pointerdown', event => {
         suppressClick = false;
-        if (event.pointerType !== 'touch' || !event.isPrimary) {
+        if (event.pointerType !== 'touch' || !event.isPrimary || (ignore && event.target.closest(ignore))) {
           drag = null;
           return;
         }
@@ -1396,9 +1404,7 @@
         suppressClick = true;
         const dx = event.clientX - x;
         if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(event.clientY - y) * 1.5) return;
-        const tabs = [...tabRow.querySelectorAll('button[aria-pressed]')];
-        const current = tabs.findIndex(tab => tab.getAttribute('aria-pressed') === 'true');
-        if (current !== -1) tabs[current + (dx < 0 ? 1 : -1)]?.click();
+        goToAdjacentTab(dx < 0 ? 1 : -1);
       });
       surface.addEventListener('pointercancel', event => {
         if (drag?.id === event.pointerId) drag = null;
@@ -1409,6 +1415,10 @@
         event.preventDefault();
         event.stopPropagation();
       }, true);
+      surface.addEventListener('click', event => {
+        const arrow = event.target.closest('button[data-tab-step]');
+        if (arrow) goToAdjacentTab(Number(arrow.dataset.tabStep), document.activeElement === arrow);
+      });
     }
   }
 

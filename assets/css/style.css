@@ -1672,6 +1672,26 @@ body.recommend-page main{
   display:none;
 }
 .adjacent-tab-swipe { touch-action: pan-y pinch-zoom; }
+.adjacent-tab-arrow {
+  position: absolute;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--green);
+  font: 600 27px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.adjacent-tab-arrow[data-tab-step="-1"] { inset-inline-start: 0; }
+.adjacent-tab-arrow[data-tab-step="1"] { inset-inline-end: 0; }
+.adjacent-tab-arrow:active { background: #f3e6d5; }
+.adjacent-tab-arrow:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 
 #recTabRow:has([data-rec-tab="filter"].is-active),
 #recTabFilter #recommendFilter {
@@ -1715,6 +1735,7 @@ body.recommend-page main{
   box-sizing:border-box;
   margin:0 auto;
   padding:8px;
+  padding-inline-start: 36px;
   border-block-start: 0;
   border-radius: 0 0 14px 14px;
 }
@@ -1739,7 +1760,12 @@ body.recommend-page main{
   min-block-size:1lh;
   font-size:11px;
   font-weight:600;
+  max-width:100%;
+  white-space:normal;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
 }
+#recTabFilter .recommend-step-head { height: 100%; }
 #recTabFilter .recommend-filter-dropdown{
   position:absolute;
   z-index:12;
@@ -1833,9 +1859,10 @@ body.recommend-page main{
 }
 
 .course-picker{
+  position:relative;
   max-width:520px;
   margin:0 auto 12px;
-  padding:0 18px;
+  padding:0 38px 0 18px;
 }
 .course-picker-row:not([hidden]),
 .course-chip-grid:not([hidden]){
@@ -9154,7 +9181,13 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-rec-photo-more { height: 80px; min-width: 52px; background: rgba(0,0,0,0.45); color: #fff; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
 
 /* view toggle */
-.pr-view-toggle.rec-tab-row { width: 100%; max-width: none; margin-bottom: 16px; }
+.pr-view-toggle.rec-tab-row {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  margin-bottom: 16px;
+  padding-inline: 34px;
+}
 .pr-view-options {
   display: flex;
   gap: 6px;

@@ -385,7 +385,10 @@ function switchRecTab(tabName){
 
 const recTabRow = document.getElementById('recTabRow');
 if(recTabRow){
-  window.bindAdjacentTabSwipe?.(recTabRow, document.getElementById('recommendResultsTitle'));
+  window.bindAdjacentTabSwipe?.(recTabRow, {
+    surfaces: [...document.querySelectorAll('[data-rec-panel]')],
+    ignore: '.game-scroll, .recommend-filter-dropdown',
+  });
   recTabRow.addEventListener('click', (event)=>{
     const btn = event.target.closest('[data-rec-tab]');
     if(!btn) return;

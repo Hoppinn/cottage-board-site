@@ -1127,6 +1127,8 @@
       <button class="pr-vt-btn rec-tab-btn ${currentView === 'date' ? 'is-active' : ''}" type="button" data-view="date" aria-pressed="${currentView === 'date'}">날짜별</button>
       <button class="pr-vt-btn rec-tab-btn ${currentView === 'group' ? 'is-active' : ''}" type="button" data-view="group" aria-pressed="${currentView === 'group'}">모임별</button>
       <button class="pr-vt-btn rec-tab-btn ${currentView === 'game' ? 'is-active' : ''}" type="button" data-view="game" aria-pressed="${currentView === 'game'}">게임별</button>
+      ${currentView === 'date' ? '' : `<button class="adjacent-tab-arrow" type="button" data-tab-step="-1" aria-label="${currentView === 'group' ? '날짜별 보기' : '모임별 보기'}">‹</button>`}
+      ${currentView === 'game' ? '' : `<button class="adjacent-tab-arrow" type="button" data-tab-step="1" aria-label="${currentView === 'date' ? '모임별 보기' : '게임별 보기'}">›</button>`}
     </div>`;
 
     const targetRecord = recordTargetRequested && data?.find(record => String(record.id) === focusedRecordId);
