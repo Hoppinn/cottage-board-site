@@ -1674,24 +1674,13 @@ body.recommend-page main{
 .adjacent-tab-swipe { touch-action: pan-y pinch-zoom; }
 .adjacent-tab-arrow {
   position: absolute;
+  z-index: 1;
   inset-block-start: 50%;
   translate: 0 -50%;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--green);
-  font: 600 27px/1 system-ui, sans-serif;
-  cursor: pointer;
 }
-.adjacent-tab-arrow[data-tab-step="-1"] { inset-inline-start: 0; }
-.adjacent-tab-arrow[data-tab-step="1"] { inset-inline-end: 0; }
+.adjacent-tab-arrow[data-tab-step="-1"] { inset-inline-start: -10px; }
+.adjacent-tab-arrow[data-tab-step="1"] { inset-inline-end: -10px; }
 .adjacent-tab-arrow:active { background: #f3e6d5; }
-.adjacent-tab-arrow:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 
 #recTabRow:has([data-rec-tab="filter"].is-active),
 #recTabFilter #recommendFilter {
@@ -1735,7 +1724,7 @@ body.recommend-page main{
   box-sizing:border-box;
   margin:0 auto;
   padding:8px;
-  padding-inline-start: 36px;
+  padding-inline-start: 28px;
   border-block-start: 0;
   border-radius: 0 0 14px 14px;
 }
@@ -1862,7 +1851,7 @@ body.recommend-page main{
   position:relative;
   max-width:520px;
   margin:0 auto 12px;
-  padding:0 38px 0 18px;
+  padding:0 24px 0 18px;
 }
 .course-picker-row:not([hidden]),
 .course-chip-grid:not([hidden]){
@@ -4242,7 +4231,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 }
 .sheet-reaction-btn-wrap {
   display: grid;
-  grid-template-rows: 44px 44px auto;
+  grid-template-rows: 44px minmax(30px, auto) auto;
   align-content: start;
   min-width: 0;
 }
@@ -4265,10 +4254,10 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 }
 .sheet-reaction-btn:disabled { cursor: default; }
 .sheet-reaction-label {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
   padding: 3px 6px;
   border-radius: 7px;
   white-space: nowrap;
@@ -4285,21 +4274,26 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   .sheet-reaction-btn:not(:disabled):is([data-ui-pressed], :active:focus-visible) .sheet-reaction-label { transform: translateY(1px); }
 }
 .sheet-reaction-check {
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
+  position: absolute;
+  inset-inline-start: 100%;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  width: 11px;
+  height: 11px;
   border: 1px solid #ad9071;
   border-radius: 3px;
   background: var(--paper);
 }
 .sheet-reaction-btn[aria-pressed="true"] .sheet-reaction-check::after {
   content: '';
-  width: 4px;
-  height: 7px;
+  position: absolute;
+  inset-inline-start: 4px;
+  inset-block-start: -4px;
+  width: 5px;
+  height: 10px;
   border: solid var(--green);
   border-width: 0 2px 2px 0;
-  transform: translateY(-1px) rotate(45deg);
+  transform: rotate(45deg);
 }
 .sheet-reaction-count,
 .sheet-reaction-expand-btn {
@@ -4307,7 +4301,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   display: inline-flex;
   justify-content: center;
   align-items: flex-start;
-  padding: 3px 0 0;
+  padding: 2px 0 7px;
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -4385,7 +4379,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 }
 @media (max-width: 390px) {
   .sheet-reaction-btn-wrap .sheet-reaction-btn { font-size: 13px; }
-  .sheet-reaction-label { gap: 3px; padding-inline: 5px; }
+  .sheet-reaction-label { padding-inline: 5px; }
   .sheet-reaction-reason { font-size: 10px; }
 }
 .sheet-reaction-error, .sheet-reaction-preview { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
@@ -8685,7 +8679,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   z-index: 3;
 }
 .play-date-card:not(.is-open) > .play-date-controls { display: none; }
-.play-date-arrow {
+.play-date-arrow,
+.adjacent-tab-arrow {
   display: grid;
   place-items: center;
   inline-size: 36px;
@@ -8703,7 +8698,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .play-date-arrow:first-child { translate: -45% 0; }
 .play-date-arrow:last-child { translate: 45% 0; }
 .play-date-arrow:disabled { opacity: .4; cursor: default; pointer-events: none; }
-.play-date-arrow:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.play-date-arrow:focus-visible,
+.adjacent-tab-arrow:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .game-sheet-panel > .play-date-controls { inset-inline: 5px; z-index: 5; }
 .game-sheet-panel > .play-date-controls .play-date-arrow { translate: none; }
 .game-sheet-panel > .play-date-controls .play-date-arrow[data-step="1"]:only-child { margin-inline-start: auto; }
@@ -9186,7 +9182,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   width: 100%;
   max-width: none;
   margin-bottom: 16px;
-  padding-inline: 34px;
+  padding-inline: 28px;
 }
 .pr-view-options {
   display: flex;
