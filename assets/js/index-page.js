@@ -25,16 +25,7 @@ function renderGameCards(){
   }
 
   const filteredGames = _getRecommendedGames(playerValue, levelValue, moodValue);
-  document.getElementById('recommendResultsHeading').textContent =
-    playerValue ? `${playerTextMap[playerValue]} 추천 게임` : '조건에 맞는 추천 게임';
-  document.getElementById('recommendResultsCount').textContent = `· ${filteredGames.length}개`;
-  const summary = document.getElementById('recommendResultsSummary');
-  summary.textContent = [
-    levelShortMap[levelValue],
-    moodShortMap[moodValue],
-    !levelValue && isRecommendWeightCapApplied(playerValue, levelValue) && '헤비·하드코어 제외',
-  ].filter(Boolean).join(' · ');
-  summary.hidden = !summary.textContent;
+  renderRecommendResultHeading(resultsTitle, filteredGames.length);
   gameScroll.style.cssText = '';
   if(filteredGames.length === 0){
     gameScroll.style.cssText = 'max-width:720px;margin:0 auto;padding:20px 40px;box-sizing:border-box;display:block;';
@@ -96,6 +87,20 @@ gameScroll.scrollTo({
   top: 0,
   behavior: "smooth"
 });
+}
+
+function renderRecommendResultHeading(container, count) {
+  const { players, level, mood } = recommendState;
+  container.querySelector('.recommend-results-heading').textContent =
+    players ? `${playerTextMap[players]} 추천 게임` : '조건에 맞는 추천 게임';
+  container.querySelector('.recommend-results-count').textContent = `· ${count}개`;
+  const summary = container.querySelector('.recommend-results-summary');
+  summary.textContent = [
+    levelShortMap[level],
+    moodShortMap[mood],
+    !level && isRecommendWeightCapApplied(players, level) && '헤비·하드코어 제외',
+  ].filter(Boolean).join(' · ');
+  summary.hidden = !summary.textContent;
 }
 
 function isRecommendWeightCapApplied(players, level) {
@@ -228,47 +233,8 @@ function openRecommendOverlay(){
   const list    = document.getElementById("recommendOverlayList");
   if(!overlay || !list) return;
 
-  const _overlayLevel = recommendState.level;
-  const _overlayPlayer = recommendState.players;
-  const _overlayMaxWeight =
-    isRecommendWeightCapApplied(_overlayPlayer, _overlayLevel) ? DEFAULT_RECOMMEND_MAX_WEIGHT : 5.0;
-
-  const allFiltered = getAllGamesArray().filter(game => {
-    const data = GameView.getRecommendData(game);
-    const w = Number(data.difficultyWeight) || Number(data.weight) ||
-      Number(game?.cottage?.difficultyWeight) || Number(game?.bgg?.weight) || 999;
-    if(game?.cottage?.shelfGroupId !== 'murder_mystery' && w > _overlayMaxWeight) return false;
-    return matchBestPlayers(game, _overlayPlayer) &&
-      matchRecommendLevel(game, _overlayLevel) &&
-      matchRecommendMood(game, recommendState.mood);
-  }).sort((a, b) => {
-    const ra = Number(GameView.getRecommendData(a).rating) || 0;
-    const rb = Number(GameView.getRecommendData(b).rating) || 0;
-    if (ra !== rb) return rb - ra;
-    const wa = Number(GameView.getRecommendData(a).difficultyWeight) || 999;
-    const wb = Number(GameView.getRecommendData(b).difficultyWeight) || 999;
-    return wa - wb;
-  });
-
-  // 헤더에 필터 조건 + 개수 표시
-  const filterChips = [];
-  if(recommendState.players) {
-    const pt = {2:'2인', 3:'3인', 4:'4인', group:'단체', 1:'1인', 5:'5인', 6:'6인', 7:'7인', 8:'8인', '9+':'9인+'};
-    filterChips.push(pt[recommendState.players] || recommendState.players);
-  }
-  if(recommendState.level) {
-    const lt = {kids:'😊 아이도', beginner:'🌱 입문', light:'🏡 라이트', heavy:'🧠 헤비', hardcore:'😈 하드코어'};
-    filterChips.push(lt[recommendState.level] || recommendState.level);
-  }
-  if(recommendState.mood && moodTextMap[recommendState.mood]) {
-    filterChips.push(moodTextMap[recommendState.mood]);
-  }
-  const titleEl = overlay.querySelector('.recommend-overlay-title');
-  if(titleEl) {
-    titleEl.innerHTML = filterChips.length
-      ? `${window.escH(filterChips.join(' · '))} <span style="color:#888;font-weight:600;font-size:13px">${allFiltered.length}개</span>`
-      : `추천 게임 전체 <span style="color:#888;font-weight:600;font-size:13px">${allFiltered.length}개</span>`;
-  }
+  const allFiltered = _getRecommendedGames(players, level, mood);
+  renderRecommendResultHeading(overlay.querySelector('.recommend-overlay-title'), allFiltered.length);
 
   list.innerHTML = allFiltered.map(game => {
     const card = GameView.getGameCardData(game);

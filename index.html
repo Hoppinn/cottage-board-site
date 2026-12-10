@@ -240,7 +240,7 @@
             <p>인원만 골라도 추천 게임을 볼 수 있어요.</p>
           </div>
           <h3 class="recommend-results-title" id="recommendResultsTitle" hidden>
-            <span id="recommendResultsHeading"></span>
+            <span class="recommend-results-heading" id="recommendResultsHeading"></span>
             <small class="recommend-results-count" id="recommendResultsCount"></small>
             <small class="recommend-results-summary" id="recommendResultsSummary"></small>
           </h3>
@@ -572,7 +572,11 @@
 <div class="recommend-overlay center-modal-backdrop" id="recommendOverlay">
   <div class="recommend-overlay-panel center-modal-shell">
     <div class="recommend-overlay-header">
-      <span class="recommend-overlay-title">추천 게임 전체보기</span>
+      <h2 class="recommend-overlay-title">
+        <span class="recommend-results-heading">추천 게임 전체보기</span>
+        <small class="recommend-results-count"></small>
+        <small class="recommend-results-summary" hidden></small>
+      </h2>
       <button aria-label="추천 목록 닫기" class="recommend-overlay-close" type="button">✕</button>
     </div>
     <div class="recommend-overlay-list" id="recommendOverlayList"></div>
