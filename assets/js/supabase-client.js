@@ -1024,14 +1024,16 @@ window._cottageSess = (function () {
     if (!userId || (!gameId && !customName)) return { error: 'invalid' };
     try {
       if (previewStatusMode) return await setPreviewGameStatus(String(userId), gameId, customName, reaction, enabled);
+      const intent = { userId: String(userId), gameId: gameId ? String(gameId) : null,
+        customName: customName || null, reaction, enabled };
       const response = await fetch('/api/game-status', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'set', userId: String(userId), gameId: gameId ? String(gameId) : null,
-          customName: customName || null, reaction, enabled }),
+        body: JSON.stringify({ action: 'set', ...intent }),
         signal: AbortSignal.timeout(16000),
       });
       const result = await response.json();
-      if (!response.ok || result.error) return { error: result.error || 'unavailable' };
+      const error = result.error || 'unavailable';
+      if (!response.ok || result.error) return error === 'login_required' ? { error, intent } : { error };
       emitGameStatusChange({ ...result, reason: 'reaction', userId: String(userId) });
       return { ...result, success: true };
     } catch (error) {
@@ -1040,15 +1042,16 @@ window._cottageSess = (function () {
     }
   }
 
-  function showGameStatusError(error, showMessage = window.alert, startLogin) {
+  function showGameStatusError(result, showMessage = window.alert, startLogin) {
+    const error = typeof result === 'string' ? result : result?.error;
     if (error === 'login_required') {
       if (!window.confirm('게임 상태를 저장하려면 카카오 로그인을 다시 해주세요. 지금 로그인할까요?')) return;
-      if (startLogin) { startLogin(); return; }
+      if (startLogin) { startLogin(result?.intent); return; }
       let loginWindow = window;
       try {
         if (window.top.location.origin === location.origin && window.top.kakaoLogin) loginWindow = window.top;
       } catch { /* Same-origin login remains available in the current window. */ }
-      loginWindow.kakaoLogin?.();
+      loginWindow.kakaoLogin?.({ gameStatusIntent: result?.intent });
       return;
     }
     showMessage(error === 'play_record' ? '플레이 기록이 있어 해봤어요가 유지돼요.' : '게임 상태를 저장하지 못했어요. 다시 시도해주세요.');

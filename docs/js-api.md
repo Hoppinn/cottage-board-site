@@ -448,4 +448,4 @@ window.escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 | `getGameStatuses(gameId)` | 게임 한 종의 회원별 상태와 표시 닉네임을 반환한다. 슬러그와 BGG ID, 정확한 직접 입력명을 받는다. |
 | `getUserGameStatuses(userId)` | 지정 회원의 전체 게임별 상태를 일괄 반환한다. `played`, `liked`, `curious`, `has_record`, `played_at`을 사용한다. |
 | `getMyGameStatus(gameId, userId)` | 한 회원의 게임 상태를 반환한다. 반응과 기록이 모두 비어 있으면 `null`이다. |
-| `setMyGameStatus(userId, gameId, customName, reaction, enabled)` | 명시적인 상태를 서버에 저장하고 성공한 결과만 발행한다. 실패하면 `{error}`를 반환한다. 상태 키는 `liked`, `curious`, `played`다. |
+| `setMyGameStatus(userId, gameId, customName, reaction, enabled)` | 명시적인 상태를 서버에 저장하고 성공한 결과만 발행한다. 실패하면 `{error}`를 반환한다. 카카오 확인이 필요할 때는 원래 회원과 저장할 값을 담은 `intent`도 반환한다. 상태 키는 `liked`, `curious`, `played`다. |

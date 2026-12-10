@@ -4147,36 +4147,63 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   width:100%;
 }
 
-.sheet-feedback-reactions{
-  display:flex;
-  gap:8px;
-  margin-top:10px;
-  margin-bottom:10px;
+.sheet-feedback-reactions { margin: 10px 0; }
+.sheet-reaction-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--cream);
 }
-.sheet-reaction-group{display:flex;flex-direction:column;flex:1;gap:6px;min-width:0;}
-.sheet-reaction-btn-wrap{border:1px solid var(--line-soft);border-radius:10px;overflow:hidden;background:var(--cream);}
-.sheet-reaction-group--paired{gap:0;border:1px solid var(--line-soft);border-radius:10px;overflow:hidden;background:var(--cream);align-self:flex-start;}
-.sheet-reaction-group--paired > .sheet-reaction-btn-wrap{border:0;border-radius:0;}
-.sheet-reaction-group--paired > .sheet-reaction-btn-wrap + .sheet-reaction-btn-wrap{border-top:1px solid var(--line-soft);}
-.sheet-reaction-btn-row{display:flex;align-items:stretch;}
-.sheet-reaction-btn-wrap .sheet-reaction-btn{border:none;border-radius:0;background:transparent;flex:1;}
-.sheet-reaction-btn-wrap .sheet-reaction-btn:hover{background:var(--line-soft);}
-/* is-active: 본인이 누른 상태 */
-#sheetLikeBtnWrap.is-active{border-color:#4a7c59;background:#e8f3ec;}
-#sheetLikeBtnWrap.is-active .sheet-reaction-btn{color:#2d5c3a;}
-#sheetCuriousBtnWrap.is-active{border-color:#b07f4a;background:#fef6e8;}
-#sheetCuriousBtnWrap.is-active .sheet-reaction-btn{color:var(--green);}
-.sheet-reaction-expand-btn{display:none;align-items:center;justify-content:center;background:transparent;border:none;padding:0 10px;font-size:12px;color:var(--muted);cursor:pointer;transition:background .15s;}
-.sheet-reaction-expand-btn:hover{background:var(--line-soft);color:var(--text);}
-.sheet-reaction-btn-wrap.has-users .sheet-reaction-expand-btn{display:flex;}
-.sheet-reaction-users-panel{display:none;flex-wrap:wrap;gap:4px;padding:6px 8px 8px;}
-.sheet-reaction-users-panel.is-open{display:flex;border-top:1px solid var(--line-soft);}
-#sheetPlayedBtnWrap.is-active .sheet-reaction-btn { color: #2d5c3a; font-weight: 700; }
-#sheetPlayedBtn:disabled[aria-pressed="true"] { cursor: default; opacity: 1; }
-.sheet-reaction-reason { margin: 0 8px 6px; color: var(--muted); font-size: 11px; text-align: center; }
-.sheet-reaction-error, .sheet-reaction-preview { width: 100%; margin: 0; color: var(--muted); font-size: 12px; }
-.sheet-feedback-reactions:has(.sheet-reaction-error:not([hidden]), .sheet-reaction-preview:not([hidden])) { flex-wrap: wrap; }
-#sheetPlayedPanel.is-open { max-height: 180px; overflow: auto; }
+.sheet-reaction-btn-wrap { display: flex; align-items: center; min-width: 0; }
+#sheetCuriousBtnWrap { border-inline-start: 1px solid var(--line-soft); }
+#sheetPlayedBtnWrap {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line-soft);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.sheet-reaction-btn-wrap .sheet-reaction-btn { min-width: 0; min-height: 42px; padding: 6px; font-weight: 600; }
+.sheet-reaction-btn[aria-pressed="true"] { color: #2d5c3a; font-weight: 700; }
+.sheet-reaction-btn:disabled { cursor: default; }
+.sheet-reaction-btn:disabled:hover { background: transparent; }
+.sheet-reaction-check { font-weight: 700; }
+.sheet-reaction-count,
+.sheet-reaction-expand-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  min-height: 42px;
+  padding: 0 7px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.sheet-reaction-expand-btn { min-width: 44px; cursor: pointer; }
+.sheet-reaction-expand-btn:hover { background: var(--line-soft); color: var(--text); }
+.sheet-reaction-box [hidden] { display: none; }
+.sheet-reaction-users-panel {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+#sheetPlayedBtn { grid-column: 1; padding-inline: 12px; }
+#sheetPlayedBtnWrap :is(.sheet-reaction-count, .sheet-reaction-expand-btn) { grid-column: 3; grid-row: 1; }
+.sheet-reaction-reason { grid-column: 2; grid-row: 1; color: var(--muted); font-size: 11px; }
+@media (max-width: 360px) {
+  .sheet-reaction-btn-wrap .sheet-reaction-btn { font-size: 13px; }
+  .sheet-reaction-reason { grid-column: 1 / 3; grid-row: 2; padding: 0 0 6px 12px; }
+}
+.sheet-reaction-error, .sheet-reaction-preview { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 
 /* 게임 설명 + 더보기/접기 */
 .sheet-desc-wrap{
@@ -4269,7 +4296,7 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 .sheet-liker-chip{display:inline-flex;align-items:center;background:var(--bg-soft);border:1px solid #e8dfd0;border-radius:12px;padding:2px 8px;font-size:11px;color:#5a4535;cursor:pointer;transition:background .15s;white-space:nowrap;}
 .sheet-liker-chip:hover{background:var(--line-soft);}
 .sheet-liker-name{font-size:11px;font-weight:600;color:inherit;}
-.sheet-reaction-users-panel{gap:4px;padding:6px 8px 8px;flex-wrap:wrap;}
+
 
 .sheet-comment-item{
   cursor:default;
@@ -10624,35 +10651,34 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .sheet-my-record-item > .sheet-rec-more-actions{margin:0 14px 8px;}
 
 /* Personal game status in browse and record lists */
-.game-card.game-card--played,
-.course-item-card.game-card--played,
-.owned-game-item.game-card--played,
-.pr-game-card.game-card--played,
-.pr-rec-row.game-card--played {
-  background: #e8eff2;
+.personal-game-title-row {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 5px;
+  container-type: inline-size;
 }
-.pr-rec-row.game-card--played { border-radius: 8px; }
+.personal-game-title-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.game-card .personal-game-title-row { justify-content: center; }
 .personal-game-badges {
   display: inline-flex;
+  flex: none;
   gap: 4px;
   align-items: center;
-  flex-wrap: wrap;
-  margin-inline-start: 5px;
-  vertical-align: middle;
+  margin-top: 2px;
 }
 .personal-game-badge {
   display: inline-flex;
+  gap: 2px;
   align-items: center;
-  border-radius: 5px;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.35;
   white-space: nowrap;
 }
-.personal-game-badge--played {
-  padding: 1px 4px;
-  color: #2c4853;
-  background: #d9e6eb;
+.personal-game-badge--played { color: #40564b; }
+@container (max-width: 145px) {
+  .personal-game-badge-text { display: none; }
 }
 
 .guide-usage h2 { margin: 0 0 14px; font-size: clamp(20px, 3vw, 26px); }

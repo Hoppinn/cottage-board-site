@@ -781,24 +781,28 @@ const sheetReactions = {
   played: { name: '해봤어요', listLabel: '해본 회원', buttonId: 'sheetPlayedBtn', panelId: 'sheetPlayedPanel' },
 };
 
-function _buildSheetReactionsHtml(gameKey) {
+function _buildSheetReactionsHtml(gameKey, surface = 'info') {
   const reactionHtml = reaction => {
     const { name, listLabel, buttonId, panelId } = sheetReactions[reaction];
     const description = reaction === 'played' ? ' aria-describedby="sheetPlayedReason"' : '';
     return `
       <div class="sheet-reaction-btn-wrap" id="${buttonId}Wrap" data-reaction="${reaction}">
-        <div class="sheet-reaction-btn-row">
-          <button class="sheet-reaction-btn" id="${buttonId}" type="button" aria-pressed="false"${description} disabled>${reaction === 'played' ? '○ ' : ''}${name}</button>
-          <button class="sheet-reaction-expand-btn" id="${buttonId.replace('Btn', 'ExpandBtn')}" type="button" aria-label="${listLabel} 보기" aria-controls="${panelId}" aria-expanded="false">▾</button>
-        </div>
-        ${reaction === 'played' ? '<p class="sheet-reaction-reason" id="sheetPlayedReason" hidden>플레이 기록이 있어요</p>' : ''}
-        <div class="sheet-reaction-users-panel" id="${panelId}"></div>
+        <button class="sheet-reaction-btn" id="${buttonId}" type="button" aria-pressed="false"${description} disabled>
+          <span>${name}</span><span class="sheet-reaction-check" aria-hidden="true" hidden>✓</span>
+        </button>
+        ${reaction === 'played' ? '<span class="sheet-reaction-reason" id="sheetPlayedReason" hidden>플레이 기록이 있어요</span>' : ''}
+        <span class="sheet-reaction-count">—</span>
+        <button class="sheet-reaction-expand-btn" id="${buttonId.replace('Btn', 'ExpandBtn')}" type="button" aria-label="${listLabel} 보기" aria-controls="${panelId}" aria-expanded="false" hidden>
+          <span class="sheet-reaction-members-count"></span><span class="sheet-reaction-arrow" aria-hidden="true">▾</span>
+        </button>
       </div>`;
   };
   return `
-    <div class="sheet-feedback-reactions" data-game-id="${window.escH(gameKey)}">
-      <div class="sheet-reaction-group sheet-reaction-group--paired">${reactionHtml('liked')}${reactionHtml('played')}</div>
-      <div class="sheet-reaction-group">${reactionHtml('curious')}</div>
+    <div class="sheet-feedback-reactions" data-game-id="${window.escH(gameKey)}" data-surface="${surface}">
+      <div class="sheet-reaction-box">
+        ${reactionHtml('liked')}${reactionHtml('curious')}${reactionHtml('played')}
+        ${Object.values(sheetReactions).map(({ panelId, listLabel }) => `<div class="sheet-reaction-users-panel" id="${panelId}" role="group" aria-label="${listLabel}" hidden></div>`).join('')}
+      </div>
       <p class="sheet-reaction-preview" hidden>미리보기에서 바꾼 상태는 이 브라우저에만 저장돼요.</p>
       <p class="sheet-reaction-error" role="status" hidden>게임 상태를 불러오지 못했어요. <button type="button">다시 불러오기</button></p>
     </div>`;
@@ -1341,7 +1345,7 @@ function openGameRecordSheet(gameKey, { gameKeys = [], browseInfo = false, fromI
       ? '<button class="sheet-back-btn sheet-back-btn--hist" type="button" onclick="openGameInfoFromRecord()">← 게임 정보</button>'
       : `<div class="sheet-unowned-badge">🚫 미보유 · 게임 정보 없음</div>`}
     <div class="sheet-top-spacer"></div>
-    ${_buildSheetReactionsHtml(gameKey)}
+    ${_buildSheetReactionsHtml(gameKey, 'record')}
     <div class="sheet-social-group">
       ${playWidget}
       <div class="sheet-play-section">
@@ -1859,15 +1863,16 @@ function initSheetMechsToggle() {
 
 function initStickyBar() {}
 
-function loginFromSheet() {
+function loginFromSheet(intent) {
   if (typeof Kakao === 'undefined' || typeof kakaoLogin !== 'function') return;
   let loginWindow = window;
   try {
     if (window.top.location.origin === location.origin && window.top.kakaoLogin) loginWindow = window.top;
   } catch { /* Use the current document when embedded on another origin. */ }
   const returnUrl = new URL(loginWindow.location.href);
-  if (_currentSheetGameKey) returnUrl.searchParams.set('open', _currentSheetGameKey);
-  loginWindow.kakaoLogin({ returnUrl: returnUrl.href });
+  if (_currentSheetGameKey && !intent) returnUrl.searchParams.set('open', _currentSheetGameKey);
+  const surface = gameSheetContent?.querySelector('.sheet-feedback-reactions')?.dataset.surface;
+  loginWindow.kakaoLogin({ returnUrl: returnUrl.href, gameStatusIntent: intent && { ...intent, surface } });
 }
 
 function showLoginToast() {
@@ -1936,49 +1941,57 @@ async function initSheetLikes(gameKey) {
     errorMessage.hidden = true;
     root.querySelector('.sheet-reaction-preview').hidden = !window.CottageDB.isPreviewGameStatus?.();
     const myStatus = members.find(member => member.user_id === userId);
+    function selectPanel(panelId) {
+      for (const config of Object.values(sheetReactions)) {
+        const panel = root.querySelector(`#${config.panelId}`);
+        const expand = root.querySelector(`#${config.buttonId.replace('Btn', 'ExpandBtn')}`);
+        const open = config.panelId === panelId;
+        panel.hidden = !open;
+        expand.setAttribute('aria-expanded', String(open));
+        expand.querySelector('.sheet-reaction-arrow').textContent = open ? '▴' : '▾';
+      }
+    }
+
     for (const [reaction, config] of Object.entries(sheetReactions)) {
       const wrap = root.querySelector(`[data-reaction="${reaction}"]`);
       const button = wrap.querySelector('.sheet-reaction-btn');
       const expand = wrap.querySelector('.sheet-reaction-expand-btn');
-      const panel = wrap.querySelector('.sheet-reaction-users-panel');
+      const panel = root.querySelector(`#${config.panelId}`);
       const matches = members.filter(member => member[reaction]).sort((a, b) =>
         (a.nickname || '').localeCompare(b.nickname || '', 'ko'));
       const active = !!myStatus?.[reaction];
       const locked = reaction === 'played' && !!myStatus?.has_record;
-      const mark = reaction === 'played' ? (active ? '✓ ' : '○ ') : '';
-      button.textContent = `${mark}${config.name} ${matches.length}`;
+      button.querySelector('.sheet-reaction-check').hidden = !active;
       button.setAttribute('aria-pressed', String(active));
       button.disabled = locked || !!root._savingReaction;
       button.onclick = () => onSheetReaction(root, gameKey, reaction, active, userId);
-      wrap.classList.toggle('is-active', active);
-      wrap.classList.toggle('has-users', matches.length > 0);
       const reason = wrap.querySelector('.sheet-reaction-reason');
       if (reason) reason.hidden = !locked;
 
-      const setExpanded = open => {
-        panel.classList.toggle('is-open', open);
-        expand.setAttribute('aria-expanded', String(open));
-        expand.textContent = open ? '▴' : '▾';
-        if (!open || panel.childElementCount) return;
-        for (const member of matches.slice(0, config.limit)) {
-          const chip = document.createElement('button');
-          chip.type = 'button';
-          chip.className = 'sheet-liker-chip';
-          const name = document.createElement('span');
-          name.className = 'sheet-liker-name';
-          name.textContent = member.nickname || '이름 없는 회원';
-          chip.appendChild(name);
-          chip.onclick = () => {
-            const backTo = _sheetBackTo(gameKey);
-            closeGameSheet();
-            window.openOtherProfileSheet?.(member.user_id, { backTo });
-          };
-          panel.appendChild(chip);
-        }
-      };
+      const count = wrap.querySelector('.sheet-reaction-count');
+      count.hidden = matches.length > 0;
+      count.textContent = '0명';
+      expand.hidden = !matches.length;
+      expand.querySelector('.sheet-reaction-members-count').textContent = `${matches.length}명`;
+      expand.setAttribute('aria-label', `${config.listLabel} ${matches.length}명 보기`);
       panel.replaceChildren();
-      setExpanded(matches.length > 0 && expand.getAttribute('aria-expanded') === 'true');
-      expand.onclick = () => setExpanded(expand.getAttribute('aria-expanded') !== 'true');
+      for (const member of matches.slice(0, config.limit)) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'sheet-liker-chip';
+        const name = document.createElement('span');
+        name.className = 'sheet-liker-name';
+        name.textContent = member.nickname || '이름 없는 회원';
+        chip.appendChild(name);
+        chip.onclick = () => {
+          const backTo = _sheetBackTo(gameKey);
+          closeGameSheet();
+          window.openOtherProfileSheet?.(member.user_id, { backTo });
+        };
+        panel.appendChild(chip);
+      }
+      if (!matches.length && !panel.hidden) selectPanel(null);
+      expand.onclick = () => selectPanel(panel.hidden ? config.panelId : null);
     }
   } catch (error) {
     if (!isCurrent()) return;
@@ -1999,7 +2012,7 @@ async function onSheetReaction(root, gameKey, reaction, active, loadedUserId) {
   try {
     const result = await window.CottageDB.setMyGameStatus(user.id, gameKey, null, reaction, !active);
     if (result.error) {
-      window.CottageDB.showGameStatusError(result.error, showActionToast, loginFromSheet);
+      window.CottageDB.showGameStatusError(result, showActionToast, loginFromSheet);
       return;
     }
     if (!root.isConnected || String(gameKey) !== String(_currentSheetGameKey)) return;
@@ -2026,6 +2039,31 @@ function refreshOpenGameReactions() {
     void initSheetLikes(_currentSheetGameKey);
   }
 }
+document.addEventListener('DOMContentLoaded', () => {
+  if (window !== window.top) return;
+  const key = 'kakao_game_status_intent';
+  const raw = sessionStorage.getItem(key);
+  if (!raw) return;
+  let outcome;
+  try { outcome = JSON.parse(raw); } catch { sessionStorage.removeItem(key); return; }
+  if (!outcome?.completed) return;
+  sessionStorage.removeItem(key);
+
+  const gameKey = window.getGameKeyById?.(outcome.gameId) || outcome.gameId;
+  if (gameKey && (Object.hasOwn(window.gameData || {}, gameKey) || (outcome.surface === 'record' && !/[<>"'\\]/.test(gameKey)))) {
+    ensureGameSheet();
+    if (outcome.surface === 'record') openGameRecordSheet(gameKey);
+    else openGameSheet(gameKey);
+  }
+  const messages = {
+    saved: '요청한 게임 상태를 저장했어요.',
+    account: '다른 카카오 계정으로 로그인했어요. 게임 상태를 다시 선택해 주세요.',
+    play_record: '플레이 기록이 있어 해봤어요가 유지돼요.',
+    unavailable: '로그인했어요. 게임 상태를 다시 선택해 주세요.',
+  };
+  if (Object.hasOwn(messages, outcome.status)) showActionToast(messages[outcome.status]);
+});
+
 window.addEventListener('cottage-game-status-changed', refreshOpenGameReactions);
 window.addEventListener('cottage-auth-changed', refreshOpenGameReactions);
 window.addEventListener('kakao-auth-ready', refreshOpenGameReactions);

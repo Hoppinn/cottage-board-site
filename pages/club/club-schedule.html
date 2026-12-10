@@ -2313,7 +2313,7 @@
         if (confirm(`"${name}"을(를) ${boardLabel}에도 추가할까요?`)) {
           try {
             const result = await window.CottageDB.addGamePref(String(user.id), gameId ?? null, name, table);
-            if (result.error) { window.CottageDB.showGameStatusError(result.error); return; }
+            if (result.error) { window.CottageDB.showGameStatusError(result); return; }
 
           } catch(e) { console.error('addGamePref 오류:', e); }
         }

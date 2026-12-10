@@ -17,17 +17,26 @@
       const signature = flags.join(' ');
       if ((card.dataset.personalGameStatus || '') === signature) continue;
       card.dataset.personalGameStatus = signature;
-      card.classList.toggle('game-card--played', !!status?.played);
-      card.querySelector('[data-personal-game-badges]')?.remove();
-      if (!flags.length) continue;
       const title = card.querySelector(titles);
       if (!title) continue;
+      let row = title.closest('.personal-game-title-row');
+      if (!flags.length) {
+        row?.replaceWith(title);
+        continue;
+      }
+      if (!row) {
+        row = document.createElement('span');
+        row.className = 'personal-game-title-row';
+        title.before(row);
+        row.append(title);
+      }
+      row.querySelector('[data-personal-game-badges]')?.remove();
       const badges = document.createElement('span');
       badges.className = 'personal-game-badges';
       badges.dataset.personalGameBadges = '';
       for (const flag of flags) {
         const [glyph, label] = {
-          played: ['✓ 해봄', '해본 게임'],
+          played: ['✓', '해본 게임'],
           liked: ['👍', '좋아하는 게임'],
           curious: ['🤔', '궁금한 게임'],
         }[flag];
@@ -37,9 +46,15 @@
         badge.setAttribute('aria-label', label);
         badge.title = label;
         badge.textContent = glyph;
+        if (flag === 'played') {
+          const text = document.createElement('span');
+          text.className = 'personal-game-badge-text';
+          text.textContent = '해봄';
+          badge.append(text);
+        }
         badges.appendChild(badge);
       }
-      title.after(badges);
+      row.append(badges);
     }
   }
 

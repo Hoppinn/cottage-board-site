@@ -141,7 +141,7 @@
         if (button) button.disabled = true;
         const result = await window.CottageDB.setMyGameStatus(userId, gameId, null, 'liked', true);
         if (result.error) {
-          window.CottageDB.showGameStatusError(result.error, showToast);
+          window.CottageDB.showGameStatusError(result, showToast);
           if (button) button.disabled = false;
           return;
         }
@@ -1976,7 +1976,9 @@ function onPrMenuReaction(btn, reaction) {
       }
       const result = await window.CottageDB.setMyGameStatus(user.id, gameId, null, reaction, btn.dataset.active !== 'true');
       if (result.error) {
-        window.CottageDB.showGameStatusError(result.error);
+        window.CottageDB.showGameStatusError({
+          ...result, intent: result.intent && { ...result.intent, surface: 'record' },
+        });
         return;
       }
       setRecordMenuStatus(more, result.state);

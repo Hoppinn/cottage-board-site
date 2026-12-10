@@ -42,6 +42,37 @@
       return { id: data.id ? String(data.id) : null, nickname: profile.nickname, photo: profile.profile_image_url };
     }
 
+    async function resumeGameStatus(intent, userId, verified) {
+      if (!intent || intent.completed) return;
+      const outcome = { completed: true, gameId: intent.gameId, surface: intent.surface, status: 'unavailable' };
+      if (String(intent.userId) !== String(userId)) {
+        outcome.status = 'account';
+      } else if (verified) {
+        const { gameId, customName, reaction, enabled } = intent;
+        try {
+          const response = await fetch('/api/game-status', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'set', userId, gameId, customName, reaction, enabled }),
+            signal: AbortSignal.timeout(16000),
+          });
+          const result = await response.json();
+          if (response.ok && !result.error) {
+            outcome.status = 'saved';
+            if (typeof BroadcastChannel === 'function') {
+              const channel = new BroadcastChannel('cottage-game-status');
+              channel.postMessage({ ...result, reason: 'reaction', userId });
+              channel.close();
+            }
+          } else if (result.error === 'play_record') {
+            outcome.status = 'play_record';
+          }
+        } catch (error) {
+          console.warn('[game status resume]', error.name);
+        }
+      }
+      sessionStorage.setItem('kakao_game_status_intent', JSON.stringify(outcome));
+    }
+
     (async function () {
       const queryParams = new URLSearchParams(window.location.search);
       const returnTarget = new URL(sessionStorage.getItem('kakao_login_return') || '/index.html', location.origin);
@@ -51,6 +82,8 @@
       sessionStorage.removeItem('kakao_login_return');
 
       const code = queryParams.get('code');
+      const pending = sessionStorage.getItem('kakao_game_status_intent');
+      sessionStorage.removeItem('kakao_game_status_intent');
 
       if (code) {
         if (!expectedState || queryParams.get('state') !== expectedState) {
@@ -104,6 +137,10 @@
             kakaoProfileImage: kakaoImg,
           };
           localStorage.setItem('kakao_user', JSON.stringify(user));
+          if (pending) {
+            try { await resumeGameStatus(JSON.parse(pending), userId, session.ok); }
+            catch (error) { console.warn('[game status resume]', error.name); }
+          }
         } catch (e) {
           console.error('kakao auth error', e);
           document.querySelector('p').textContent = '로그인 오류 (네트워크): ' + e.message;

@@ -190,11 +190,13 @@ function initKakaoAuth() {
   window.dispatchEvent(new CustomEvent('kakao-auth-ready'));
 }
 
-function kakaoLogin({ returnUrl = window.location.href } = {}) {
+function kakaoLogin({ returnUrl = window.location.href, gameStatusIntent } = {}) {
   const stateBytes = crypto.getRandomValues(new Uint8Array(24));
   const state = Array.from(stateBytes, byte => byte.toString(16).padStart(2, '0')).join('');
   sessionStorage.setItem('kakao_login_state', state);
   sessionStorage.setItem('kakao_login_return', returnUrl);
+  if (gameStatusIntent) sessionStorage.setItem('kakao_game_status_intent', JSON.stringify(gameStatusIntent));
+  else sessionStorage.removeItem('kakao_game_status_intent');
   Kakao.Auth.authorize({
     redirectUri: window.location.origin + '/auth-callback.html',
     state,
@@ -759,7 +761,7 @@ function _bindProfileBoardSubsheet(subBody, ctx) {
           async function savePreference(gameId, customName, reaction, enabled) {
             const result = await window.CottageDB.setMyGameStatus(userId, gameId, customName, reaction, enabled);
             if (!result.error) return true;
-            window.CottageDB.showGameStatusError(result.error);
+            window.CottageDB.showGameStatusError(result);
             return false;
           }
 
@@ -1093,7 +1095,7 @@ function _bindMeetingSubsheet(subBody, ctx) {
                 if (finalDates.length && slug && !srcSet.has(slug)) {
                   if (confirm(`'${name}'을(를) 내 ${srcLabel}에도 추가할까요?`)) {
                     const result = await window.CottageDB.addGamePref(userId, slug, null, srcTable);
-                    if (result.error) window.CottageDB.showGameStatusError(result.error);
+                    if (result.error) window.CottageDB.showGameStatusError(result);
                   }
                 }
               });
@@ -1154,7 +1156,7 @@ function _bindMeetingSubsheet(subBody, ctx) {
               },
               onAdd: async (gameId, customName) => {
                 const result = await window.CottageDB.addGamePref(userId, gameId, customName, table);
-                if (result.error) { window.CottageDB.showGameStatusError(result.error); return false; }
+                if (result.error) { window.CottageDB.showGameStatusError(result); return false; }
                 return true;
               },
               onRemove: removeGame,
@@ -1206,7 +1208,7 @@ function _bindMeetingSubsheet(subBody, ctx) {
             };
             const _removeBoxGame = async (gameId, customName) => {
               const result = await window.CottageDB.removeGamePref(userId, gameId, customName, table);
-              if (result.error) { window.CottageDB.showGameStatusError(result.error); return false; }
+              if (result.error) { window.CottageDB.showGameStatusError(result); return false; }
               return true;
             };
             const renderList = () => {
