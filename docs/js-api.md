@@ -385,7 +385,7 @@ window.escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 | 이벤트 | 발화 | 수신 | detail |
 |--------|------|------|--------|
 | `cottage-likes-changed` | 공통 게임 상태 저장 결과에서 좋아요 또는 궁금해요 값이 바뀐 경우, 해당 회원의 창에서 발화하는 호환 이벤트 | `{ table, gameId, customName, added }` |
-| `cottage-game-status-changed` | 센터모달·프로필/모임 보드·전체게임찾기가 재조회한다. 기록 생성·수정·삭제와 반응 저장에서 발생하며 같은 사이트의 탭과 iframe으로 전달한다. | `{ reason:'record' }` 또는 `{ reason:'reaction', userId, gameId, customName, before, state }` |
+| `cottage-game-status-changed` | 센터모달·모임 보드·전체게임찾기가 재조회한다. 프로필 보드는 반응 저장 응답으로 해당 게임을 바로 갱신하고, 기록 변경 시 목록을 재조회한다. 기록 생성·수정·삭제와 반응 저장에서 발생하며 같은 사이트의 탭과 iframe으로 전달한다. | `{ reason:'record' }` 또는 `{ reason:'reaction', userId, gameId, customName, before, state }` |
 | `cottage-meeting-changed` | 모임보드 이번주 게임 목록의 인원조건 select 변경 시(kakao-auth.js, `setMeetingVoteGameCondition` 성공 후) (2026-07-15) | index-page.js — 홈 "이번주 모임 진행 중" 미리보기는 `dayVotes`/`dayGames`를 초기 로드 시점 값으로 캐시해 렌더하므로(`openDateMeetingModal`이 실시간 DB 재조회 안 함) 이 신호 없이는 "이날 모임 한눈에 보기" 모달이 갱신되지 않음. 수신 시 `_meetingReload?.()`(=loadWeek) 호출. club-schedule.html은 아직 미구독(자체 reload 함수 부재, 후속 과제) | `{ reason:'condition' }` |
 
 > 카탈로그 게임의 `gameId`는 슬러그다. 직접 입력 게임은 `gameId=null`과 `customName`으로 온다.

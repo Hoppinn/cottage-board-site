@@ -71,6 +71,77 @@ const CottageProfileBoard = (() => {
     }).join('');
   }
 
+  const gameListFields = { liked: 'likedGames', curious: 'curiousGames', played: 'playedGames' };
+  const gameListKey = ({ game_id, custom_name, game_key }) => game_key
+    || (game_id ? `id:${game_id}` : `name:${String(custom_name || '').trim().normalize('NFC').toLowerCase()}`);
+
+  function applyGameReaction(data, { before, state }) {
+    const game = state || before;
+    if (!game?.game_key) return [];
+    return Object.entries(gameListFields).filter(([reaction, field]) => {
+      const games = data[field] || [];
+      const index = games.findIndex(row => gameListKey(row) === game.game_key
+        || (game.game_id && row.game_id === game.game_id)
+        || (!game.game_id && !row.game_id && row.custom_name === game.custom_name));
+      if (!state?.[reaction] && index < 0) return false;
+      if (state?.[reaction] && index >= 0 && reaction !== 'played' && before?.[reaction]) return false;
+      const next = [...games];
+      if (index >= 0) next.splice(index, 1);
+      if (state?.[reaction]) next.unshift(state);
+      data[field] = next;
+      return true;
+    }).map(([reaction]) => reaction);
+  }
+
+  function updateGameLists(root, data, readOnly, changed) {
+    const template = document.createElement('template');
+    template.innerHTML = _buildProfileGameLists(data, readOnly);
+    for (const reaction of changed) {
+      const selector = `[data-profile-reaction="${reaction}"]`;
+      const section = root.querySelector(selector);
+      const next = template.content.querySelector(selector);
+      if (!section || !next) continue;
+      section.querySelector('.taste-count').textContent = next.querySelector('.taste-count').textContent;
+      const list = section.querySelector('.taste-game-list');
+      const nextList = next.querySelector('.taste-game-list');
+      let more = section.querySelector('[data-taste-list]');
+      let rest = list.querySelector('.taste-game-more-wrap');
+      const nextMore = next.querySelector('[data-taste-list]');
+      if (nextMore && !more) {
+        section.querySelector('.profile-taste-games-header').append(nextMore);
+        more = nextMore;
+        rest = nextList.querySelector('.taste-game-more-wrap').cloneNode(false);
+        list.append(rest);
+      }
+      const rows = [...list.querySelectorAll('.taste-game-item')];
+      const byGame = new Map(rows.map(row => [JSON.stringify([row.dataset.gameId, row.dataset.customName]), row]));
+      const nextRows = [...nextList.querySelectorAll('.taste-game-item')];
+      const hiddenRows = nextList.querySelector('.taste-game-more-wrap');
+      const kept = new Set();
+      let head = list.firstElementChild;
+      let tail = rest?.firstElementChild;
+      for (const candidate of nextRows) {
+        const key = JSON.stringify([candidate.dataset.gameId, candidate.dataset.customName]);
+        const row = byGame.get(key) || candidate;
+        if (hiddenRows?.contains(candidate)) {
+          if (row !== tail) rest.insertBefore(row, tail || null);
+          tail = row.nextElementSibling;
+        } else {
+          if (row !== head) list.insertBefore(row, head || rest || null);
+          head = row.nextElementSibling;
+        }
+        kept.add(row);
+      }
+      for (const row of rows) if (!kept.has(row)) row.remove();
+      list.querySelector('.taste-game-empty')?.remove();
+      if (!nextRows.length) list.append(nextList.querySelector('.taste-game-empty'));
+      if (!nextMore) {
+        more?.remove();
+        rest?.remove();
+      }
+    }
+  }
+
   const _profileGameName = game => {
     const gameId = game?.game_id || game?.gameId || null;
     const gd = gameId ? window.gameData?.[gameId] : null;
@@ -202,6 +273,8 @@ const CottageProfileBoard = (() => {
   return {
     renderBoard: _buildProfileBoardInnerHtml,
     renderGameLists: _buildProfileGameLists,
+    applyGameReaction,
+    updateGameLists,
     renderSummary: _tasteCardSummaryHtml,
     resolveGameName: _profileGameName,
     makeRuleSet: _makeRuleSet,

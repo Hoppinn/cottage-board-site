@@ -44,6 +44,39 @@ window._isFeeNoticeLive = function () {
   return new Date().toISOString().slice(0, 10) < FEE_NOTICE.until;
 };
 
+const PLANNER_LOGIN_NOTICE = {
+  key: 'notice:planner-game-login',
+  title: '모임 플래너 등록·카카오 재로그인 안내',
+  message: '모임 플래너에서 등록이 안 되면, 아직 좋아요를 누르지 않은 게임에서 좋아요를 한 번 눌러 주세요. 카카오 재로그인 안내가 나오면 로그인한 뒤 플래너에서 다시 등록해 주세요.',
+  popupUntil: '2026-12-25T00:00:00+09:00',
+};
+const isPlannerLoginNoticeActive = () => Date.now() < Date.parse(PLANNER_LOGIN_NOTICE.popupUntil);
+const hasSeenPlannerLoginNotice = (session, keys) =>
+  !!session?.plannerLoginNoticeSeen || keys?.includes(PLANNER_LOGIN_NOTICE.key);
+
+function showPlannerLoginNotice(userId, keys) {
+  if (window !== window.top || location.protocol !== 'https:' || !isPlannerLoginNoticeActive()
+    || String(getKakaoUser()?.id) !== userId
+    || hasSeenPlannerLoginNotice(window._cottageSess?.get(userId), keys)
+    || document.getElementById('plannerLoginNotice')) return;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'plannerLoginNotice';
+  dialog.className = 'planner-login-notice';
+  dialog.setAttribute('aria-labelledby', 'plannerLoginNoticeTitle');
+  dialog.innerHTML = `<h2 id="plannerLoginNoticeTitle">${escH(PLANNER_LOGIN_NOTICE.title)}</h2>
+    <p>${escH(PLANNER_LOGIN_NOTICE.message)}</p>
+    <form method="dialog"><button type="submit" autofocus>확인했어요</button></form>`;
+  dialog.addEventListener('cancel', event => event.preventDefault());
+  dialog.addEventListener('close', () => {
+    const session = window._cottageSess?.get(userId);
+    if (session) window._cottageSess.set(userId, { ...session, plannerLoginNoticeSeen: true });
+    void window.CottageDB?.addNotifReadKeys?.(userId, [PLANNER_LOGIN_NOTICE.key]);
+    dialog.remove();
+  }, { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 async function _updateNotifBadge() {
   const user = getKakaoUser();
   if (!user || !window.CottageDB?.getMyNotifications) return;
@@ -52,6 +85,7 @@ async function _updateNotifBadge() {
   const sess = window._cottageSess?.get(String(user.id)) || {};
   // 로컬 세션(기기별)만 보면 다른 기기·브라우저에서 재노출된다 — DB ack(notice:*)도 함께 본다.
   const _dbAckKeys = await window.CottageDB?.getNoticeAckKeys?.(String(user.id)) || [];
+  showPlannerLoginNotice(String(user.id), _dbAckKeys);
   const voucherAcked = !!sess.voucherNoticeSeen || _dbAckKeys.includes('notice:voucher');
   const feeAcked = !!sess.feeNoticeSeen || _dbAckKeys.includes('notice:fee');
   if (!voucherAcked || (window._isFeeNoticeLive?.() && !feeAcked)) {
@@ -1824,9 +1858,27 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   }
   // member_intros.nickname은 모임원 카드와 같은 공개 표시명 정본이다. 대상의 stable user_id로
   // 먼저 읽어 profiles의 카카오명/실명이 공개 제목이나 participant 집계를 덮지 않게 한다.
-  const readProfile = () => (window.CottageDB?.getProfileBoardData?.(String(user.id))
-    || window.CottageDB?.getMeetingProfile?.(String(user.id))
-    || Promise.resolve(null)).catch(() => null);
+  const profileStatusEvent = 'cottage-game-status-changed';
+  const isProfileReaction = detail => detail.reason === 'reaction' && detail.userId === String(user.id);
+  async function readProfileWithReactions(read) {
+    const updates = new Map();
+    const collect = ({ detail }) => {
+      if (isProfileReaction(detail)) updates.set((detail.state || detail.before)?.game_key, detail);
+    };
+    window.addEventListener(profileStatusEvent, collect);
+    try {
+      const data = await read();
+      if (data) for (const update of updates.values()) CottageProfileBoard.applyGameReaction(data, update);
+      return data;
+    } finally {
+      window.removeEventListener(profileStatusEvent, collect);
+    }
+  }
+  const readProfile = () => readProfileWithReactions(() => window.CottageDB?.getProfileBoardData?.(String(user.id))
+    || window.CottageDB?.getMeetingProfile?.(String(user.id))).catch(error => {
+    console.error('[openProfilePanel:readProfile]', error);
+    return null;
+  });
   const canonicalProfile = profileNavigationFrom ? prefetchedProfile?.data : await readProfile();
   if (profileNavigationFrom && !profileNavigationFrom.isConnected) return;
   if (readOnly && canonicalProfile?.nickname) user.nickname = canonicalProfile.nickname;
@@ -1861,6 +1913,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   const removeExistingPanel = () => {
     window.removeEventListener('cottage-meeting-changed', existing._meetingPreviewRefresh);
     window.removeEventListener('cottage-profile-intro-saved', existing._profileIntroRefresh);
+    window.removeEventListener(profileStatusEvent, existing._onGameStatusChange);
     if (existing._onKeydown) document.removeEventListener('keydown', existing._onKeydown, true);
     existing._identityObserver?.disconnect();
     const existingSub = document.getElementById('profileSubSheet');
@@ -1872,7 +1925,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   };
   if (existing && !profileNavigationFrom) {
     removeExistingPanel();
-    if (!readOnly && !_existingWasReadOnly && !opts.profileMembers) return;
+    if (!autoSubsheet && !readOnly && !_existingWasReadOnly && !opts.profileMembers) return;
   }
 
   const panel = document.createElement('div');
@@ -1956,6 +2009,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   // 걸려 내 보드가 안 열리고 화면이 텅 빈다.
   panel.querySelector('.profile-panel-back')?.addEventListener('click', () => {
     if (panel._onKeydown) document.removeEventListener('keydown', panel._onKeydown, true);
+    window.removeEventListener(profileStatusEvent, panel._onGameStatusChange);
     const activeSub = document.getElementById('profileSubSheet');
     if (activeSub?._closeStackChild) activeSub._closeStackChild();
     else activeSub?.remove();
@@ -1986,8 +2040,7 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   let incomingProfile = prefetchedProfile;
   const profileVisits = opts.profileVisits || new Map();
   async function _refreshBoardData() {
-    const mp = await (window.CottageDB?.getProfileBoardData?.(String(user.id)) || window.CottageDB?.getMeetingProfile?.(String(user.id)) || Promise.resolve(null))
-      .catch(e => { console.error('[openProfilePanel:_refreshBoardData]', e); return null; });
+    const mp = await readProfile();
     // 성공했을 때만 교체 — 재조회가 실패해도 보고 있던 목록이 빈 목록으로 덮이지 않는다.
     // (쿼리 오류는 getMeetingProfile 내부에서 console.error로 울린다)
     if (mp) _boardData = mp;
@@ -2005,11 +2058,16 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
   async function _refreshProfileGameLists() {
     const request = ++profileGameStatusRequest;
     try {
-      const games = await window.CottageDB.getUserGameStatuses(String(user.id));
+      const lists = await readProfileWithReactions(async () => {
+        const games = await window.CottageDB.getUserGameStatuses(String(user.id));
+        return {
+          likedGames: games.filter(game => game.liked),
+          curiousGames: games.filter(game => game.curious),
+          playedGames: games.filter(game => game.played),
+        };
+      });
       if (!panel.isConnected || request !== profileGameStatusRequest) return;
-      _boardData.likedGames = games.filter(game => game.liked);
-      _boardData.curiousGames = games.filter(game => game.curious);
-      _boardData.playedGames = games.filter(game => game.played);
+      Object.assign(_boardData, lists);
       _syncTasteCard();
       const gamesRoot = document.querySelector('#profileSubSheet .profile-status-games');
       if (!gamesRoot) return;
@@ -2021,6 +2079,20 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
       if (activeList) gamesRoot.querySelector(`[data-taste-list="${activeList}"]`)?.focus({ preventScroll: true });
     } catch (error) { console.error('[profile game status]', error); }
   }
+  panel._onGameStatusChange = ({ detail }) => {
+    if (!panel.isConnected) return;
+    if (!isProfileReaction(detail)) {
+      if (detail.reason === 'record') void _refreshProfileGameLists();
+      return;
+    }
+    if (_boardData === _emptyBoardData) _boardData = { ..._emptyBoardData };
+    const changed = CottageProfileBoard.applyGameReaction(_boardData, detail);
+    if (!changed.length) return;
+    _syncTasteCard();
+    const gamesRoot = document.querySelector('#profileSubSheet .profile-status-games');
+    if (gamesRoot) CottageProfileBoard.updateGameLists(gamesRoot, _boardData, readOnly, changed);
+  };
+  window.addEventListener(profileStatusEvent, panel._onGameStatusChange);
 
   // ── 서브시트 헬퍼 ──────────────────────────────────────────────
   // backTo: {label, onClick} — 지정하면 뒤로가기가 패널 메인이 아니라 그 자리(예: 알림
@@ -2058,6 +2130,13 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
       if (!subBody.isConnected) return;
       const d = freshData ? (_boardData = freshData) : await _refreshBoardData();
       if (!subBody.isConnected) return; // 재조회를 기다리는 사이 다른 서브시트로 떠남
+      if (!readOnly && backTo?.type === 'gameSheet') {
+        for (const field of ['likedGames', 'curiousGames']) {
+          const games = d[field] || [];
+          const index = games.findIndex(game => game.game_id === backTo.gameKey);
+          if (index > 0) d[field] = [games[index], ...games.slice(0, index), ...games.slice(index + 1)];
+        }
+      }
       _syncTasteCard(); // 다른 기기·탭에서 바뀐 값도 카드에 반영(재조회한 값이 곧 진실)
       if (!saved) subBody.innerHTML = CottageProfileBoard.renderBoard(d, readOnly);
       _bindProfileBoardSubsheet(subBody, {
@@ -2081,6 +2160,9 @@ async function openProfilePanel(autoSubsheet = null, options = {}) {
     // 프로필 보드를 먼저 열고 그 아래 내 보드는 별도로 준비한다.
     removeExistingPanel();
     mountPanel();
+    _openTasteSubsheet();
+  } else if (autoSubsheet === 'taste') {
+    if (canonicalProfile) incomingProfile = { data: _boardData };
     _openTasteSubsheet();
   }
   panel._profileIntroRefresh = () => {
@@ -2185,6 +2267,17 @@ const introVoucherCardHtml = _introVoucher
     </div>
     ${_feeSeen ? '' : '<div class="notif-reward-actions"><button class="profile-notice-confirm" type="button">확인했어요</button></div>'}
   </div>`;
+  const plannerNoticeHistory = !readOnly && (isPlannerLoginNoticeActive()
+    || hasSeenPlannerLoginNotice(_sessForNotif, _noticeAckKeys))
+    ? `<div class="notif-reward-card notif-reward-card--notice is-seen">
+      <div class="notif-reward-row">
+        <div class="notif-reward-icon-col">📢</div>
+        <div class="notif-reward-body">
+          <div class="notif-reward-title">${escH(PLANNER_LOGIN_NOTICE.title)}</div>
+          <div class="notif-reward-desc">${escH(PLANNER_LOGIN_NOTICE.message)}</div>
+        </div>
+      </div>
+    </div>` : '';
 
   let voucherCardHtml = '';
   if (_hasFirstPlayVoucher) {
@@ -2393,7 +2486,7 @@ const introVoucherCardHtml = _introVoucher
   // 공지는 미확인이면 맨 위, 확인했으면 맨 아래 — 보상 카드와 같은 규칙
   const _noticeFirst = _feeNoticeLive && !_feeSeen;
   // 새 알림이 1건뿐일 때만 NEW 뱃지가 반짝임 — 여러 건이 동시에 반짝이면 산만해서(2026-08-02 판단) is-multi-new로 막는다.
-  let _notifInnerHtml = `<div class="profile-notif-body${_newCount === 1 ? '' : ' is-multi-new'}"><div class="notif-list-header">${_hasAnyNew ? '<button class="profile-notif-confirm-all" type="button">모두 읽기</button>' : ''}</div>${_noticeFirst ? _feeNoticeHtml : ''}${_voucherFirst ? voucherCardHtml : ''}<ul class="profile-notif-list">${_allNotifItems}</ul>${_hiddenNotifHtml}${_voucherFirst ? '' : voucherCardHtml}${introVoucherCardHtml}${_noticeFirst ? '' : _feeNoticeHtml}${_notifHelpHtml}</div>`;
+  let _notifInnerHtml = `<div class="profile-notif-body${_newCount === 1 ? '' : ' is-multi-new'}"><div class="notif-list-header">${_hasAnyNew ? '<button class="profile-notif-confirm-all" type="button">모두 읽기</button>' : ''}</div>${_noticeFirst ? _feeNoticeHtml : ''}${_voucherFirst ? voucherCardHtml : ''}<ul class="profile-notif-list">${_allNotifItems}</ul>${_hiddenNotifHtml}${_voucherFirst ? '' : voucherCardHtml}${introVoucherCardHtml}${_noticeFirst ? '' : _feeNoticeHtml}${plannerNoticeHistory}${_notifHelpHtml}</div>`;
 
   const voucherHtml = `<div class="profile-voucher-section"><button class="profile-voucher-toggle" type="button"><span class="profile-voucher-header">🎫 음료교환권 <span class="profile-voucher-bal-label">${voucherBalance}장 보유</span></span><span class="profile-toggle-arrow">▾</span></button><div id="profileVoucherInner" class="is-collapsed">${_buildVoucherInner(voucherBalance, voucherProducts, voucherHistory, isDevMode)}</div></div>`;
 
@@ -3035,18 +3128,7 @@ const introVoucherCardHtml = _introVoucher
   body.querySelector('.profile-panel-title-name')?.addEventListener('click', () => { _trackPvOnce('my-board-growth'); _openSubSheet('수집 보드', _collectionBoardInnerHtml, subBody => _afterCollectionBoardRender(subBody, false, true, readOnly)); });
   body.querySelector('.profile-growth-link')?.addEventListener('click', () => { _trackPvOnce('my-board-growth'); _openSubSheet('수집 보드', _collectionBoardInnerHtml, subBody => _afterCollectionBoardRender(subBody, false, false, readOnly)); });
 
-  const profileStatusEvent = 'cottage-game-status-changed';
-  panel._onGameStatusChange = ({ detail }) => {
-    if (!panel.isConnected) {
-      window.removeEventListener(profileStatusEvent, panel._onGameStatusChange);
-      return;
-    }
-    if (detail.reason === 'reaction' && detail.userId !== String(user.id)) return;
-    void _refreshProfileGameLists();
-  };
-  window.addEventListener(profileStatusEvent, panel._onGameStatusChange);
-
-  if (autoSubsheet && !profileNavigationFrom) {
+  if (autoSubsheet && autoSubsheet !== 'taste' && !profileNavigationFrom) {
     body.querySelector(`[data-subsheet="${autoSubsheet}"]`)?.click();
   }
 }

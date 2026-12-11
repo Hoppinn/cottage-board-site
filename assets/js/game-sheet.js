@@ -1920,6 +1920,10 @@ function showActionToast(msg, linkLabel, linkAction, linkLabel2, linkAction2) {
   toast.classList.add('is-visible');
   clearTimeout(toast._timer);
   toast._timer = setTimeout(() => toast.classList.remove('is-visible'), 5000);
+  const message = toast.querySelector('span');
+  return text => {
+    if (message.isConnected && toast.classList.contains('is-visible')) message.textContent = text;
+  };
 }
 
 function requireLogin(action) {
@@ -1930,6 +1934,19 @@ function requireLogin(action) {
 
 const sheetReactionQueues = new Map();
 const sheetReactionQueueKey = (gameKey, userId) => JSON.stringify([gameKey, userId]);
+const sheetReactionMessages = {
+  liked: ['좋아요를 취소했어요', '❤️ 좋아하는 게임에 추가됐어요'],
+  curious: ['관심을 취소했어요', '👀 해보고 싶은 게임에 추가됐어요'],
+  played: ['해봤어요를 해제했어요', '✓ 해본 게임에 추가됐어요'],
+};
+
+function showSheetReactionToast(gameKey, enabled, message) {
+  return showActionToast(message, enabled ? '프로필 보드 →' : null, enabled ? () => {
+    const backTo = _sheetBackTo(gameKey);
+    closeGameSheet();
+    window.openProfilePanel?.('taste', { backTo });
+  } : null);
+}
 
 async function initSheetLikes(gameKey) {
   const root = gameSheetContent?.querySelector('.sheet-feedback-reactions');
@@ -2080,8 +2097,11 @@ function onSheetReaction(gameKey, reaction, active, loadedUserId, members) {
   const key = sheetReactionQueueKey(gameKey, userId);
   const currentQueue = sheetReactionQueues.get(key);
   const queue = currentQueue || { gameKey, userId, nickname: user.nickname, members, intents: [] };
+  const enabled = !active;
+  const updateToast = reaction !== 'played' ? showSheetReactionToast(gameKey, enabled,
+    reaction === 'liked' ? '좋아요 저장 중…' : '궁금해요 저장 중…') : null;
   sheetReactionQueues.set(key, queue);
-  queue.intents.push({ reaction, enabled: !active });
+  queue.intents.push({ reaction, enabled, updateToast });
   renderQueuedSheetReactions(queue);
   if (!currentQueue) void saveSheetReactions(key, queue);
 }
@@ -2091,7 +2111,7 @@ async function saveSheetReactions(key, queue) {
   let savedReaction;
   let failure;
   while (queue.intents.length && String(window.getKakaoUser?.()?.id || '') === userId) {
-    const { reaction, enabled } = queue.intents[0];
+    const { reaction, enabled, updateToast } = queue.intents[0];
     let result;
     try {
       result = await window.CottageDB.setMyGameStatus(userId, gameKey, null, reaction, enabled);
@@ -2107,33 +2127,26 @@ async function saveSheetReactions(key, queue) {
       if (result.error === 'login_required') break;
     } else {
       queue.members = sheetMembersWithStatus(queue.members, userId, result.state);
-      savedReaction = { reaction, enabled: !!result.state?.[reaction] };
+      const saved = !!result.state?.[reaction];
+      const message = sheetReactionMessages[reaction][Number(saved)];
+      if (updateToast) updateToast(message);
+      savedReaction = updateToast ? null : { enabled: saved, message };
     }
     if (queue.intents.length) renderQueuedSheetReactions(queue);
   }
 
   sheetReactionQueues.delete(key);
   const root = activeReactionRoot(queue);
-  if (!root) return;
-  renderSheetReactions(root, gameKey, queue.members, userId);
-  void initSheetLikes(gameKey);
-  if (failure) {
+  if (root) {
+    renderSheetReactions(root, gameKey, queue.members, userId);
+    void initSheetLikes(gameKey);
+  }
+  if (failure && String(window.getKakaoUser?.()?.id || '') === userId) {
+    if (failure.error === 'login_required') document.getElementById('actionToast')?.classList.remove('is-visible');
     window.CottageDB.showGameStatusError(failure, showActionToast, loginFromSheet);
     return;
   }
-  if (!savedReaction) return;
-
-  const messages = {
-    liked: ['좋아요를 취소했어요', '❤️ 좋아하는 게임에 추가됐어요'],
-    curious: ['관심을 취소했어요', '👀 해보고 싶은 게임에 추가됐어요'],
-    played: ['해봤어요를 해제했어요', '✓ 해본 게임에 추가됐어요'],
-  };
-  const { reaction, enabled } = savedReaction;
-  showActionToast(messages[reaction][Number(enabled)], enabled ? '프로필 보드 →' : null, enabled ? () => {
-    const backTo = _sheetBackTo(gameKey);
-    closeGameSheet();
-    window.openProfilePanel?.('taste', { backTo });
-  } : null);
+  if (root && savedReaction) showSheetReactionToast(gameKey, savedReaction.enabled, savedReaction.message);
 }
 
 function refreshOpenGameReactions() {

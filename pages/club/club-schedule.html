@@ -2313,6 +2313,10 @@
         if (confirm(`"${name}"을(를) ${boardLabel}에도 추가할까요?`)) {
           try {
             const result = await window.CottageDB.addGamePref(String(user.id), gameId ?? null, name, table);
+            if (result.error === 'login_required') {
+              showToast('모임 등록을 먼저 저장해 주세요. 내 보드에 추가하려면 카카오 재로그인이 필요해요.');
+              return;
+            }
             if (result.error) { window.CottageDB.showGameStatusError(result); return; }
 
           } catch(e) { console.error('addGamePref 오류:', e); }
