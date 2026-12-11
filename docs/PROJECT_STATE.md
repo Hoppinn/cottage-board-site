@@ -13,7 +13,7 @@
 
 ## 1. NOW
 
-- **미리보기 전용 게임 상태 우회 코드 정리** — `assets/js/supabase-client.js`의 `fixedGamePreview`·`previewStatusMode`·`cottage_preview_game_status_v1` 경로와 「이 브라우저에만 저장」 안내(게임 시트·내 보드)를 제거하고 고정 미리보기에 올렸다(`claude/practical-einstein-eycf6n`). 남은 확인: 사용자가 고정 미리보기의 게임 시트·내 보드에서 해봤어요·반응을 누르고 새로고침 뒤 유지되는지 본다(운영 DB 쓰기). 확인되면 PR로 `main`에 반영하고 이 항목을 지운다. 브라우저에 남은 옛 `cottage_preview_game_status_v1` 값은 더 읽지 않는다.
+- (비어 있음)
 
 ## 2. NEXT (자동 착수 금지)
 
