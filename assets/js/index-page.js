@@ -1520,10 +1520,30 @@ const refreshRecentPlayNavigation = (() => {
   const next = document.getElementById('recentPlayNext');
   if (!body || !controls || !prev || !next) return () => {};
 
+  // 카드 높이는 지금 보이는 카드에 맞춘다 — 옆 카드가 길어도 현재 카드 아래에 빈 공간이 남지 않게.
+  function fitCurrentCard() {
+    const cards = [...body.children];
+    if (cards.length < 2) return;
+    const step = cards[1].offsetLeft - cards[0].offsetLeft;
+    const index = step ? Math.min(cards.length - 1, Math.max(0, Math.round(body.scrollLeft / step))) : 0;
+    const current = cards[index];
+    current.classList.remove('is-rp-clipped');
+    current.style.maxHeight = '';
+    const height = current.offsetHeight;
+    if (!height) return;
+    for (const card of cards) {
+      if (card === current) continue;
+      card.classList.add('is-rp-clipped');
+      card.style.maxHeight = `${height}px`;
+    }
+  }
+
   function updateNavigation() {
     prev.disabled = body.scrollLeft <= 1;
     next.disabled = body.scrollWidth - body.clientWidth - body.scrollLeft <= 1;
+    fitCurrentCard();
   }
+  const cardResize = new ResizeObserver(fitCurrentCard);
 
   function moveCard(direction) {
     const [first, second] = body.children;
@@ -1544,6 +1564,8 @@ const refreshRecentPlayNavigation = (() => {
     const firstCard = body.firstElementChild;
     const targetCard = recordId && [...body.children].find(card => card.querySelector('.pr-rec-row')?.dataset.id === recordId);
     body.scrollLeft = targetCard ? targetCard.offsetLeft - firstCard.offsetLeft : 0;
+    cardResize.disconnect();
+    for (const card of body.children) cardResize.observe(card);
     updateNavigation();
   };
 })();

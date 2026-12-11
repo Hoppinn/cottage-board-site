@@ -814,18 +814,23 @@ async function verifyRecommendationSheets(context) {
   assert.equal(await banner.locator('a[href*="owned-games"]').count(), 0);
 
   await page.locator('#courseChipGrid .course-chip').first().click();
+  // 탭 본문은 같은 위치에서 시작하고, 높이는 지금 탭 본문만 따른다(숨은 탭이 빈 공간을 만들지 않음).
   const recommendationBounds = () => page.locator('#recommendTabPages').evaluate(stage => {
     const { top, height } = stage.getBoundingClientRect();
-    return { top: top + window.scrollY, height };
+    const active = stage.querySelector('.rec-tab-panel:not(.is-hidden)').getBoundingClientRect().height;
+    return { top: top + window.scrollY, fitsActive: Math.abs(height - active) < 1 };
   });
   const courseBounds = await recommendationBounds();
+  assert.equal(courseBounds.fitsActive, true);
   const filterTab = page.locator('[data-rec-tab="filter"]');
   const courseTab = page.locator('[data-rec-tab="course"]');
   await filterTab.click();
   await page.locator('[data-rec-tab="filter"][aria-pressed="true"]').waitFor();
+  await page.waitForFunction(() => !document.querySelector('#recommendTabPages.is-tab-sliding'));
   assert.deepEqual(await recommendationBounds(), courseBounds);
   await courseTab.click();
   await page.locator('[data-rec-tab="course"][aria-pressed="true"]').waitFor();
+  await page.waitForFunction(() => !document.querySelector('#recommendTabPages.is-tab-sliding'));
   assert.deepEqual(await recommendationBounds(), courseBounds);
   await page.locator('#courseChangeButton').click();
 
