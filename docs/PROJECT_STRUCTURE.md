@@ -30,7 +30,7 @@
 
 | 브랜치 | 역할 | 주소 |
 |---|---|---|
-| `main` | 운영. 테스트를 통과한 작업 브랜치만 PR로 들어온다. 병합이 곧 운영 배포다. | Vercel 운영 배포 |
+| `main` | 운영. 작업 브랜치만 PR로 들어온다. 병합이 곧 운영 배포다. | Vercel 운영 배포 |
 | `cloud-preview` | 고정 테스트 주소. `main`에 테스트 중인 변경을 얹은 상태다. `main`으로 직접 병합하지 않는다. | [고정 미리보기](https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app/) |
 | 작업 브랜치 | 변경 한 건. 최신 `origin/main`에서 시작한다. Claude Code·Codex 클라우드에서는 세션이 만든 브랜치를 쓴다. | Vercel이 브랜치마다 주소를 만들지만 공유 기준으로 쓰지 않는다 |
 
@@ -48,7 +48,7 @@
 2. **수정·검증·커밋** — [AGENTS.md 검증](../AGENTS.md#검증)대로 확인하고 작업 브랜치에 커밋·push한다.
 3. **미리보기 전송** — `npm run preview:publish`. 격리된 worktree에서 최신 `cloud-preview`에 `origin/main`과 현재 커밋을 차례로 병합하고, `npm run check`를 통과하면 push한 뒤 원격 커밋을 대조한다. 충돌·검사 실패는 전송 전에 멈춘다. 작업 브랜치에 `cloud-preview` 전용 커밋이 섞였으면 경고한다.
 4. **배포 확인·공유** — 전송 커밋의 Vercel 상태를 확인한다(`gh api repos/Hoppinn/cottage-board-site/commits/<sha>/status`의 `Vercel` 항목). 사용자에게 고정 주소에 요청 화면 경로를 붙여 공유한다.
-5. **운영 반영** — 사용자가 테스트를 확인하고 요청하면 작업 브랜치 → `main` PR을 만들어 squash 병합한다. 수정이 더 필요하면 같은 작업 브랜치에 커밋하고 3단계부터 반복한다.
+5. **운영 반영** — 작업 브랜치 → `main` PR을 만들어 squash 병합한다. 화면·동작에 닿는 변경은 사용자가 고정 주소에서 확인하고 요청한 뒤, 화면에 닿지 않는 변경은 검증 직후 병합하고 보고한다. 기준 경로는 [AGENTS.md Git과 협업](../AGENTS.md#git과-협업)에 있다. 수정이 더 필요하면 같은 작업 브랜치에 커밋하고 3단계부터 반복하며, 되돌리기는 병합한 PR의 revert PR로 한다.
 6. **정리** — 반영된 `main`은 다음 전송 때 `cloud-preview`에 자동으로 합쳐진다. 버린 시도가 고정 주소에 남아 테스트를 헷갈리게 하면, 사용자 승인 후 `npm run preview:publish -- --reset`으로 `cloud-preview`를 `origin/main`으로 되돌린다.
 
 ### 로컬·클라우드 실행
