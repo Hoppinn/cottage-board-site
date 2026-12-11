@@ -548,7 +548,7 @@ body.owned-page .site-header{
   content:"";
   position:absolute;
   inset:0;
-  background:url('../images/main/photo-exterior.jpg') center center/cover no-repeat;
+  background:url('../images/main/photo-interior.jpg') center center/cover no-repeat;
   filter:brightness(0.65);
   z-index:0;
 }
@@ -668,6 +668,7 @@ body.owned-page .site-header{
   line-height:1.22;
   font-weight:900;
   letter-spacing:-1px;
+  word-break:keep-all;
   text-shadow:0 2px 18px rgba(0,0,0,0.8), 0 0 50px rgba(0,0,0,0.55);
 }
 .dotted-line{
@@ -9953,7 +9954,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .hero h1{
     font-size:clamp(30px,4.5vw,44px);
   }
-  .hero h1 br,
   .hero .desc br{
     display:none;
   }
