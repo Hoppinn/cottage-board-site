@@ -610,17 +610,24 @@ function renderCourseChips(){
 // 홈 재설계 미리보기(?home=v2): 코스 칩을 접지 않고 선택 상태로 남긴다.
 const isHomeV2 = () => document.documentElement.classList.contains('home-v2');
 
-function selectCourse(courseId, opts = {}){
+function selectCourse(courseId){
   const course = window.BOOKLET_COURSES?.find(c => c.id === courseId);
   if(!course) return;
 
   if(isHomeV2()){
+    // 고른 코스를 다시 누르면 닫는다.
+    if(_selectedCourseId === courseId){
+      _selectedCourseId = null;
+      courseChipGrid.querySelectorAll('[data-course]').forEach(chip => chip.setAttribute('aria-pressed', 'false'));
+      document.getElementById('courseList')?.replaceChildren();
+      return;
+    }
     _selectedCourseId = courseId;
     courseChipGrid.querySelectorAll('[data-course]').forEach(chip => {
       chip.setAttribute('aria-pressed', String(chip.dataset.course === courseId));
     });
     renderCourseList(course);
-    if(!opts.auto) window.CottageDB?.trackEvent('home_recommend_course_select', { course: courseId });
+    window.CottageDB?.trackEvent('home_recommend_course_select', { course: courseId });
     return;
   }
 
@@ -673,7 +680,7 @@ if(courseListEl){
 }
 
 renderCourseChips();
-if(isHomeV2() && window.BOOKLET_COURSES?.[0]) selectCourse(window.BOOKLET_COURSES[0].id, { auto: true });
+if(isHomeV2()) courseChipGrid?.querySelectorAll('[data-course]').forEach(chip => chip.setAttribute('aria-pressed', 'false'));
 
 
 /* =========================
