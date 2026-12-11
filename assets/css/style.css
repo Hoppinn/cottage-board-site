@@ -599,27 +599,30 @@ body.owned-page .site-header{
   padding:clamp(24px,6vw,40px) var(--page-x) clamp(38px,8vw,54px);
   display:flex;
   align-items:center;
-  background:none;
+  /* 사진 아래 문구·버튼 자리의 바탕 — 사진 끝이 이 색으로 스며든다 */
+  background:#24160b;
 }
 
-/* 배경 사진 */
+/* 배경 사진 — 히어로 위쪽 2/3만 채우고 아래로 흐려져 바탕색에 녹아든다.
+   문구·버튼 덩어리가 아래쪽을 쓰므로 사진을 그 위로 올려 사람과 게임판이 함께 보이게 한다. */
 .hero::before{
   content:"";
   position:absolute;
-  inset:0;
-  /* 세로 화면에서는 사진 좌우가 잘린다 — 왼쪽으로 옮겨 앞줄 두 사람이 함께 보이게 한다.
-     사진 전체는 밝게 두고, 글자·버튼 뒤만 아래 그라디언트로 어둡게 한다. */
-  background:url('../images/main/photo-interior.jpg') 30% center/cover no-repeat;
+  inset:0 0 34%;
+  /* 세로 화면에서는 사진 좌우가 잘린다 — 왼쪽으로 옮겨 앞줄 두 사람과 게임판이 함께 보이게 한다 */
+  background:url('../images/main/photo-interior.jpg') 30% 62%/cover no-repeat;
+  -webkit-mask-image:linear-gradient(to bottom, #000 70%, transparent);
+  mask-image:linear-gradient(to bottom, #000 70%, transparent);
   filter:brightness(0.88);
   z-index:0;
 }
 
-/* 그라디언트 오버레이 — 위 가장자리는 살짝, 문구·버튼이 놓이는 아래쪽은 진하게 */
+/* 위 가장자리만 살짝 어둡게 — 아래쪽은 사진이 바탕색으로 흐려지므로 따로 덮지 않는다 */
 .hero::after{
   content:"";
   position:absolute;
   inset:0;
-  background:linear-gradient(to bottom, rgba(30,15,5,0.35) 0%, rgba(30,15,5,0) 22%, rgba(30,15,5,0) 38%, rgba(30,15,5,0.55) 62%, rgba(30,15,5,0.72) 100%);
+  background:linear-gradient(to bottom, rgba(30,15,5,0.35) 0%, rgba(30,15,5,0) 18%);
   z-index:0;
 }
 
@@ -763,7 +766,7 @@ body.owned-page .site-header{
 }
 
 /* 히어로 허브 입구 — 반투명 상자 하나를 4칸으로 나눔. 모바일은 아이콘 위·글자 아래, PC는 한 줄. */
-/* 메뉴·버튼이 기준이다 — 문구와 버튼 상자를 한 덩어리로 아래쪽에 모으고, 사진은 그 위 빈 곳에 사람이 보이게 맞춘다 */
+/* 메뉴·버튼이 기준이다 — 문구와 버튼 상자를 한 덩어리로 아래쪽에 모으고, 사진은 그 위에 사람과 게임판이 보이게 맞춘다 */
 .hero .hero-inner{
   align-self:stretch;
 }
