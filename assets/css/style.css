@@ -607,18 +607,19 @@ body.owned-page .site-header{
   content:"";
   position:absolute;
   inset:0;
-  /* 세로 화면에서는 사진 좌우가 잘린다 — 왼쪽으로 옮겨 앞줄 두 사람과 게임판이 함께 보이게 한다 */
+  /* 세로 화면에서는 사진 좌우가 잘린다 — 왼쪽으로 옮겨 앞줄 두 사람이 함께 보이게 한다.
+     사진 전체는 밝게 두고, 글자·버튼 뒤만 아래 그라디언트로 어둡게 한다. */
   background:url('../images/main/photo-interior.jpg') 30% center/cover no-repeat;
-  filter:brightness(0.65);
+  filter:brightness(0.88);
   z-index:0;
 }
 
-/* 부드러운 하단 그라디언트 오버레이 */
+/* 그라디언트 오버레이 — 위 가장자리는 살짝, 문구·버튼이 놓이는 아래쪽은 진하게 */
 .hero::after{
   content:"";
   position:absolute;
   inset:0;
-  background:linear-gradient(to bottom, rgba(61,40,16,0.0) 0%, rgba(61,40,16,0.15) 50%, rgba(30,15,5,0.52) 100%);
+  background:linear-gradient(to bottom, rgba(30,15,5,0.35) 0%, rgba(30,15,5,0) 22%, rgba(30,15,5,0) 38%, rgba(30,15,5,0.55) 62%, rgba(30,15,5,0.72) 100%);
   z-index:0;
 }
 
@@ -720,7 +721,7 @@ body.owned-page .site-header{
   flex-direction:column;
   align-items:center;
   gap:clamp(4px,1vw,10px);
-  margin:clamp(6px,2.5vh,24px) 0 0;
+  margin:0;
   color:#fff;
   font-weight:900;
   word-break:keep-all;
@@ -762,7 +763,7 @@ body.owned-page .site-header{
 }
 
 /* 히어로 허브 입구 — 반투명 상자 하나를 4칸으로 나눔. 모바일은 아이콘 위·글자 아래, PC는 한 줄. */
-/* 문구는 사진 위쪽(천장·벽), 버튼 상자는 아래쪽(테이블)에 붙여 가운데 사람과 게임판을 비운다 */
+/* 메뉴·버튼이 기준이다 — 문구와 버튼 상자를 한 덩어리로 아래쪽에 모으고, 사진은 그 위 빈 곳에 사람이 보이게 맞춘다 */
 .hero .hero-inner{
   align-self:stretch;
 }
@@ -772,16 +773,18 @@ body.owned-page .site-header{
   display:flex;
   flex-direction:column;
   align-items:center;
+  justify-content:flex-end;
 }
 .hero-hub{
   display:flex;
   width:100%;
   max-width:360px;
-  margin:auto auto 0;
-  border:1px solid rgba(255,245,230,0.55);
+  margin:clamp(20px,4vh,32px) auto 0;
+  border:0;
   border-radius:16px;
-  background:rgba(20,12,6,0.42);
-  backdrop-filter:blur(3px);
+  /* 어두운 사진 위에서 버튼이 먼저 보이도록 밝은 크림색 상자 + 그림자 */
+  background:rgba(255,248,236,0.92);
+  box-shadow:0 8px 24px rgba(0,0,0,0.35);
   overflow:hidden;
 }
 .hero-hub-item{
@@ -794,7 +797,7 @@ body.owned-page .site-header{
   padding:11px 2px 10px;
   border:0;
   background:none;
-  color:#fff6e8;
+  color:#3d2810;
   font:inherit;
   font-size:clamp(11.5px,3.3vw,12.5px);
   font-weight:800;
@@ -804,13 +807,17 @@ body.owned-page .site-header{
   cursor:pointer;
 }
 .hero-hub-item + .hero-hub-item{
-  border-left:1px solid rgba(255,245,230,0.45);
-}
-.hero-hub-item.is-main{
-  background:rgba(232,217,192,0.2);
+  border-left:1px solid rgba(61,40,16,0.15);
 }
 .hero-hub-item:hover{
-  background:rgba(232,217,192,0.28);
+  background:rgba(232,217,192,0.6);
+}
+.hero-hub-item.is-main{
+  background:#6b4a2b;
+  color:#fff6e8;
+}
+.hero-hub-item.is-main:hover{
+  background:#5a3d22;
 }
 .hero-hub-icon{
   font-size:20px;
@@ -9809,7 +9816,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .hero{
     margin-top:calc(var(--header-total-h) + 28px);
     margin-bottom:56px;
-    /* 사진 가운데 사람 얼굴을 피하려고 문구를 위로 붙인다 */
     padding-top:clamp(20px,2vw,28px);
   }
 
