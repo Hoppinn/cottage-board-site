@@ -24,34 +24,51 @@
 
 ---
 
-## 로컬 서버
+## 실행과 배포 흐름
 
-Node.js 20 이상이 설치된 PC에서는 프로젝트 루트의 `local-server.cmd`(Windows) 또는 `local-server.command`(macOS)를 더블클릭하면 브라우저가 열린다. Linux에서는 터미널에서 `./local-server.command`로 같은 동작을 실행할 수 있다. 서버 창에서 `Ctrl+C`를 누르거나 창을 닫으면 종료된다.
+### 브랜치와 주소
 
-PC 터미널에서도 `npm run dev`로 실행할 수 있다. PC 기본 주소는 VS Code Live Server 설정과 같은 `http://127.0.0.1:5500/`이다. 포트를 바꾸려면 `npm run dev -- --port 5501`을 사용한다.
+| 브랜치 | 역할 | 주소 |
+|---|---|---|
+| `main` | 운영. 작업 브랜치만 PR로 들어온다. 병합이 곧 운영 배포다. | Vercel 운영 배포 |
+| `cloud-preview` | 고정 테스트 주소. `main`에 테스트 중인 변경을 얹은 상태다. `main`으로 직접 병합하지 않는다. | [고정 미리보기](https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app/) |
+| 작업 브랜치 | 변경 한 건. 최신 `origin/main`에서 시작한다. Claude Code·Codex 클라우드에서는 세션이 만든 브랜치를 쓴다. | Vercel이 브랜치마다 주소를 만들지만 공유 기준으로 쓰지 않는다 |
 
-Codex Cloud에서는 `npm run dev:cloud`로 3000번 포트에서 실행한다. 자기 기기의 브라우저에서 열려면 **Edit Environment → HTTP Previews**에 `3000`을 추가하고 **Apply to this chat**을 선택한 뒤 생성된 미리보기 주소를 사용한다.
+고정 주소는 다음 계약 때문에 유지한다. 주소를 바꾸면 이 세 곳을 함께 고친다.
 
-로컬 서버는 홈페이지·페이지·웹 자산·게임 데이터 산출물만 제공한다. 수정한 내용을 보려면 브라우저를 새로고침한다.
+- 카카오 로그인은 열린 사이트의 출처에 `/auth-callback.html`을 붙여 콜백을 만든다. 콜백 등록과 브라우저 로그인 상태가 같은 주소를 쓰도록 미리보기 로그인 검증은 고정 주소에서 시작한다.
+- `assets/js/supabase-client.js`의 `fixedGamePreview`는 이 호스트에서 게임 상태 편집을 브라우저 안에만 저장한다.
+- `api/game-status.js`와 `supabase/functions/game-status/index.js`의 허용 출처 목록에 이 주소가 있다.
 
-### Cloud 작업본을 다른 PC에서 테스트
+미리보기도 운영과 같은 Supabase(`assets/js/supabase-config.js`)를 쓴다. 미리보기에서의 저장은 운영 데이터 쓰기이고, migration은 미리보기 테스트 전에 운영 DB에 적용된다. 해당 작업은 [DB·데이터·보안](WORKFLOW_REFERENCE.md#db데이터보안)을 따른다.
 
-코티지보드 작업은 기본으로 최신 `origin/cloud-preview`에서 시작한다. 검증과 커밋을 마치면 별도 요청 없이 `npm run preview:publish`로 Vercel에 연결된 GitHub 브랜치 `cloud-preview`에 동기화한다.
+### 작업 한 건의 흐름
 
-스크립트는 격리된 Git 작업 폴더에서 최신 미리보기 커밋과 작업본을 합치고, 게임 데이터 검사를 통과한 뒤 원격 브랜치의 커밋을 확인한다. 충돌이 발생하면 전송 전에 멈춘다. 전송 후 해당 커밋의 Vercel 배포 상태를 확인한다. 사용자에게는 [고정 미리보기 사이트](https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app/)를 직접 공유한다. 특정 화면을 요청하면 이 고정 주소에 해당 화면 경로를 붙인다. Vercel 대시보드와 배포마다 생성되는 주소는 배포 상태를 확인할 때 사용한다. 작업 브랜치 예외와 운영 배포 권한은 [AGENTS.md의 Git 규칙](../AGENTS.md#git과-협업)을 따른다.
+1. **시작** — `git fetch origin main` 후 최신 `origin/main`에서 작업 브랜치를 만든다. `cloud-preview`에서 시작하면 다른 테스트 중인 변경이 main PR에 섞인다.
+2. **수정·검증·커밋** — [AGENTS.md 검증](../AGENTS.md#검증)대로 확인하고 작업 브랜치에 커밋·push한다.
+3. **미리보기 전송** — 화면·동작에 닿는 변경만 `npm run preview:publish`로 올린다. 문서·규칙·도구만 바꾼 작업은 3·4단계를 건너뛴다. 격리된 worktree에서 최신 `cloud-preview`에 `origin/main`과 현재 커밋을 차례로 병합하고, `npm run check`를 통과하면 push한 뒤 원격 커밋을 대조한다. 작업 커밋은 항상 `Merge <브랜치> into cloud-preview` 병합 커밋으로 남는다. 충돌·검사 실패는 전송 전에 멈춘다. 작업 브랜치에 이 병합 커밋이 들어 있으면(= `cloud-preview`에서 출발) 경고하고, 고정 주소에 함께 올라가 있는 `main` 미반영 작업 목록을 출력한다. 그 목록은 사용자에게 화면 확인을 요청할 때 함께 알린다.
+4. **배포 확인·공유** — 전송 커밋의 Vercel 상태를 확인한다(`gh api repos/Hoppinn/cottage-board-site/commits/<sha>/status`의 `Vercel` 항목). 사용자에게 고정 주소에 요청 화면 경로를 붙여 공유한다.
+5. **운영 반영** — 작업 브랜치 → `main` PR을 만들어 squash 병합한다. 화면·동작에 닿는 변경은 사용자가 고정 주소에서 확인하고 요청한 뒤, 화면에 닿지 않는 변경은 검증 직후 병합하고 보고한다. 기준 경로는 [AGENTS.md Git과 협업](../AGENTS.md#git과-협업)에 있다. 수정이 더 필요하면 같은 작업 브랜치에 커밋하고 3단계부터 반복하며, 되돌리기는 병합한 PR의 revert PR로 한다.
+6. **정리** — 반영된 `main`은 다음 전송 때 `cloud-preview`에 자동으로 합쳐진다. 버린 시도가 고정 주소에 남아 테스트를 헷갈리게 하면, 사용자 승인 후 `npm run preview:publish -- --reset`으로 `cloud-preview`를 `origin/main`으로 되돌린다.
 
-카카오 로그인은 열려 있는 사이트의 출처에 `/auth-callback.html`을 붙여 콜백 주소를 만든다. 미리보기에서 카카오 로그인을 검증할 때는 콜백 등록과 브라우저 로그인 상태가 같은 주소를 쓰도록 고정 미리보기 사이트에서 시작한다.
+### 로컬·클라우드 실행
+
+- **PC** — Node.js 20 이상에서 `local-server.cmd`(Windows)·`local-server.command`(macOS, Linux는 `./local-server.command`)를 실행하거나 `npm run dev`. 주소는 VS Code Live Server와 같은 `http://127.0.0.1:5500/`이고 포트는 `npm run dev -- --port 5501`로 바꾼다. 서버 창에서 `Ctrl+C`로 끈다.
+- **클라우드 세션** — `npm run dev:cloud`로 `0.0.0.0:3000`에서 실행한다. 세션 안의 브라우저 검사는 이 주소를 쓴다. Codex Cloud에서 자기 기기로 열려면 **Edit Environment → HTTP Previews**에 `3000`을 추가한다. Claude Code 클라우드는 포트를 외부에 열지 않으므로 사용자 확인은 고정 미리보기로 한다.
+- 로컬 서버는 홈페이지·페이지·웹 자산·게임 데이터 산출물만 제공한다. 수정한 내용은 새로고침으로 본다.
+
+### PC에서 고정 미리보기 커밋 따라가기
+
+Vercel 대신 PC 브라우저로 `cloud-preview`를 보려면 Git과 Node.js 20 이상을 설치하고 실행기 하나를 저장한다. 실행기는 테스트 전용 폴더에 최신 `cloud-preview`를 받아 `http://127.0.0.1:5500/`을 열고, 페이지를 열거나 새로고침할 때 새 커밋이 있으면 받은 뒤 제공한다(`scripts/sync-cloud-preview.js`). 연결 오류가 나면 PC에 있는 버전이 열린다. 동기화 방식이 바뀌면 한 번 재시작한다.
+
+- Windows는 `cloud-preview.cmd`를 더블클릭한다. 테스트 폴더는 `%LOCALAPPDATA%\CottageBoardPreview\cottage-board-site`다.
+- macOS와 Linux는 `sh cloud-preview.command`. 테스트 폴더는 `$XDG_DATA_HOME/CottageBoardPreview/cottage-board-site`이고, `XDG_DATA_HOME`이 없으면 `~/.local/share`를 쓴다.
+
+테스트 폴더에서 직접 수정하거나 커밋하면 동기화가 멈춘다. 실행 창에서 테스트 중인 커밋을 확인할 수 있다.
 
 ### 격리 브라우저 검사
 
 `node scripts/verify-record-demo.js`는 홈 최근 플레이, 기록 보기·입력, 개별 게임 기록, 모임원 프로필을 모바일 브라우저에서 검사한다. 좁은 수정은 `--scope=profile`로 모임원 프로필 이동을, `--scope=navigation`으로 기록 날짜·게임별 탐색, 동호회 모임 기록, 전체 게임 페이지를 검사할 수 있다. `--scope=recommendation`은 추천게임찾기 세 경로에서 목록 순서·화살표·스와이프·닫기 복귀를 검사한다. 샘플 저장은 테스트 탭의 세션에 남는다. 여러 화면이 공유하는 모달·내비게이션 계약 변경에는 관련 [공통 UI 회귀 검증](WORKFLOW_REFERENCE.md#공통-ui-회귀-검증)을 함께 적용한다. `npm run check`는 게임 데이터 파이프라인 상태를 검사한다.
-
-각 PC에 Git과 Node.js 20 이상을 설치하고, 저장소에서 해당 실행기 하나를 저장한다. 실행하면 테스트 전용 폴더에 최신 커밋을 받고 `http://127.0.0.1:5500/`을 연다. 브라우저에서 테스트 페이지를 열거나 새로고침할 때 최신 커밋을 확인하고, 갱신이 있으면 받은 뒤 페이지를 제공한다. 연결 오류가 나면 PC에 있는 버전이 열린다. 켜져 있는 서버에 새 동기화 방식을 적용하려면 한 번 재시작한다.
-
-- Windows는 `cloud-preview.cmd`를 더블클릭한다. 테스트 폴더는 `%LOCALAPPDATA%\CottageBoardPreview\cottage-board-site`다.
-- macOS와 Linux는 터미널에서 `sh cloud-preview.command`를 실행한다. 테스트 폴더는 `$XDG_DATA_HOME/CottageBoardPreview/cottage-board-site`이고 `XDG_DATA_HOME`이 없으면 `~/.local/share`를 사용한다.
-
-실행기는 전용 폴더의 원격 저장소와 브랜치를 확인한다. 테스트용 폴더에 직접 수정하거나 커밋하면 동기화가 멈춘다. 실행 창에서 테스트 중인 커밋을 확인할 수 있다. PC 기본 서버는 루프백에 바인딩하며, Cloud 미리보기는 3000 포트를 사용한다.
 
 ## 1. 페이지 구조
 

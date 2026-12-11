@@ -1,5 +1,28 @@
 # Debugging History
 
+## 2026-12-11 - 공개 저장소에 추적된 로컬 설정 파일의 API 키
+
+증상:
+
+- 공개 저장소에서 git이 추적하던 `.claude/settings.local.json`의 권한 허용 목록에, 명령 예시와 함께 Anthropic API 키가 평문으로 남아 있었다.
+
+원인:
+
+- `.gitignore`에 `.claude/settings.local.json`이 있었지만, 이 파일이 `73e565d`(2026-12-08)에서 이미 커밋된 상태였다. git은 이미 추적 중인 파일에는 `.gitignore`를 적용하지 않는다.
+- Claude Code는 사용자가 허용한 명령을 원문 그대로 권한 목록에 저장한다. 키를 환경변수로 넣는 명령을 허용하면 그 명령 속 키도 함께 저장된다.
+- 같은 문제를 이전에도 발견해 키를 폐기했지만 이 문서에 기록하지 않아, 원인 파일이 계속 추적되는 상태로 남았다.
+
+해결:
+
+- 키는 이미 폐기되어 있음을 사용자가 확인했다. 키를 폐기했으므로 git 기록은 다시 쓰지 않는다.
+- `git rm --cached`로 `.claude/settings.local.json`을 추적에서 뺐다. 공유 설정 `.claude/settings.json`에는 훅과 프로젝트 공통 권한만 둔다(`8c916f4`).
+
+재발 방지:
+
+- 비밀값·API 키·기기별 절대 경로는 커밋하지 않는다. 기기별 권한 목록은 추적하지 않는 `settings.local.json`에만 둔다([CLAUDE.md](../CLAUDE.md)).
+- `.gitignore`에 넣은 파일은 `git ls-files <경로>`로 실제로 추적되지 않는지 함께 확인한다.
+- 키가 노출되면 먼저 폐기하고, 폐기 사실과 원인 파일 정리를 이 문서에 남긴다.
+
 ## 2026-09-10 - Home record-more briefly reveals the default input tab
 
 증상:
