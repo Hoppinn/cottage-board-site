@@ -102,9 +102,9 @@
         </div>
       </section>
       <ul class="home2-facts" aria-label="코티지보드 이용 정보">
-        <li><a href="./pages/info/price-rules.html"><strong>24시간</strong><span>매일 운영</span></a></li>
-        <li><a href="./pages/info/price-rules.html"><strong>7,000원</strong><span>시간 무제한</span></a></li>
-        <li><a href="./pages/game/owned-games.html"><strong>700여 종</strong><span>보드게임</span></a></li>
+        <li><strong>24시간</strong><span>매일 운영</span></li>
+        <li><strong>7,000원</strong><span>시간 무제한</span></li>
+        <li><strong>700여 종</strong><span>보드게임</span></li>
       </ul>
     </template>
     <script>
@@ -186,6 +186,21 @@
           <strong>전체 게임 페이지로 ›</strong>
         </a>
       </div>
+      <!-- HOME V2: 추천 섹션 제목(사진 배너 대신). ?home=v2에서만 그린다. -->
+      <template id="home2RecHeadTpl">
+        <div class="home2-rec-head">
+          <h2>몇 명이서 하세요?</h2>
+          <a href="./pages/game/owned-games.html">전체 게임 ›</a>
+        </div>
+        <p class="home2-rec-sub">인원에 맞는 입문 코스를 순서대로 보여 드려요.</p>
+      </template>
+      <script>
+        (function () {
+          if (!document.documentElement.classList.contains('home-v2')) return;
+          var tpl = document.getElementById('home2RecHeadTpl');
+          tpl.parentNode.insertBefore(tpl.content.cloneNode(true), tpl);
+        })();
+      </script>
       <div class="recommend-header recommend-header--photo">
 
 
