@@ -287,7 +287,7 @@ if (_recommendStackState?.frame === 'child' && _recommendStackState.kind === 're
 }
 
 
-// 메인 섹션을 헤더와 허브 칩 줄 바로 아래에 맞추는 스크롤 위치 — 히어로 버튼·칩·경로 진입이 같이 쓴다.
+// 메인 섹션을 헤더와 허브 칩 줄 바로 아래에 맞추는 스크롤 위치 — 허브 칩·경로 진입이 같이 쓴다.
 // 틈은 CSS scroll-margin과 같게 둔다: 추천 섹션은 칩 줄에 붙이고, 카드형 섹션은 8px 띄운다.
 function homeSectionScrollTop(section){
   const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
@@ -435,7 +435,7 @@ if(recTabRow){
   for (const area of [recTabRow, coursePickerRow, recommendFilter]) arrowLayout.observe(area);
 }
 
-// 히어로 버튼·헤더메뉴·QR 진입이 공유하는 진입 함수 — 항상 지정한 탭을 켜고 섹션을 연다.
+// 허브 칩·헤더메뉴·QR 진입이 공유하는 진입 함수 — 항상 지정한 탭을 켜고 섹션을 연다.
 function openRecommendSectionOnTab(tabName, behavior = 'smooth'){
   cancelRecommendTabSlide?.();
   switchRecTab(tabName);
@@ -1593,7 +1593,7 @@ const refreshRecentPlayNavigation = (() => {
 const recentPlayReady = initRecentPlay();
 
 // 다른 페이지 경로 표시의 「플레이 기록」(index.html#recent-play)으로 들어오면 기록이 채워진 뒤
-// 히어로 버튼과 같은 위치(헤더 바로 아래)로 맞춘다.
+// 허브 칩과 같은 위치(헤더·칩 줄 바로 아래)로 맞춘다.
 if (location.hash === '#recent-play') {
   Promise.allSettled([recentPlayReady, document.fonts?.ready]).then(() => {
     scrollToHomeSection(document.getElementById('recent-play'), 'instant');
