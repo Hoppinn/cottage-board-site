@@ -44,39 +44,6 @@ window._isFeeNoticeLive = function () {
   return new Date().toISOString().slice(0, 10) < FEE_NOTICE.until;
 };
 
-const PLANNER_LOGIN_NOTICE = {
-  key: 'notice:planner-game-login',
-  title: '모임 플래너 등록·카카오 재로그인 안내',
-  message: '모임 플래너에서 등록이 안 되면, 아직 좋아요를 누르지 않은 게임에서 좋아요를 한 번 눌러 주세요. 카카오 재로그인 안내가 나오면 로그인한 뒤 플래너에서 다시 등록해 주세요.',
-  popupUntil: '2026-12-25T00:00:00+09:00',
-};
-const isPlannerLoginNoticeActive = () => Date.now() < Date.parse(PLANNER_LOGIN_NOTICE.popupUntil);
-const hasSeenPlannerLoginNotice = (session, keys) =>
-  !!session?.plannerLoginNoticeSeen || keys?.includes(PLANNER_LOGIN_NOTICE.key);
-
-function showPlannerLoginNotice(userId, keys) {
-  if (window !== window.top || location.protocol !== 'https:' || !isPlannerLoginNoticeActive()
-    || String(getKakaoUser()?.id) !== userId
-    || hasSeenPlannerLoginNotice(window._cottageSess?.get(userId), keys)
-    || document.getElementById('plannerLoginNotice')) return;
-  const dialog = document.createElement('dialog');
-  dialog.id = 'plannerLoginNotice';
-  dialog.className = 'planner-login-notice';
-  dialog.setAttribute('aria-labelledby', 'plannerLoginNoticeTitle');
-  dialog.innerHTML = `<h2 id="plannerLoginNoticeTitle">${escH(PLANNER_LOGIN_NOTICE.title)}</h2>
-    <p>${escH(PLANNER_LOGIN_NOTICE.message)}</p>
-    <form method="dialog"><button type="submit" autofocus>확인했어요</button></form>`;
-  dialog.addEventListener('cancel', event => event.preventDefault());
-  dialog.addEventListener('close', () => {
-    const session = window._cottageSess?.get(userId);
-    if (session) window._cottageSess.set(userId, { ...session, plannerLoginNoticeSeen: true });
-    void window.CottageDB?.addNotifReadKeys?.(userId, [PLANNER_LOGIN_NOTICE.key]);
-    dialog.remove();
-  }, { once: true });
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
 async function _updateNotifBadge() {
   const user = getKakaoUser();
   if (!user || !window.CottageDB?.getMyNotifications) return;
@@ -85,7 +52,6 @@ async function _updateNotifBadge() {
   const sess = window._cottageSess?.get(String(user.id)) || {};
   // 로컬 세션(기기별)만 보면 다른 기기·브라우저에서 재노출된다 — DB ack(notice:*)도 함께 본다.
   const _dbAckKeys = await window.CottageDB?.getNoticeAckKeys?.(String(user.id)) || [];
-  showPlannerLoginNotice(String(user.id), _dbAckKeys);
   const voucherAcked = !!sess.voucherNoticeSeen || _dbAckKeys.includes('notice:voucher');
   const feeAcked = !!sess.feeNoticeSeen || _dbAckKeys.includes('notice:fee');
   if (!voucherAcked || (window._isFeeNoticeLive?.() && !feeAcked)) {
@@ -2267,17 +2233,6 @@ const introVoucherCardHtml = _introVoucher
     </div>
     ${_feeSeen ? '' : '<div class="notif-reward-actions"><button class="profile-notice-confirm" type="button">확인했어요</button></div>'}
   </div>`;
-  const plannerNoticeHistory = !readOnly && (isPlannerLoginNoticeActive()
-    || hasSeenPlannerLoginNotice(_sessForNotif, _noticeAckKeys))
-    ? `<div class="notif-reward-card notif-reward-card--notice is-seen">
-      <div class="notif-reward-row">
-        <div class="notif-reward-icon-col">📢</div>
-        <div class="notif-reward-body">
-          <div class="notif-reward-title">${escH(PLANNER_LOGIN_NOTICE.title)}</div>
-          <div class="notif-reward-desc">${escH(PLANNER_LOGIN_NOTICE.message)}</div>
-        </div>
-      </div>
-    </div>` : '';
 
   let voucherCardHtml = '';
   if (_hasFirstPlayVoucher) {
@@ -2486,7 +2441,7 @@ const introVoucherCardHtml = _introVoucher
   // 공지는 미확인이면 맨 위, 확인했으면 맨 아래 — 보상 카드와 같은 규칙
   const _noticeFirst = _feeNoticeLive && !_feeSeen;
   // 새 알림이 1건뿐일 때만 NEW 뱃지가 반짝임 — 여러 건이 동시에 반짝이면 산만해서(2026-08-02 판단) is-multi-new로 막는다.
-  let _notifInnerHtml = `<div class="profile-notif-body${_newCount === 1 ? '' : ' is-multi-new'}"><div class="notif-list-header">${_hasAnyNew ? '<button class="profile-notif-confirm-all" type="button">모두 읽기</button>' : ''}</div>${_noticeFirst ? _feeNoticeHtml : ''}${_voucherFirst ? voucherCardHtml : ''}<ul class="profile-notif-list">${_allNotifItems}</ul>${_hiddenNotifHtml}${_voucherFirst ? '' : voucherCardHtml}${introVoucherCardHtml}${_noticeFirst ? '' : _feeNoticeHtml}${plannerNoticeHistory}${_notifHelpHtml}</div>`;
+  let _notifInnerHtml = `<div class="profile-notif-body${_newCount === 1 ? '' : ' is-multi-new'}"><div class="notif-list-header">${_hasAnyNew ? '<button class="profile-notif-confirm-all" type="button">모두 읽기</button>' : ''}</div>${_noticeFirst ? _feeNoticeHtml : ''}${_voucherFirst ? voucherCardHtml : ''}<ul class="profile-notif-list">${_allNotifItems}</ul>${_hiddenNotifHtml}${_voucherFirst ? '' : voucherCardHtml}${introVoucherCardHtml}${_noticeFirst ? '' : _feeNoticeHtml}${_notifHelpHtml}</div>`;
 
   const voucherHtml = `<div class="profile-voucher-section"><button class="profile-voucher-toggle" type="button"><span class="profile-voucher-header">🎫 음료교환권 <span class="profile-voucher-bal-label">${voucherBalance}장 보유</span></span><span class="profile-toggle-arrow">▾</span></button><div id="profileVoucherInner" class="is-collapsed">${_buildVoucherInner(voucherBalance, voucherProducts, voucherHistory, isDevMode)}</div></div>`;
 
