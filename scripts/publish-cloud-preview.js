@@ -56,9 +56,39 @@ function warnPreviewBase(commit) {
 }
 
 // 고정 주소에서 이번 작업과 함께 보이는 다른 미반영 작업을 알린다.
+// squash 병합된 커밋은 해시가 main과 달라도 내용은 이미 main에 있다. 그래서 커밋이 넣거나 뺀 줄 중
+// 지금 cloud-preview에는 그대로 있고 main과는 다른 줄이 하나라도 있을 때만 미반영으로 본다.
+function fileLines(ref, file, cache) {
+  const key = `${ref}:${file}`;
+  if (!cache.has(key)) {
+    let text = '';
+    try { text = execFileSync('git', ['show', key], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch {}
+    cache.set(key, new Set(text.split('\n').map(line => line.trim()).filter(Boolean)));
+  }
+  return cache.get(key);
+}
+
+function isPending(sha, published, cache) {
+  let file = null;
+  for (const line of git(root, 'show', '--format=', '--unified=0', '--no-renames', sha).split('\n')) {
+    if (line.startsWith('+++ ')) { file = line === '+++ /dev/null' ? null : line.slice(6); continue; }
+    if (line.startsWith('--- ')) { if (line !== '--- /dev/null') file = line.slice(6); continue; }
+    if (!file || !/^[+-]/.test(line)) continue;
+    const text = line.slice(1).trim();
+    if (!text) continue;
+    const inPreview = fileLines(published, file, cache).has(text);
+    const inMain = fileLines('origin/main', file, cache).has(text);
+    if (line[0] === '+' ? inPreview && !inMain : !inPreview && inMain) return true;
+  }
+  return false;
+}
+
 function reportOtherWork(published, commit) {
-  const others = git(root, 'log', '--no-merges', '--format=%h %s', published, '^origin/main', `^${commit}`)
-    .split('\n').filter(Boolean);
+  const cache = new Map();
+  const others = git(root, 'log', '--no-merges', '--format=%H %h %s', published, '^origin/main', `^${commit}`)
+    .split('\n').filter(Boolean)
+    .filter(line => isPending(line.split(' ')[0], published, cache))
+    .map(line => line.slice(line.indexOf(' ') + 1));
   if (!others.length) return;
   console.log(`고정 미리보기에 main에 없는 다른 작업 ${others.length}개가 함께 있습니다. 화면 확인 시 함께 알리세요.`);
   console.log(others.slice(0, 10).join('\n'));
