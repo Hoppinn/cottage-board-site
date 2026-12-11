@@ -607,7 +607,8 @@ body.owned-page .site-header{
   content:"";
   position:absolute;
   inset:0;
-  background:url('../images/main/photo-interior.jpg') center center/cover no-repeat;
+  /* 세로 화면에서는 사진 좌우가 잘린다 — 왼쪽으로 옮겨 앞줄 두 사람과 게임판이 함께 보이게 한다 */
+  background:url('../images/main/photo-interior.jpg') 30% center/cover no-repeat;
   filter:brightness(0.65);
   z-index:0;
 }
@@ -719,20 +720,20 @@ body.owned-page .site-header{
   flex-direction:column;
   align-items:center;
   gap:clamp(4px,1vw,10px);
-  margin:0;
+  margin:clamp(6px,2.5vh,24px) 0 0;
   color:#fff;
   font-weight:900;
   word-break:keep-all;
   text-shadow:0 2px 18px rgba(0,0,0,0.8), 0 0 50px rgba(0,0,0,0.55);
 }
 .hero-title-sub{
-  font-size:clamp(16px,2.5vw,26px);
+  font-size:clamp(16px,4.6vw,18px);
   font-weight:700;
   line-height:1.35;
   letter-spacing:-0.3px;
 }
 .hero-title-brand{
-  font-size:clamp(44px,7vw,72px);
+  font-size:clamp(44px,13vw,52px);
   line-height:1.1;
   letter-spacing:-1.5px;
 }
@@ -743,30 +744,40 @@ body.owned-page .site-header{
   flex-direction:column;
   align-items:center;
   gap:4px;
-  margin:clamp(18px,3vw,28px) 0 clamp(100px,17vw,126px);
+  margin:clamp(14px,3vw,24px) 0 0;
   color:#fff;
   word-break:keep-all;
   text-shadow:0 1px 14px rgba(0,0,0,0.75), 0 0 35px rgba(0,0,0,0.5);
 }
 .hero-info-main{
-  font-size:clamp(14px,1.75vw,18px);
+  font-size:clamp(14px,3.9vw,15px);
   font-weight:800;
   line-height:1.45;
 }
 .hero-info-sub{
-  font-size:clamp(13px,1.65vw,17px);
+  font-size:clamp(13px,3.6vw,14px);
   font-weight:500;
   line-height:1.45;
   color:rgba(255,255,255,0.85);
 }
 
 /* 히어로 허브 입구 — 반투명 상자 하나를 4칸으로 나눔. 모바일은 아이콘 위·글자 아래, PC는 한 줄. */
-.hero .hero-text{ width:100%; }
+/* 문구는 사진 위쪽(천장·벽), 버튼 상자는 아래쪽(테이블)에 붙여 가운데 사람과 게임판을 비운다 */
+.hero .hero-inner{
+  align-self:stretch;
+}
+.hero .hero-text{
+  flex:1;
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
 .hero-hub{
   display:flex;
   width:100%;
   max-width:360px;
-  margin:0 auto 8px;
+  margin:auto auto 0;
   border:1px solid rgba(255,245,230,0.55);
   border-radius:16px;
   background:rgba(20,12,6,0.42);
@@ -804,6 +815,12 @@ body.owned-page .site-header{
 .hero-hub-icon{
   font-size:20px;
   line-height:1;
+}
+@media(min-width:720px){
+  .hero-title-sub{ font-size:clamp(18px,2.5vw,26px); }
+  .hero-title-brand{ font-size:clamp(52px,7vw,72px); }
+  .hero-info-main{ font-size:clamp(15px,1.75vw,18px); }
+  .hero-info-sub{ font-size:clamp(14px,1.65vw,17px); }
 }
 .dotted-line{
   width:100%;
@@ -9792,7 +9809,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .hero{
     margin-top:calc(var(--header-total-h) + 28px);
     margin-bottom:56px;
-    padding-top:clamp(28px,4vw,52px);
+    /* 사진 가운데 사람 얼굴을 피하려고 문구를 위로 붙인다 */
+    padding-top:clamp(20px,2vw,28px);
   }
 
   .hero-inner{

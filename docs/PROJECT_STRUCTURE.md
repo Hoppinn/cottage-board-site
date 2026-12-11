@@ -246,7 +246,7 @@ Vercel 대신 PC 브라우저로 `cloud-preview`를 보려면 Git과 Node.js 20 
 
 ### 헤더 메뉴 구조 (assets/js/header.js)
 
-메인 허브 순서(게임 찾기 → 플레이 기록 → 동호회 모임 → 이용 안내)를 메뉴·히어로 버튼·경로 표시가 같이 쓴다.
+메인 허브 순서(게임 찾기 → 플레이 기록 → 동호회 모임 → 공간 이용)를 메뉴·히어로 버튼·경로 표시가 같이 쓴다.
 
 ```
 게임 찾기                     ← 펼침 그룹
@@ -261,13 +261,13 @@ Vercel 대신 PC 브라우저로 `cloud-preview`를 보려면 Git과 Node.js 20 
 
 코티지를 만든 이유            ← 직접 링크 .menu-link-home, info/about.html
 
-이용 안내                     ← 펼침 그룹
+공간 이용                     ← 펼침 그룹
  가격·이용 규칙 | 홈페이지 기능 | 요청하기
 ```
 
 - 모바일은 하위 항목을 가로로 늘어놓고 세로 바(|)로 구분한다. 현재 페이지 그룹만 펼치고, 현재 항목은 갈색 채움으로 표시한다. PC는 같은 묶음·순서의 세로 hover 드롭다운이다.
 - 그룹은 `data-menu-hub`(game·records·club·info)로 찾는다. `동호회 홈`(club/club.html)은 메뉴에서 빠졌고, 동호회 하위 페이지가 메뉴 항목과 정확히 맞지 않으면 동호회 모임 그룹만 펼친다.
-- 경로 표시의 상위는 메인 허브로 간다: 게임 찾기 → `index.html#recommend`, 플레이 기록 → `#recent-play`, 동호회 모임 → `#meeting`. 이용 안내는 메인 허브가 생기기 전까지 링크 없는 글자다.
+- 경로 표시의 상위는 메인 허브로 간다: 게임 찾기 → `index.html#recommend`, 플레이 기록 → `#recent-play`, 동호회 모임 → `#meeting`. 공간 이용는 메인 허브가 생기기 전까지 링크 없는 글자다.
 
 ### 페이지별 인증 요구
 
@@ -352,7 +352,7 @@ assets/js/
 │                               # 입문 코스를 열고 고정 헤더 아래로 이동한다. #recent-play도 기록이 채워진 뒤 맞춘다.
 │                               # 히어로: H1 하나(공간 소개 + 브랜드명) · 이용 정보 두 줄 · .hero-hub 4칸
 │                               #   (게임 찾기 #openRecommendModal / 기록 남기기 #heroRecordBtn /
-│                               #    동호회 모임 #heroMeetingBtn / 이용 안내 → price-rules.html)
+│                               #    동호회 모임 #heroMeetingBtn / 공간 이용 → price-rules.html)
 ├── owned-games-page.js         # owned-games.html 전용 (게임 목록 필터·렌더)
 ├── play-records-utils.js       # 공유 유틸 (parsePhotoUrls / openLightbox / attachAc / initTagInput 등)
 │                               # renderCrossBackLink: ?from= 키로 게시판 간 복귀 링크 삽입

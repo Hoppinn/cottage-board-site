@@ -295,7 +295,7 @@
     </div>
     <a href="${p}info/about.html" class="menu-link-home">코티지를 만든 이유</a>
     <div class="menu-group" data-menu-hub="info">
-      <button class="menu-group-header" type="button">이용 안내 <span class="menu-group-arrow">›</span></button>
+      <button class="menu-group-header" type="button">공간 이용 <span class="menu-group-arrow">›</span></button>
       <div class="menu-group-body">
         <a href="${p}info/price-rules.html">가격·이용 규칙</a>
         <a href="${p}info/guide.html">홈페이지 기능</a>
