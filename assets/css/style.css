@@ -654,21 +654,48 @@ body.owned-page .site-header{
   backdrop-filter:blur(4px);
 }
 
-.hero-catchphrase{
-  max-inline-size:100%;
-  line-height:1.45;
+/* 히어로 H1 = 공간 소개(중간) + 브랜드명(최대). 의미상 한 제목, 크기만 나눈다. */
+.hero h1{
+  margin:0 0 clamp(18px,5vw,28px);
+  color:#fff;
+  font-weight:900;
+  text-shadow:0 2px 18px rgba(0,0,0,0.8), 0 0 50px rgba(0,0,0,0.55);
+}
+.hero-title-lead{
+  display:block;
+  margin-bottom:clamp(4px,1.5vw,8px);
+  font-size:clamp(16px,4.2vw,20px);
+  line-height:1.4;
+  font-weight:700;
+  letter-spacing:-0.3px;
   text-wrap:balance;
 }
-.hero-catchphrase span{white-space:nowrap;}
-
-.hero h1{
-  margin:0 0 clamp(100px,17vw,126px);
-  color:#fff;
-  font-size:clamp(26px,7.2vw,52px);
-  line-height:1.22;
+.hero-title-brand{
+  display:block;
+  font-size:clamp(44px,12vw,56px);
+  line-height:1.1;
   font-weight:900;
-  letter-spacing:-1px;
-  text-shadow:0 2px 18px rgba(0,0,0,0.8), 0 0 50px rgba(0,0,0,0.55);
+  letter-spacing:-1.5px;
+}
+
+/* 이용 정보 묶음 — 아래 기능 버튼과는 넓게 띄워 배경 사진을 드러낸다 */
+.hero-info{
+  margin:0 0 clamp(100px,20vw,140px);
+  text-shadow:0 1px 14px rgba(0,0,0,0.7), 0 0 35px rgba(0,0,0,0.45);
+}
+.hero-info p{ margin:0; }
+.hero-info-main{
+  color:rgba(255,255,255,0.95);
+  font-size:14px;
+  line-height:1.5;
+  font-weight:700;
+}
+.hero-info .hero-info-sub{
+  margin-top:2px;
+  color:rgba(255,255,255,0.8);
+  font-size:13px;
+  line-height:1.5;
+  font-weight:500;
 }
 .dotted-line{
   width:100%;
@@ -9704,7 +9731,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .meeting-days{ flex-wrap:nowrap; }
   .meeting-day-chip{ flex:1; }
 
-  .hero h1{ line-height:1.28; }
   .desc{ line-height:1.6; }
 
   /* 추천 섹션 PC 레이아웃 */
@@ -9950,9 +9976,11 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   body{ font-size:20px; }
 
   /* ── 히어로 섹션 ── */
-  .hero h1{
-    font-size:clamp(30px,4.5vw,44px);
-  }
+  .hero h1{ margin-bottom:32px; }
+  .hero-title-lead{ font-size:26px; margin-bottom:10px; }
+  .hero-title-brand{ font-size:72px; letter-spacing:-2px; }
+  .hero-info-main{ font-size:18px; }
+  .hero-info .hero-info-sub{ font-size:17px; margin-top:4px; }
   .hero h1 br,
   .hero .desc br{
     display:none;
