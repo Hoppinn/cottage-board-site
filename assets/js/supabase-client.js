@@ -855,7 +855,6 @@ window._cottageSess = (function () {
   function dispatchGameStatusChange(detail) {
     if (detail.reason === 'record') {
       userGameStatusRequests.clear();
-      if (fixedGamePreview) previewSnapshotUntil = 0;
     } else {
       userGameStatusRequests.delete(String(detail.userId));
     }
@@ -879,136 +878,11 @@ window._cottageSess = (function () {
     gameStatusChannel?.postMessage(detail);
   }
 
-  // The fixed preview can run before the shared schema ships. Its edits stay in this browser.
-  const fixedGamePreview = location.hostname === 'cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app';
-  const previewMarksKey = 'cottage_preview_game_status_v1';
-  let previewStatusMode = false;
-  let previewSnapshot;
-  let previewSnapshotUntil = 0;
-
-  const previewName = value => String(value ?? '').trim().normalize('NFC').toLowerCase();
-
-  function previewGameReference(gameId, customName) {
-    const raw = String(gameId || customName || '').trim();
-    const key = previewName(raw);
-    const catalogue = window.gameData || {};
-    let slug = gameId && Object.hasOwn(catalogue, gameId) ? String(gameId) : null;
-    if (!slug) {
-      const matches = Object.entries(catalogue).filter(([, game]) => (gameId && String(game.bgg?.id) === raw)
-        || Object.values(game.title || {}).some(value => previewName(value) === key));
-      if (matches.length === 1) slug = matches[0][0];
-    }
-    return { game_key: slug ? `id:${slug}` : `${gameId && /^\d+$/.test(raw) ? 'raw' : 'name'}:${key}`,
-      game_id: slug, custom_name: slug ? null : raw };
-  }
-
-  function readPreviewMarks() {
-    const stored = JSON.parse(localStorage.getItem(previewMarksKey) || '[]');
-    return Array.isArray(stored) ? stored : [];
-  }
-
-  function getPreviewSnapshot() {
-    if (previewSnapshot && Date.now() < previewSnapshotUntil) return previewSnapshot;
-    previewSnapshotUntil = Date.now() + 30000;
-    previewSnapshot = Promise.all([
-      db.from('game_likes').select('user_id,game_id,custom_name,created_at'),
-      db.from('game_curious').select('user_id,game_id,custom_name,created_at'),
-      db.from('game_play_records').select('user_id,game_id,nickname,player_names,played_at,created_at'),
-      db.from('profiles').select('user_id,nickname,real_name'),
-      db.from('member_intros').select('user_id,nickname'),
-    ]).then(results => {
-      for (const result of results) if (result.error) throw result.error;
-      const [liked, curious, records, profiles, intros] = results.map(result => result.data || []);
-      const nicknames = new Map(profiles.map(profile => [String(profile.user_id), profile.nickname]));
-      const identities = new Map();
-      for (const profile of [...profiles, ...intros]) {
-        for (const name of [profile.nickname, profile.real_name]) {
-          const key = _normalizeNickname(name);
-          if (!key || !profile.user_id) continue;
-          if (!identities.has(key)) identities.set(key, new Set());
-          identities.get(key).add(String(profile.user_id));
-        }
-      }
-      const memberId = name => {
-        const ids = identities.get(_normalizeNickname(name));
-        return ids?.size === 1 ? [...ids][0] : null;
-      };
-      const entries = new Map();
-      const refs = new Map();
-      const add = (entry, userId, kind, date) => {
-        if (!userId || (!entry.game_id && !entry.custom_name)) return;
-        const source = JSON.stringify([entry.game_id, entry.custom_name]);
-        if (!refs.has(source)) refs.set(source, previewGameReference(entry.game_id, entry.custom_name));
-        const ref = refs.get(source);
-        const id = JSON.stringify([String(userId), ref.game_key]);
-        if (!entries.has(id)) entries.set(id, { ...ref, user_id: String(userId), nickname: nicknames.get(String(userId)) });
-        const row = entries.get(id);
-        row[kind] = true;
-        if (kind === 'has_record') row.record_game_id = entry.game_id;
-        if (kind !== 'curious' && date && (!row.played_at || date > row.played_at)) row.played_at = date;
-      };
-      for (const item of liked) add(item, item.user_id, 'liked', item.created_at);
-      for (const item of curious) add(item, item.user_id, 'curious', item.created_at);
-      for (const item of records) {
-        const ids = new Set([item.user_id || memberId(item.nickname)]);
-        for (const token of _splitPlayerNames(item.player_names)) {
-          if (item.user_id && _normalizeNickname(item.nickname) === _normalizeNickname(token)) continue;
-          ids.add(memberId(token));
-        }
-        for (const id of ids) add(item, id, 'has_record', item.played_at || item.created_at);
-      }
-      return { entries, nicknames };
-    }).catch(error => { previewSnapshotUntil = 0; throw error; });
-    return previewSnapshot;
-  }
-
-  async function readPreviewGameStatus(params) {
-    const { entries, nicknames } = await getPreviewSnapshot();
-    const byPair = new Map(entries);
-    for (const override of readPreviewMarks()) {
-      const key = JSON.stringify([override.user_id, override.game_key]);
-      byPair.set(key, { nickname: nicknames.get(override.user_id), ...override, has_record: !!entries.get(key)?.has_record });
-    }
-    const key = params.p_raw_game ? previewGameReference(params.p_raw_game).game_key : null;
-    return [...byPair.values()].filter(row => key ? row.game_key === key : row.user_id === params.p_user_id)
-      .map(row => {
-        const played = !!(row.marked || row.liked || row.has_record);
-        return { ...row, played, liked: !!row.liked, curious: !played && !!row.curious };
-      });
-  }
-
-  async function setPreviewGameStatus(userId, gameId, customName, reaction, enabled) {
-    if (!['liked', 'curious', 'played'].includes(reaction) || typeof enabled !== 'boolean') return { error: 'invalid' };
-    const ref = previewGameReference(gameId, customName);
-    const before = (await readPreviewGameStatus({ p_user_id: userId })).find(row => row.game_key === ref.game_key) || null;
-    if (before?.has_record && ((reaction === 'played' && !enabled) || (reaction === 'curious' && enabled))) return { error: 'play_record' };
-    const state = { ...ref, user_id: userId, marked: !!(before?.marked || before?.liked), liked: !!before?.liked, curious: !!before?.curious,
-      played_at: before?.played_at || null, [reaction]: enabled };
-    if (enabled && (reaction === 'played' || reaction === 'liked')) {
-      state.marked = true;
-      state.curious = false;
-      state.played_at = new Date().toISOString();
-    }
-    if (reaction === 'played' && !enabled) { state.liked = false; state.marked = false; }
-    if (reaction === 'curious' && enabled) { state.liked = false; state.marked = false; }
-    state.played = !!(state.marked || state.liked || before?.has_record);
-    const overrides = readPreviewMarks().filter(row => row.user_id !== userId || row.game_key !== ref.game_key);
-    localStorage.setItem(previewMarksKey, JSON.stringify([...overrides, state]));
-    const result = { gameId: ref.game_id, customName: ref.custom_name, before, state, success: true, previewOnly: true };
-    emitGameStatusChange({ ...result, reason: 'reaction', userId });
-    return result;
-  }
-
   async function readGameStatus(params) {
     const retryDelays = params.p_user_id ? [300, 900] : [];
     for (let attempt = 0; ; attempt++) {
-      if (previewStatusMode) return readPreviewGameStatus(params);
       const { data, error, status } = await db.rpc('get_game_status', params);
       if (!error) return data || [];
-      if (fixedGamePreview && ['PGRST202', '42883'].includes(error.code)) {
-        previewStatusMode = true;
-        return readPreviewGameStatus(params);
-      }
       const transient = status === 0 || status === 408 || status === 429 || status >= 500;
       const delay = retryDelays[attempt];
       if (!transient || delay === undefined) throw error;
@@ -1041,7 +915,6 @@ window._cottageSess = (function () {
   async function setMyGameStatus(userId, gameId, customName, reaction, enabled) {
     if (!userId || (!gameId && !customName)) return { error: 'invalid' };
     try {
-      if (previewStatusMode) return await setPreviewGameStatus(String(userId), gameId, customName, reaction, enabled);
       const intent = { userId: String(userId), gameId: gameId ? String(gameId) : null,
         customName: customName || null, reaction, enabled };
       const response = await fetch('/api/game-status', {
@@ -2434,7 +2307,6 @@ window._cottageSess = (function () {
     getPlayerNames,
     getAllPlayRecordsForHistory,
     getGameStatuses,
-    isPreviewGameStatus: () => previewStatusMode,
     getUserGameStatuses,
     getMyGameStatus,
     setMyGameStatus,

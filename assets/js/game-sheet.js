@@ -807,7 +807,6 @@ function _buildSheetReactionsHtml(gameKey, surface = 'info') {
       <div class="sheet-reaction-box">
         ${reactionHtml('liked')}${reactionHtml('curious')}${reactionHtml('played')}
       </div>
-      <p class="sheet-reaction-preview" hidden>미리보기에서 바꾼 상태는 이 브라우저에만 저장돼요.</p>
       <p class="sheet-reaction-error" role="status" hidden>게임 상태를 불러오지 못했어요. <button type="button">다시 불러오기</button></p>
     </div>`;
 }
@@ -1968,7 +1967,6 @@ async function initSheetLikes(gameKey) {
     const members = await window.CottageDB.getGameStatuses(gameKey);
     if (!isCurrent()) return;
     errorMessage.hidden = true;
-    root.querySelector('.sheet-reaction-preview').hidden = !window.CottageDB.isPreviewGameStatus?.();
     renderSheetReactions(root, gameKey, members, userId);
   } catch (error) {
     if (!isCurrent()) return;

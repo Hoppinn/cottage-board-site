@@ -34,10 +34,9 @@
 | `cloud-preview` | 고정 테스트 주소. `main`에 테스트 중인 변경을 얹은 상태다. `main`으로 직접 병합하지 않는다. | [고정 미리보기](https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app/) |
 | 작업 브랜치 | 변경 한 건. 최신 `origin/main`에서 시작한다. Claude Code·Codex 클라우드에서는 세션이 만든 브랜치를 쓴다. | Vercel이 브랜치마다 주소를 만들지만 공유 기준으로 쓰지 않는다 |
 
-고정 주소는 다음 계약 때문에 유지한다. 주소를 바꾸면 이 세 곳을 함께 고친다.
+고정 주소는 다음 계약 때문에 유지한다. 주소를 바꾸면 이 두 곳을 함께 고친다.
 
 - 카카오 로그인은 열린 사이트의 출처에 `/auth-callback.html`을 붙여 콜백을 만든다. 콜백 등록과 브라우저 로그인 상태가 같은 주소를 쓰도록 미리보기 로그인 검증은 고정 주소에서 시작한다.
-- `assets/js/supabase-client.js`의 `fixedGamePreview`는 이 호스트에서 게임 상태 편집을 브라우저 안에만 저장한다.
 - `api/game-status.js`와 `supabase/functions/game-status/index.js`의 허용 출처 목록에 이 주소가 있다.
 
 미리보기도 운영과 같은 Supabase(`assets/js/supabase-config.js`)를 쓴다. 미리보기에서의 저장은 운영 데이터 쓰기이고, migration은 미리보기 테스트 전에 운영 DB에 적용된다. 해당 작업은 [DB·데이터·보안](WORKFLOW_REFERENCE.md#db데이터보안)을 따른다.
