@@ -2176,10 +2176,8 @@ document.addEventListener('DOMContentLoaded', () => {
     else openGameSheet(gameKey);
   }
   const messages = {
-    saved: '요청한 게임 상태를 저장했어요.',
+    reselect: '로그인했어요. 게임 상태를 다시 선택해 주세요.',
     account: '다른 카카오 계정으로 로그인했어요. 게임 상태를 다시 선택해 주세요.',
-    play_record: '플레이 기록이 있어 해봤어요가 유지돼요.',
-    unavailable: '로그인했어요. 게임 상태를 다시 선택해 주세요.',
   };
   if (Object.hasOwn(messages, outcome.status)) showActionToast(messages[outcome.status]);
 });

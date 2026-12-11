@@ -936,7 +936,7 @@ window._cottageSess = (function () {
   function showGameStatusError(result, showMessage = window.alert, startLogin) {
     const error = typeof result === 'string' ? result : result?.error;
     if (error === 'login_required') {
-      if (!window.confirm('해봤어요가 추가되어 카카오 로그인 확인이 한 번 필요해요. 확인을 누르고 돌아오면 방금 선택한 상태가 자동으로 저장돼요.')) return;
+      if (!window.confirm('해봤어요가 추가되어 카카오 로그인 확인이 한 번 필요해요. 확인을 누르면 자동으로 돌아와요.')) return;
       if (startLogin) { startLogin(result?.intent); return; }
       let loginWindow = window;
       try {

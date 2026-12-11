@@ -42,34 +42,11 @@
       return { id: data.id ? String(data.id) : null, nickname: profile.nickname, photo: profile.profile_image_url };
     }
 
-    async function resumeGameStatus(intent, userId, verified) {
+    // 재로그인 뒤 원래 화면으로만 돌아간다. 게임 상태는 회원이 돌아간 화면에서 다시 선택한다.
+    function resumeGameStatus(intent, userId) {
       if (!intent || intent.completed) return;
-      const outcome = { completed: true, gameId: intent.gameId, surface: intent.surface, status: 'unavailable' };
-      if (String(intent.userId) !== String(userId)) {
-        outcome.status = 'account';
-      } else if (verified) {
-        const { gameId, customName, reaction, enabled } = intent;
-        try {
-          const response = await fetch('/api/game-status', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'set', userId, gameId, customName, reaction, enabled }),
-            signal: AbortSignal.timeout(16000),
-          });
-          const result = await response.json();
-          if (response.ok && !result.error) {
-            outcome.status = 'saved';
-            if (typeof BroadcastChannel === 'function') {
-              const channel = new BroadcastChannel('cottage-game-status');
-              channel.postMessage({ ...result, reason: 'reaction', userId });
-              channel.close();
-            }
-          } else if (result.error === 'play_record') {
-            outcome.status = 'play_record';
-          }
-        } catch (error) {
-          console.warn('[game status resume]', error.name);
-        }
-      }
+      const status = String(intent.userId) === String(userId) ? 'reselect' : 'account';
+      const outcome = { completed: true, gameId: intent.gameId, surface: intent.surface, status };
       sessionStorage.setItem('kakao_game_status_intent', JSON.stringify(outcome));
     }
 
@@ -138,7 +115,7 @@
           };
           localStorage.setItem('kakao_user', JSON.stringify(user));
           if (pending) {
-            try { await resumeGameStatus(JSON.parse(pending), userId, session.ok); }
+            try { resumeGameStatus(JSON.parse(pending), userId); }
             catch (error) { console.warn('[game status resume]', error.name); }
           }
         } catch (e) {
