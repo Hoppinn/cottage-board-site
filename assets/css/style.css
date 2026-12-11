@@ -47,6 +47,7 @@
   --muted:#6f5d43;
   --text-info:#505050;
   --past-meeting-bar:#aaa196;
+  --meeting-overlap:#4f8a5b;   /* 모임 막대에서 다른 참여자와 시간이 겹치는 구간 */
 
   --selected-pill-bg:#fdf0e4;
   --selected-pill-border:#d4a878;
@@ -8665,6 +8666,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
   background: var(--past-meeting-bar);
   opacity: 1;
 }
+:is(.sched-wday-card, .meeting-preview-card).is-past .sched-bar-overlap { opacity: .45; }
 .meeting-preview-card > .meeting-date-status { align-self: flex-start; }
 .meeting-preview-card > .meeting-date-status + .sched-card-bars { margin-top: 0; }
 @media (hover: hover){
@@ -10992,8 +10994,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 #meeting .meeting-day-chip .mdc-count{font-size:14px;}
 #meeting .meeting-date-status{font-size:12px;}
 #meeting .sched-bar-axis span{font-size:12px;}
-#meeting .sched-bar-name{font-size:14px;}
-#meeting .sched-bar-time-text{font-size:13px;}
 #meeting .sched-bar-intent-main{font-size:13px;}
 #meeting .sched-bar-intent-message{font-size:13px;}
 #meeting .sched-bar-intent-trait{font-size:12px;}

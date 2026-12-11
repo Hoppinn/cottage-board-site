@@ -234,15 +234,20 @@
     .dd-participant-card .dd-game-thumb { width: 24px; height: 24px; }
 
     /* ── 막대 공용 CSS (주간 카드 + 홈 미리보기) ── */
+    /* 참여자 카드: 왼쪽 열에 닉네임, 오른쪽 열에 시간과 막대(2026-12-11). 눈금은 막대 열에 맞춘다. */
+    .sched-card-bars { --sched-name-w: 76px; --sched-col-gap: 10px; }
     .sched-bar-axis {
       display: flex;
       justify-content: space-between;
       font-size: 10px;
       color: var(--muted);
-      margin: 0 2px 6px;
+      margin: 0 9px 6px calc(9px + var(--sched-name-w) + var(--sched-col-gap));
     }
     .sched-bar-item {
-      display: block;
+      display: grid;
+      grid-template-columns: var(--sched-name-w) minmax(0, 1fr);
+      column-gap: var(--sched-col-gap);
+      align-items: center;
       min-width: 0;
       margin-bottom: 8px;
       padding: 7px 8px;
@@ -257,11 +262,11 @@
     }
     .sched-bar-item:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .sched-bar-item:last-of-type { margin-bottom: 0; }
-    .sched-bar-left {
-      display: flex; align-items: center; gap: 5px;
-      min-width: 0; margin-bottom: 5px;
+    .sched-bar-left { display: contents; }
+    .sched-bar-nick-actions {
+      grid-column: 1; grid-row: 1 / span 2; align-self: center;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 2px 3px; min-width: 0;
     }
-    .sched-bar-nick-actions { display: flex; align-items: center; gap: 3px; flex: 1 1 auto; min-width: 0; }
     .sched-bar-actions { display: flex; gap: 0; margin-left: 1px; }
     .sched-bar-edit-btn,
     .sched-bar-del-btn {
@@ -278,11 +283,9 @@
     .sched-bar-del-btn:active { background: #fdecea; color: #d94f4f; }
     .sched-bar-name {
       flex: 0 1 auto; min-width: 0; max-width: 100%;
-      font-size: 11px; font-weight: 700;
+      font-size: 15px; font-weight: 800; line-height: 1.3;
       color: var(--text);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      word-break: keep-all; overflow-wrap: anywhere;
       cursor: pointer;
       text-decoration: underline dotted;
       text-underline-offset: 2px;
@@ -302,12 +305,13 @@
       flex-shrink: 0;
     }
     .sched-bar-time-text {
-      margin-left: auto; flex-shrink: 0;
-      font-size: 10.5px; font-weight: 700; color: var(--green);
+      grid-column: 2; grid-row: 1; justify-self: end; margin-bottom: 4px;
+      font-size: 13px; font-weight: 700; color: var(--green);
       white-space: nowrap;
     }
     .sched-bar-track {
-      width: 100%; height: 8px;
+      grid-column: 2; grid-row: 2;
+      width: 100%; height: 14px;
       background: #ede8e0;
       border-radius: 999px;
       position: relative;
@@ -322,6 +326,12 @@
       min-width: 3px;
     }
     .sched-bar-fill.is-mine { background: #c0843a; opacity: 0.9; }
+    /* 다른 참여자와 시간이 겹치는 구간 */
+    .sched-bar-overlap {
+      position: absolute; top: 0; bottom: 0; min-width: 3px;
+      background: var(--meeting-overlap, #4f8a5b);
+    }
+    .sched-bar-intent, .sched-bar-games { grid-column: 1 / -1; }
     .sched-bar-intent {
       display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px;
       min-width: 0; margin-top: 5px;
@@ -520,9 +530,10 @@
     @media (min-width: 720px) {
       .sched-bar-axis { font-size: 11px; }
       .sched-bar-item { padding: 8px 10px; }
-      .sched-bar-name { font-size: 12px; }
-      .sched-bar-time-text { font-size: 11.5px; }
-      .sched-bar-track { height: 9px; }
+      .sched-card-bars { --sched-name-w: 96px; }
+      .sched-bar-name { font-size: 15px; }
+      .sched-bar-time-text { font-size: 13px; }
+      .sched-bar-track { height: 14px; }
       .sched-bar-guest { font-size: 11px; }
       .sched-bar-intent { font-size: 10px; gap: 3px 7px; }
       .sched-bar-intent-main { font-size: 10.5px; }
@@ -1733,6 +1744,22 @@
       </div>`;
     }
 
+    // 이 참여자의 시간 중 다른 참여자와 겹치는 구간(겹친 구간끼리는 합친다)
+    function overlapSegments(v) {
+      const segs = dayVotes
+        .filter(o => String(o.user_id) !== String(v.user_id))
+        .map(o => [Math.max(v.time_start, o.time_start), Math.min(v.time_end, o.time_end)])
+        .filter(([s, e]) => e > s)
+        .sort((a, b) => a[0] - b[0]);
+      const merged = [];
+      for (const [s, e] of segs) {
+        const last = merged[merged.length - 1];
+        if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+        else merged.push([s, e]);
+      }
+      return merged;
+    }
+
     function barRow(v) {
       const left     = ((v.time_start - MIN_H) / range * 100).toFixed(1);
       const width    = ((v.time_end - v.time_start) / range * 100).toFixed(1);
@@ -1775,6 +1802,7 @@
         </div>
         <div class="sched-bar-track" data-date="${esc(v.vote_date)}" data-uid="${esc(v.user_id)}" style="cursor:pointer">
           <div class="sched-bar-fill${mine ? ' is-mine' : ''}" style="left:${left}%;width:${width}%"></div>
+          ${overlapSegments(v).map(([s, e]) => `<div class="sched-bar-overlap" style="left:${((s - MIN_H) / range * 100).toFixed(1)}%;width:${((e - s) / range * 100).toFixed(1)}%"></div>`).join('')}
         </div>
         ${intentLine}
         ${gamesHtml}
