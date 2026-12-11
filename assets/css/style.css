@@ -200,7 +200,7 @@ textarea{
   border:0;
   background:transparent;
   color:#444;
-  font-size:clamp(28px,7vw,34px);
+  font-size:20px;
   line-height:1;
   cursor:pointer;
 }
@@ -608,9 +608,10 @@ body.owned-page .site-header{
 .hero::before{
   content:"";
   position:absolute;
-  inset:0 0 34%;
+  /* 아래 40%는 비워 게임판과 문구 사이에 바탕색 띠가 생기게 한다 */
+  inset:0 0 40%;
   /* 세로 화면에서는 사진 좌우가 잘린다 — 왼쪽으로 옮겨 앞줄 두 사람과 게임판이 함께 보이게 한다 */
-  background:url('../images/main/photo-interior.jpg') 30% 62%/cover no-repeat;
+  background:url('../images/main/photo-interior.jpg') 30% 58%/cover no-repeat;
   -webkit-mask-image:linear-gradient(to bottom, #000 70%, transparent);
   mask-image:linear-gradient(to bottom, #000 70%, transparent);
   filter:brightness(0.88);
@@ -762,7 +763,8 @@ body.owned-page .site-header{
   font-size:clamp(13px,3.6vw,14px);
   font-weight:500;
   line-height:1.45;
-  color:rgba(255,255,255,0.85);
+  /* 감성 문구는 따뜻한 크림색으로 이용 정보 첫 줄과 구분한다 */
+  color:#e8d9c0;
 }
 
 /* 히어로 허브 입구 — 반투명 상자 하나를 4칸으로 나눔. 모바일은 아이콘 위·글자 아래, PC는 한 줄. */
@@ -809,8 +811,19 @@ body.owned-page .site-header{
   text-decoration:none;
   cursor:pointer;
 }
+/* 네 버튼은 대등하다 — 갈색 포인트는 버튼 사이 짧은 바로만 준다 */
 .hero-hub-item + .hero-hub-item{
-  border-left:1px solid rgba(61,40,16,0.15);
+  position:relative;
+}
+.hero-hub-item + .hero-hub-item::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:22%;
+  bottom:22%;
+  width:2px;
+  border-radius:2px;
+  background:#8a5a33;
 }
 .hero-hub-item:hover{
   background:rgba(232,217,192,0.6);
