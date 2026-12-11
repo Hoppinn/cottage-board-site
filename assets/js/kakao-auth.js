@@ -587,11 +587,13 @@ function _openGameAddSearchModal({ overlayId, title, inList, onAdd, onRemove, ac
     if (added && onRemove) b.title = _TOGGLE_HINT; else b.removeAttribute('title');
   };
 
+  // Mark the result at once and save in tap order; a failed save restores the previous mark.
+  let saveChain = Promise.resolve();
+  const queueSave = save => (saveChain = saveChain.then(save, save));
   const addGame = async (gameId, customName) => {
     if (inList(gameId, customName)) return;
-    const saved = await onAdd(gameId, customName);
-    if (saved === false) return;
     _setAddedState(gameId, true);
+    if (await queueSave(() => onAdd(gameId, customName)) === false) _setAddedState(gameId, false);
   };
 
   // "추가됨" 항목 재클릭 = 취소. confirm을 두지 않는 이유: 토글은 되돌리기가 대칭이라
@@ -599,9 +601,8 @@ function _openGameAddSearchModal({ overlayId, title, inList, onAdd, onRemove, ac
   // 리스트의 ✕에 confirm이 붙은 건 거기선 복구하려면 모달을 다시 열어 검색해야 하기 때문.
   const removeGame = async (gameId, customName) => {
     if (!onRemove || !inList(gameId, customName)) return;
-    const saved = await onRemove(gameId, customName);
-    if (saved === false) return;
     _setAddedState(gameId, false);
+    if (await queueSave(() => onRemove(gameId, customName)) === false) _setAddedState(gameId, true);
   };
 
   const _smart = window.matchKoreanSmart;
@@ -804,17 +805,20 @@ function _bindProfileBoardSubsheet(subBody, ctx) {
             const gameName = item.querySelector('.taste-game-name')?.textContent || '이 게임';
             if (button.classList.contains('taste-game-del')) {
               if (!confirm(`'${gameName}'을(를) 목록에서 뺄까요?`)) return;
-              button.disabled = true;
-              const saved = await savePreference(gameId, customName, reaction, false);
-              if (!saved) button.disabled = false;
+              item.style.display = 'none';
+              if (!await savePreference(gameId, customName, reaction, false)) item.style.removeProperty('display');
             } else if (button.classList.contains('mb-rule-btn')) {
               const enabled = !button.classList.contains('is-on');
               const db = window.CottageDB;
-              const save = enabled ? db.addMeetingGamePref : db.removeMeetingGamePref;
-              const result = await save(userId, 'can_explain_rules', gameId, customName);
-              if (result?.error) { window.showToast?.('룰 설명 상태를 저장하지 못했어요'); return; }
+              const save = () => (enabled ? db.addMeetingGamePref : db.removeMeetingGamePref)(userId, 'can_explain_rules', gameId, customName);
               button.classList.toggle('is-on', enabled);
               window.showToast?.(enabled ? `📖 '${gameName}' 룰 설명해줄 수 있어요로 표시했어요` : "'룰 설명' 표시를 해제했어요");
+              button._saveChain = (button._saveChain || Promise.resolve()).then(save, save);
+              const result = await button._saveChain;
+              if (result?.error) {
+                button.classList.toggle('is-on', !enabled);
+                window.showToast?.('룰 설명 상태를 저장하지 못했어요');
+              }
             }
           });
 

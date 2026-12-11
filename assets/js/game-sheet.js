@@ -1933,6 +1933,7 @@ function requireLogin(action) {
 
 const sheetReactionQueues = new Map();
 const sheetReactionQueueKey = (gameKey, userId) => JSON.stringify([gameKey, userId]);
+const playRecordReactionMessage = '플레이 기록이 있어 해봤어요가 유지돼요.';
 const sheetReactionMessages = {
   liked: ['좋아요를 취소했어요', '❤️ 좋아하는 게임에 추가됐어요'],
   curious: ['관심을 취소했어요', '👀 해보고 싶은 게임에 추가됐어요'],
@@ -2096,10 +2097,14 @@ function onSheetReaction(gameKey, reaction, active, loadedUserId, members) {
   const currentQueue = sheetReactionQueues.get(key);
   const queue = currentQueue || { gameKey, userId, nickname: user.nickname, members, intents: [] };
   const enabled = !active;
-  const updateToast = reaction !== 'played' ? showSheetReactionToast(gameKey, enabled,
-    reaction === 'liked' ? '좋아요 저장 중…' : '궁금해요 저장 중…') : null;
+  // Saving goes through a server round trip, so show the expected result now and correct it later.
+  const previous = queue.members.find(member => member.user_id === userId);
+  const current = queue.intents.reduce(applySheetReaction, { ...previous });
+  const blocked = !!applySheetReaction(current, { reaction, enabled })[reaction] !== enabled;
+  if (blocked) showActionToast(playRecordReactionMessage);
+  else showSheetReactionToast(gameKey, enabled, sheetReactionMessages[reaction][Number(enabled)]);
   sheetReactionQueues.set(key, queue);
-  queue.intents.push({ reaction, enabled, updateToast });
+  queue.intents.push({ reaction, enabled, expected: blocked ? null : enabled });
   renderQueuedSheetReactions(queue);
   if (!currentQueue) void saveSheetReactions(key, queue);
 }
@@ -2109,7 +2114,7 @@ async function saveSheetReactions(key, queue) {
   let savedReaction;
   let failure;
   while (queue.intents.length && String(window.getKakaoUser?.()?.id || '') === userId) {
-    const { reaction, enabled, updateToast } = queue.intents[0];
+    const { reaction, enabled, expected } = queue.intents[0];
     let result;
     try {
       result = await window.CottageDB.setMyGameStatus(userId, gameKey, null, reaction, enabled);
@@ -2120,15 +2125,14 @@ async function saveSheetReactions(key, queue) {
 
     queue.intents.shift();
     if (result.error) {
-      failure = result;
+      // The blocked tap already showed the play record message.
+      if (result.error !== 'play_record' || expected !== null) failure = result;
       // The Kakao callback can replay one intent. Stop before prompting for that intent.
       if (result.error === 'login_required') break;
     } else {
       queue.members = sheetMembersWithStatus(queue.members, userId, result.state);
       const saved = !!result.state?.[reaction];
-      const message = sheetReactionMessages[reaction][Number(saved)];
-      if (updateToast) updateToast(message);
-      savedReaction = updateToast ? null : { enabled: saved, message };
+      savedReaction = saved === expected ? null : { enabled: saved, message: sheetReactionMessages[reaction][Number(saved)] };
     }
     if (queue.intents.length) renderQueuedSheetReactions(queue);
   }
@@ -3760,7 +3764,7 @@ Object.assign(window, {
   onChooseReviewRecord, onEditPlayReview, onLinkCommentToPlay, onOpenCommentInput, onOpenPhotoInput, onOpenRecordReview,
   onSubmitCommentModal, onSubmitPhotoModal, onSubmitPlayModal,
   openGameRecordSheet, openGameSheet, openShelfSheet, requireLogin,
-  toggleSheetDesc, toggleSheetMechs,
+  applyGameStatusReaction: applySheetReaction, toggleSheetDesc, toggleSheetMechs,
   DEFAULT_GAME_IMAGE, GameView,
 });
 
