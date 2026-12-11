@@ -2714,8 +2714,12 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 
 .footer-link{
   color:var(--text-info);
-  text-decoration:underline;
-  text-underline-offset:2px;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.footer-link::after{
+  content:">";
+  margin-left:3px;
 }
 
 .footer-link:hover{
