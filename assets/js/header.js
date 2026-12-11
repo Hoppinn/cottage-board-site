@@ -257,9 +257,11 @@
   const homeHref  = isIndex ? '#' : root + 'index.html';
   const logoId    = isIndex ? ' id="goHomeLogo"' : '';
   const centerId  = isIndex ? ' id="goHomeTitle"' : '';
-  const recommendLink = isIndex
-    ? '<a href="#" id="openRecommendMenu">추천 게임 찾기</a>'
-    : `<a href="${root}index.html#recommend">추천 게임 찾기</a>`;
+  // 게임 찾기 첫 두 항목은 메인 추천 섹션의 두 탭을 바로 연다. 메인에서는 페이지 이동 없이
+  // index-page.js가 탭을 켜고, 다른 페이지에서는 #recommend 해시로 메인을 연다.
+  const recommendLinks = isIndex
+    ? '<a href="#" id="openRecommendMenu">입문 코스</a><a href="#" id="openRecommendFilterMenu">인원으로 찾기</a>'
+    : `<a href="${root}index.html#recommend">입문 코스</a><a href="${root}index.html#recommend=filter">인원으로 찾기</a>`;
 
   const html = `<header class="site-header">
   <a class="header-logo" href="${homeHref}"${logoId}>
@@ -271,30 +273,32 @@
     <button class="menu-toggle" id="menuToggle" type="button" aria-label="메뉴 열기">☰</button>
   </div>
   <nav class="header-menu" id="mobileMenu">
-    <div class="menu-group">
-      <button class="menu-group-header" type="button">게임 <span class="menu-group-arrow">›</span></button>
+    <div class="menu-group" data-menu-hub="game">
+      <button class="menu-group-header" type="button">게임 찾기 <span class="menu-group-arrow">›</span></button>
       <div class="menu-group-body">
-        ${recommendLink}
-        <a href="${p}game/owned-games.html">전체 게임 보기</a>
+        ${recommendLinks}
+        <a href="${p}game/owned-games.html">전체 게임</a>
         <a href="${p}game/game-location.html">게임 위치</a>
-        <a href="${p}game/game-reviews.html">플레이 기록</a>
+      </div>
+    </div>
+    <div class="menu-solo" data-menu-hub="records">
+      <a href="${p}game/game-reviews.html">플레이 기록<span class="menu-solo-verb"> 보기</span></a><span class="menu-solo-dot" aria-hidden="true">·</span><a href="${p}game/game-reviews.html?tab=input" data-menu-no-current aria-label="플레이 기록 남기기">남기기</a>
+    </div>
+    <div class="menu-group" data-menu-hub="club">
+      <button class="menu-group-header" type="button">동호회 모임 <span class="menu-group-arrow">›</span></button>
+      <div class="menu-group-body">
+        <a href="${p}club/club-schedule.html">모임 플래너</a>
+        <a href="${p}club/club-intro.html">모임원 프로필</a>
+        <a href="${p}club/club-history.html">모임 기록·사진</a>
+        <a href="${p}club/club-rules.html">참여 안내</a>
       </div>
     </div>
     <a href="${p}info/about.html" class="menu-link-home">코티지를 만든 이유</a>
-    <div class="menu-group">
-      <button class="menu-group-header" type="button">코티지 이용 <span class="menu-group-arrow">›</span></button>
+    <div class="menu-group" data-menu-hub="info">
+      <button class="menu-group-header" type="button">공간 이용 <span class="menu-group-arrow">›</span></button>
       <div class="menu-group-body">
-        <a href="${p}info/price-rules.html">가격 · 이용안내</a>
+        <a href="${p}info/price-rules.html">가격·이용 규칙</a>
         <a href="${p}info/guide.html">홈페이지 기능</a>
-        <div class="menu-group menu-group--nested">
-          <button class="menu-group-header" type="button">동호회 <span class="menu-group-arrow">›</span></button>
-          <div class="menu-group-body">
-            <a href="${p}club/club.html">동호회 홈</a>
-            <a href="${p}club/club-intro.html">모임원 프로필</a>
-            <a href="${p}club/club-schedule.html">모임 플래너</a>
-            <a href="${p}club/club-history.html">모임 기록 &amp; 사진</a>
-          </div>
-        </div>
         <a href="${p}admin/requests.html">요청하기</a>
       </div>
     </div>

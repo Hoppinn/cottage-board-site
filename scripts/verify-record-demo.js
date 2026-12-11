@@ -1944,7 +1944,7 @@ async function main() {
     testHomeIframe = false;
 
     await page.goto(route);
-    await page.getByRole('button', { name: '기록 입력', exact: true }).click();
+    await page.getByRole('button', { name: '기록 남기기', exact: true }).click();
     const inputPanel = page.locator('#prPanelInput');
     const groupInput = await checkGroupPicker(inputPanel);
     await page.locator('#prPanelRecords .pr-rec-row[data-id="802"]').waitFor({ state: 'attached' });
@@ -2032,7 +2032,7 @@ async function main() {
       const [record] = await window.CottageDB.getGamePlayRecords('검사용 모임 선택');
       return record?.group_name === '직접 입력한 모임' && record.score_note === '83 / 75';
     });
-    await page.getByRole('button', { name: '기록 입력', exact: true }).click();
+    await page.getByRole('button', { name: '기록 남기기', exact: true }).click();
     assert.ok(await groupInput.checked.isChecked());
     assert.equal(await groupInput.name.inputValue(), '');
     await groupInput.checked.uncheck();

@@ -122,6 +122,19 @@ const menuToggle =
 const mobileMenu =
   document.querySelector('#mobileMenu');
 
+// 메인 추천 섹션은 두 탭이 메뉴의 두 링크(입문 코스·인원으로 찾기)와 1:1이다.
+// 지금 켜진 탭에 해당하는 링크를 돌려주고, 다른 쪽 링크는 표시를 지운다.
+function getRecommendMenuLink(){
+  const filterOn = document.querySelector('#recTabRow [data-rec-tab="filter"].is-active');
+  const active = document.querySelector(filterOn ? '#openRecommendFilterMenu' : '#openRecommendMenu');
+  const other = document.querySelector(filterOn ? '#openRecommendMenu' : '#openRecommendFilterMenu');
+  if (other) {
+    other.classList.remove('is-current');
+    ['background','color','font-weight','border-radius'].forEach(p => other.style.removeProperty(p));
+  }
+  return active;
+}
+
 function setMenuGroupOpen(group, isOpen){
   if (!group) return;
   group.classList.toggle('is-open', isOpen);
@@ -184,7 +197,7 @@ function resetMenuGroups(){
 
   // 추천: preview 섹션이 하나라도 보이면 해제, 아니면 스크롤 기준
   const recEl = document.getElementById('recommend');
-  const recommendLink = document.querySelector('#openRecommendMenu');
+  const recommendLink = getRecommendMenuLink();
   if (recEl && recommendLink) {
     const isRecActive = !previewShown && recEl.getBoundingClientRect().top < halfH;
     recommendLink.classList.toggle('is-current', isRecActive);
@@ -218,7 +231,7 @@ function refreshMenuActive() {
   document.querySelectorAll('.header-menu a.preview-active').forEach(l => l.classList.remove('preview-active'));
 
   // recommend is-current + 인라인 스타일 초기화
-  const recommendLink = document.querySelector('#openRecommendMenu');
+  const recommendLink = getRecommendMenuLink();
   if (recommendLink) {
     recommendLink.classList.remove('is-current');
     ['background','color','font-weight','border-radius'].forEach(p => recommendLink.style.removeProperty(p));
@@ -379,6 +392,7 @@ document.querySelectorAll('.menu-group-header').forEach(btn=>{
   allLinks.forEach(link=>{
     const rawHref = link.getAttribute('href') || '';
     if(rawHref === '#' || rawHref.startsWith('#')) return;
+    if(link.hasAttribute('data-menu-no-current')) return;
     const u = new URL(link.href, location.href);
     const linkPath = normalizeMenuPath(u.pathname);
     const linkHash = u.hash;
@@ -397,6 +411,7 @@ document.querySelectorAll('.menu-group-header').forEach(btn=>{
     allLinks.forEach(link=>{
       const rawHref = link.getAttribute('href') || '';
       if(rawHref === '#' || rawHref.startsWith('#')) return;
+      if(link.hasAttribute('data-menu-no-current')) return;
       const u = new URL(link.href, location.href);
       if(u.hash) return; // hash 링크는 디렉토리 매칭 제외
       const linkDir = u.pathname.replace(/\/[^/]+$/, '/');
@@ -409,9 +424,9 @@ document.querySelectorAll('.menu-group-header').forEach(btn=>{
 
   // 메뉴에 등록되지 않은 동호회 하위 페이지도 부모 그룹은 펼친 상태로 둔다.
   // leaf 활성 상태는 실제 메뉴 링크가 정확히 매칭될 때만 부여한다.
-  if(currentPath.includes('/club/') && !document.querySelector('.menu-group--nested a.is-current')){
-    const clubGroup = document.querySelector('.menu-group--nested');
-    if(clubGroup) openMenuGroupAncestors(clubGroup.querySelector('.menu-group-header'));
+  const clubGroup = document.querySelector('.menu-group[data-menu-hub="club"]');
+  if(currentPath.includes('/club/') && clubGroup && !clubGroup.querySelector('a.is-current')){
+    openMenuGroupAncestors(clubGroup.querySelector('.menu-group-header'));
   }
 })();
 
