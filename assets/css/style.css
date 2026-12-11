@@ -608,10 +608,14 @@ body.owned-page .site-header{
 .hero::before{
   content:"";
   position:absolute;
-  /* 아래 40%는 비워 게임판과 문구 사이에 바탕색 띠가 생기게 한다 */
-  inset:0 0 40%;
+  /* 사진 크기(히어로 높이의 66%)는 유지하고 위로 12% 밀어 천장 형광등을 잘라낸다.
+     아래로 비는 자리에 문구가 올라간다. */
+  top:-12%;
+  right:0;
+  bottom:46%;
+  left:0;
   /* 세로 화면에서는 사진 좌우가 잘린다 — 왼쪽으로 옮겨 앞줄 두 사람과 게임판이 함께 보이게 한다 */
-  background:url('../images/main/photo-interior.jpg') 30% 58%/cover no-repeat;
+  background:url('../images/main/photo-interior.jpg') 30% 62%/cover no-repeat;
   -webkit-mask-image:linear-gradient(to bottom, #000 70%, transparent);
   mask-image:linear-gradient(to bottom, #000 70%, transparent);
   filter:brightness(0.88);
@@ -768,23 +772,27 @@ body.owned-page .site-header{
 }
 
 /* 히어로 허브 입구 — 반투명 상자 하나를 4칸으로 나눔. 모바일은 아이콘 위·글자 아래, PC는 한 줄. */
-/* 메뉴·버튼이 기준이다 — 문구와 버튼 상자를 한 덩어리로 아래쪽에 모으고, 사진은 그 위에 사람과 게임판이 보이게 맞춘다 */
+/* 메뉴·버튼이 기준이다 — 버튼 상자는 맨 아래, 제목·이용 정보는 한 덩어리로 사진 바로 아래에 둔다.
+   행 비율 11:4로 사진 끝과 버튼 사이 빈 곳을 나눠, 문구가 게임판 아래·버튼보다 위쪽에 놓이게 한다. */
 .hero .hero-inner{
   align-self:stretch;
 }
 .hero .hero-text{
   flex:1;
   width:100%;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:flex-end;
+  display:grid;
+  grid-template-columns:100%;
+  grid-template-rows:11fr auto auto 4fr auto;
+  justify-items:center;
 }
+.hero .hero-title{ grid-row:2; }
+.hero .hero-info{ grid-row:3; }
+.hero .hero-hub{ grid-row:5; }
 .hero-hub{
   display:flex;
   width:100%;
   max-width:360px;
-  margin:clamp(20px,4vh,32px) auto 0;
+  margin:20px auto 0;
   border:0;
   border-radius:16px;
   /* 어두운 사진 위에서 버튼이 먼저 보이도록 밝은 크림색 상자 + 그림자 */
