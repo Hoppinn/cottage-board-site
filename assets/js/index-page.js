@@ -1787,14 +1787,15 @@ window.addEventListener('cottage-auth-changed', () => {
 
 /* =========================
    # HOME HUB CHIPS
-   히어로 아래 sticky 칩 줄. 누르면 히어로 버튼과 같은 자리로 가고,
-   칩 줄이 헤더 밑에 붙은 동안 지금 보는 섹션의 허브를 채운다.
+   헤더 아래 고정 칩 줄. 히어로 버튼 상자가 헤더 밑으로 사라지면 나타나고 다시 보이면 숨는다.
+   누르면 히어로 버튼과 같은 자리로 가고, 보이는 동안 지금 보는 섹션의 허브를 채운다.
 ========================= */
 
 (function initHomeHubChips() {
   const bar = document.getElementById('homeHubChips');
   if (!bar) return;
   const chips = [...bar.querySelectorAll('[data-home-hub]')];
+  const heroHub = document.querySelector('.hero-hub');
   const targets = [
     ['game', document.getElementById('recommend')],
     ['records', document.getElementById('recent-play')],
@@ -1824,11 +1825,12 @@ window.addEventListener('cottage-auth-changed', () => {
   const update = () => {
     frame = 0;
     const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
-    const barRect = bar.getBoundingClientRect();
+    // 히어로 버튼 상자가 헤더 밑으로 완전히 들어가면 칩 줄을 내린다.
+    const shown = !heroHub || heroHub.getBoundingClientRect().bottom <= headerH;
+    bar.classList.toggle('is-shown', shown);
     let current = pinned;
-    // 칩 줄이 아직 히어로 아래에서 올라오는 중이면 아무 허브도 채우지 않는다.
-    if (!current && barRect.top <= headerH + 1) {
-      const line = barRect.bottom + 24;
+    if (!current && shown) {
+      const line = headerH + bar.offsetHeight + 24;
       for (const [key, el] of targets) {
         if (el.getBoundingClientRect().top <= line) current = key;
       }

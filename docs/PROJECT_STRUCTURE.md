@@ -353,8 +353,8 @@ assets/js/
 │                               # 히어로: H1 하나(공간 소개 + 브랜드명) · 이용 정보 두 줄 · .hero-hub 4칸
 │                               #   (게임 찾기 #openRecommendModal / 기록 남기기 #heroRecordBtn /
 │                               #    동호회 모임 #heroMeetingBtn / 공간 이용 → price-rules.html)
-│                               # 허브 칩 줄 #homeHubChips(initHomeHubChips): 히어로 바로 아래 sticky,
-│                               #   지금 보는 섹션의 허브를 is-current로 채운다. 섹션 이동은 scrollToHomeSection 하나로
+│                               # 허브 칩 줄 #homeHubChips(initHomeHubChips): 헤더 아래 고정. 히어로 버튼 상자가
+│                               #   헤더 밑으로 사라지면 is-shown으로 내려오고, 지금 보는 섹션의 허브를 is-current로 채운다. 섹션 이동은 scrollToHomeSection 하나로
 │                               #   헤더+칩 줄 높이를 뺀다(CSS scroll-margin과 같은 틈).
 ├── owned-games-page.js         # owned-games.html 전용 (게임 목록 필터·렌더)
 ├── play-records-utils.js       # 공유 유틸 (parsePhotoUrls / openLightbox / attachAc / initTagInput 등)
