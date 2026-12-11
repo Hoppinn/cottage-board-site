@@ -44,14 +44,24 @@ function reset() {
   console.log(`cloud-preview를 main으로 되돌렸습니다 · ${previous.slice(0, 8)} → ${main.slice(0, 8)}`);
 }
 
-// 작업 브랜치가 cloud-preview에만 있는 커밋을 품고 있으면 main PR에 그 커밋까지 함께 들어간다.
-function warnPreviewOnlyCommits(commit) {
-  const own = new Set(git(root, 'rev-list', `origin/main..${commit}`).split('\n').filter(Boolean));
-  const previewOnly = git(root, 'rev-list', `origin/main..origin/${preview}`).split('\n').filter(Boolean);
-  const mixed = previewOnly.filter(sha => own.has(sha));
-  if (!mixed.length) return;
-  console.warn(`⚠️ 작업 브랜치에 main에 없는 cloud-preview 커밋 ${mixed.length}개가 섞여 있습니다. main PR을 만들기 전에 origin/main 기준으로 다시 정리하세요.`);
-  console.warn(git(root, 'log', '--oneline', '--no-walk', ...mixed.slice(0, 5)));
+// 이 스크립트가 cloud-preview에 만드는 병합 커밋(`Merge … into cloud-preview`)이 작업 브랜치에 있으면
+// cloud-preview에서 출발한 것이다. 그러면 main PR에 다른 테스트 작업까지 함께 들어간다.
+// 자기 작업을 이전에 전송한 것만으로는 이 커밋이 작업 브랜치에 생기지 않는다.
+function warnPreviewBase(commit) {
+  const merges = git(root, 'log', '--merges', '--format=%h %s', `origin/main..${commit}`)
+    .split('\n').filter(line => line.endsWith(` into ${preview}`));
+  if (!merges.length) return;
+  console.warn('⚠️ 작업 브랜치가 cloud-preview에서 출발했습니다. main PR에 다른 테스트 작업이 섞이므로 origin/main 기준으로 다시 정리하세요.');
+  console.warn(merges.slice(0, 5).join('\n'));
+}
+
+// 고정 주소에서 이번 작업과 함께 보이는 다른 미반영 작업을 알린다.
+function reportOtherWork(published, commit) {
+  const others = git(root, 'log', '--no-merges', '--format=%h %s', published, '^origin/main', `^${commit}`)
+    .split('\n').filter(Boolean);
+  if (!others.length) return;
+  console.log(`고정 미리보기에 main에 없는 다른 작업 ${others.length}개가 함께 있습니다. 화면 확인 시 함께 알리세요.`);
+  console.log(others.slice(0, 10).join('\n'));
 }
 
 function publish() {
@@ -60,7 +70,7 @@ function publish() {
   }
   const commit = git(root, 'rev-parse', 'HEAD');
   const { main, previous } = fetchBranches();
-  warnPreviewOnlyCommits(commit);
+  warnPreviewBase(commit);
 
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'cottage-preview-'));
   const checkout = path.join(temp, 'site');
@@ -70,7 +80,9 @@ function publish() {
     const branchName = git(root, 'rev-parse', '--abbrev-ref', 'HEAD');
     const sources = [[main, 'main'], [commit, branchName === 'HEAD' ? commit.slice(0, 8) : branchName]];
     for (const [source, label] of sources) {
-      run(checkout, 'git', ['merge', '--no-edit', '-m', `Merge ${label} into ${preview}`, source]);
+      // 작업 커밋은 항상 병합 커밋으로 남겨 warnPreviewBase가 cloud-preview 출발을 알아보게 한다.
+      const noFf = source === commit ? ['--no-ff'] : [];
+      run(checkout, 'git', ['merge', '--no-edit', ...noFf, '-m', `Merge ${label} into ${preview}`, source]);
     }
     run(checkout, process.execPath, ['game-system/tools/check-pipeline-status.js']);
 
@@ -82,6 +94,7 @@ function publish() {
     run(checkout, 'git', ['push', 'origin', `${published}:refs/heads/${preview}`]);
     confirmRemote(published);
     console.log(`고정 미리보기 전송 완료 · ${published.slice(0, 8)}`);
+    reportOtherWork(published, commit);
     console.log(`Vercel 배포를 확인한 뒤 공유: ${previewUrl}`);
     console.log('테스트를 통과하면 이 작업 브랜치를 main PR로 반영합니다.');
   } finally {
