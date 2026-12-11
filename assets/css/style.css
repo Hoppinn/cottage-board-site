@@ -9320,6 +9320,10 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   background: radial-gradient(circle at 18px center, #fff 3.5px, transparent 4.5px), var(--green);
 }
 .pr-view-options > button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+@media (max-width: 340px) {
+  .pr-view-options { gap: 4px; }
+  .pr-view-options > button:not([hidden]) { gap: 4px; padding-inline: 3px; letter-spacing: -0.02em; }
+}
 
 /* tag input */
 .tag-input-wrap { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; background: #fff; min-height: 34px; cursor: text; box-sizing: border-box; width: 100%; }
