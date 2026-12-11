@@ -136,18 +136,14 @@
 
     const showConfirm = () => {
       t.innerHTML = `<button aria-label="알림 닫기" class="pr-toast-close-btn" type="button">✕</button><span style="font-size:13px"><b>${esc(gameName)}</b>을<br>좋아하는 게임에 추가할까요?</span><br><button class="pr-toast-action-btn">✓ 추가하기</button> <button class="pr-toast-cancel-btn" type="button">취소</button>`;
-      t.querySelector('.pr-toast-action-btn')?.addEventListener('click', async () => {
-        const button = t.querySelector('.pr-toast-action-btn');
-        if (button) button.disabled = true;
-        const result = await window.CottageDB.setMyGameStatus(userId, gameId, null, 'liked', true);
-        if (result.error) {
-          window.CottageDB.showGameStatusError(result, showToast);
-          if (button) button.disabled = false;
-          return;
-        }
+      t.querySelector('.pr-toast-action-btn')?.addEventListener('click', () => {
+        // Confirm at once; a failed save replaces this message with the error.
         t.classList.remove('has-action');
         t.textContent = '❤️ 좋아하는 게임에 추가됐어요!';
         setTimeout(resolve, 2000);
+        void window.CottageDB.setMyGameStatus(userId, gameId, null, 'liked', true).then(result => {
+          if (result.error) window.CottageDB.showGameStatusError(result, showToast);
+        });
       });
       t.querySelector('.pr-toast-cancel-btn')?.addEventListener('click', resolve);
       t.querySelector('.pr-toast-close-btn')?.addEventListener('click', resolve);
@@ -1482,7 +1478,7 @@ const toggle = hd?.querySelector('.pr-session-toggle');
         if (!isOpen) {
           more.classList.add('is-open');
           const gameId = more.querySelector('.pr-rec-like-action')?.dataset.gameId;
-          if (gameId) void loadRecordMenuStatus(more, gameId);
+          if (gameId && !more._pendingSaves) void loadRecordMenuStatus(more, gameId);
           // 위치 계산 + 스크롤 추종은 공용(play-records-utils.js trackMoreMenu)
           window.trackMoreMenu?.(btn, more.querySelector('.pr-rec-more-menu'));
         }
@@ -2071,7 +2067,8 @@ async function loadRecordMenuStatus(more, gameId) {
   try {
     const state = await window.CottageDB.getMyGameStatus(gameId, userId);
     if (more.isConnected && request === more._reactionRequest) {
-      setRecordMenuStatus(more, state);
+      more._status = state || {};
+      setRecordMenuStatus(more, more._status);
       more.dataset.reactionUser = String(userId);
     }
   } catch (error) { console.error('[record menu game status]', error); }
@@ -2082,28 +2079,35 @@ function onPrMenuReaction(btn, reaction) {
   const more = btn.closest('.pr-rec-more');
   if (!gameId || !more || !window.CottageDB) return;
   requireLogin(async () => {
-    const user = window.getKakaoUser?.();
-    if (!user?.id || more._savingReaction) return;
-    more._savingReaction = true;
-    const buttons = more.querySelectorAll('.pr-rec-like-action, .pr-rec-curious-action');
-    buttons.forEach(button => { button.disabled = true; });
-    try {
-      if (more.dataset.reactionUser !== String(user.id)) await loadRecordMenuStatus(more, gameId);
-      if (more.dataset.reactionUser !== String(user.id)) {
-        window.CottageDB.showGameStatusError('unavailable');
-        return;
-      }
-      const result = await window.CottageDB.setMyGameStatus(user.id, gameId, null, reaction, btn.dataset.active !== 'true');
-      if (result.error) {
-        window.CottageDB.showGameStatusError({
-          ...result, intent: result.intent && { ...result.intent, surface: 'record' },
-        });
-        return;
-      }
+    const userId = String(window.getKakaoUser?.()?.id || '');
+    if (!userId) return;
+    if (more.dataset.reactionUser !== userId) await loadRecordMenuStatus(more, gameId);
+    if (more.dataset.reactionUser !== userId) {
+      window.CottageDB.showGameStatusError('unavailable');
+      return;
+    }
+    // Show the tap at once and let the server catch up in tap order.
+    const enabled = btn.dataset.active !== 'true';
+    const next = window.applyGameStatusReaction(more._status, { reaction, enabled });
+    if (!!next[reaction] !== enabled) {
+      window.CottageDB.showGameStatusError('play_record');
+      return;
+    }
+    more._status = next;
+    setRecordMenuStatus(more, next);
+    more._pendingSaves = (more._pendingSaves || 0) + 1;
+    const save = () => window.CottageDB.setMyGameStatus(userId, gameId, null, reaction, enabled);
+    more._saveChain = (more._saveChain || Promise.resolve()).then(save, save);
+    const result = await more._saveChain;
+    more._pendingSaves -= 1;
+    if (result.error) {
+      window.CottageDB.showGameStatusError({
+        ...result, intent: result.intent && { ...result.intent, surface: 'record' },
+      });
+      if (!more._pendingSaves) void loadRecordMenuStatus(more, gameId);
+    } else if (!more._pendingSaves) {
+      more._status = result.state;
       setRecordMenuStatus(more, result.state);
-    } finally {
-      more._savingReaction = false;
-      buttons.forEach(button => { button.disabled = false; });
     }
   });
 }
@@ -2114,6 +2118,6 @@ function onPrMenuCurious(btn) { onPrMenuReaction(btn, 'curious'); }
 window.addEventListener('cottage-game-status-changed', () => {
   for (const menu of document.querySelectorAll('.pr-rec-more.is-open')) {
     const gameId = menu.querySelector('.pr-rec-like-action')?.dataset.gameId;
-    if (gameId && !menu._savingReaction) void loadRecordMenuStatus(menu, gameId);
+    if (gameId && !menu._pendingSaves) void loadRecordMenuStatus(menu, gameId);
   }
 });

@@ -3764,7 +3764,7 @@ Object.assign(window, {
   onChooseReviewRecord, onEditPlayReview, onLinkCommentToPlay, onOpenCommentInput, onOpenPhotoInput, onOpenRecordReview,
   onSubmitCommentModal, onSubmitPhotoModal, onSubmitPlayModal,
   openGameRecordSheet, openGameSheet, openShelfSheet, requireLogin,
-  toggleSheetDesc, toggleSheetMechs,
+  applyGameStatusReaction: applySheetReaction, toggleSheetDesc, toggleSheetMechs,
   DEFAULT_GAME_IMAGE, GameView,
 });
 
