@@ -1595,21 +1595,30 @@ window._cottageSess = (function () {
       const accumulated = skipAnalyticsForUser ? 0 : _popAccumulatedSecs(userId);
       const { data, error: selectError } = await db.from('profiles').select('visit_count, total_minutes, today_seconds, today_date, real_name, is_banned, nickname, photo_url').eq('user_id', userId).maybeSingle();
       _isBanned = !!data?.is_banned;
+      // 신규 판정은 조회 결과가 아니라 이번 요청이 행을 실제로 만들었는지로 한다. 기존 회원의 조회가
+      // 오류 없이 빈 결과로 돌아온 날마다 signup_complete가 다시 쌓였다(2026-08·12, 4명 7건).
+      let isNewUser = false;
+      if (!selectError && !data) {
+        const { data: inserted, error: insertError } = await db.from('profiles').upsert({
+          user_id: userId, nickname, real_name: realName || null,
+          last_seen_at: new Date().toISOString(), first_source: _sessionReferrer || null,
+        }, { onConflict: 'user_id', ignoreDuplicates: true }).select('user_id');
+        if (insertError) console.error('[upsertProfile] insert', insertError);
+        isNewUser = !insertError && inserted?.length > 0;
+      }
       // 이미 저장된 닉네임은 절대 덮지 않는다. 이 함수는 접속 기록용이고, 넘어오는 nickname은
       // 그 기기의 localStorage 값이라 다른 기기에서 바꾼 새 닉네임보다 오래됐을 수 있다.
-      // 닉네임 변경은 updateNickname만 한다. 조회 실패 시엔 판단 근거가 없으므로 닉네임을 싣지 않는다.
-      const nickToSave = data?.nickname || nickname;
-      const isNewUser = !selectError && !data;
+      // 닉네임 변경은 updateNickname만 한다. 저장된 값을 읽지 못한 기존 회원도 판단 근거가 없으므로
+      // 닉네임·본명을 싣지 않는다.
+      const profileKnown = !selectError && (!!data || isNewUser);
       // 숫자 카운터(total_minutes/today_seconds/visit_count)는 여기서 쓰지 않는다 —
       // 아래 원자적 증가 RPC가 담당한다(012, #22). upsert에 계산값을 실으면
       // select → 계산 → write가 되어 탭이 겹칠 때 증가분이 사라진다.
       const { error: upsertError } = await db.from('profiles').upsert({
         user_id: userId,
-        ...(selectError ? {} : { nickname: nickToSave }),
-        real_name: data?.real_name || realName || null,
+        ...(profileKnown ? { nickname: data?.nickname || nickname, real_name: data?.real_name || realName || null } : {}),
         last_seen_at: new Date().toISOString(),
         ...(data?.photo_url ? { photo_url: data.photo_url } : {}),
-        ...(isNewUser ? { first_source: _sessionReferrer || null } : {}),
       }, { onConflict: 'user_id' });
       if (upsertError) console.error('[upsertProfile]', upsertError);
       if (!upsertError && isNewUser) trackEvent('signup_complete');
@@ -2143,7 +2152,14 @@ window._cottageSess = (function () {
       }
       // 신규 회원가입: new_intro와 동일한 묶음 알림 패턴. page_events엔 닉네임이 없어 profiles에서 별도 조회.
       {
-        const allNewMembers = newMemberRes.data || [];
+        // 같은 회원의 signup_complete가 여러 건이면 가장 최근 1건만 쓴다(중복 가입 기록 방어).
+        const _seenMembers = new Set();
+        const allNewMembers = (newMemberRes.data || []).filter(r => {
+          const uid = String(r.user_id);
+          if (_seenMembers.has(uid)) return false;
+          _seenMembers.add(uid);
+          return true;
+        });
         if (allNewMembers.length > 0) {
           const memberIds = [...new Set(allNewMembers.map(r => r.user_id))];
           const { data: nickRows, error: nickErr } = await db.from('profiles')
