@@ -770,9 +770,10 @@ async function verifyRecommendationSheets(context) {
   const page = await context.newPage();
   page.setDefaultTimeout(7000);
   const waitForAlignedRecommendation = () => page.waitForFunction(() => {
-    const header = document.querySelector('.site-header');
+    // 추천 섹션은 헤더 밑에 붙은 메인 허브 칩 줄 바로 아래에서 시작한다.
+    const chips = document.querySelector('#homeHubChips');
     const section = document.querySelector('#recommend');
-    return Math.abs(section.getBoundingClientRect().top - header.getBoundingClientRect().bottom) < 2;
+    return Math.abs(section.getBoundingClientRect().top - chips.getBoundingClientRect().bottom) < 2;
   }, undefined, { timeout: 3000 });
   const home = route + '?view=home';
   await page.goto(home);
@@ -810,7 +811,7 @@ async function verifyRecommendationSheets(context) {
   };
 
   const banner = page.locator('#recommend .recommend-header');
-  await banner.getByRole('heading', { name: '추천 게임 찾기' }).waitFor();
+  await banner.getByRole('heading', { name: '게임 찾기' }).waitFor();
   assert.equal(await banner.locator('a[href*="owned-games"]').count(), 0);
 
   // 추천 본문 높이는 현재 탭 본문만 따른다 — 숨은 탭 때문에 아래 여백이 생기지 않는다.
