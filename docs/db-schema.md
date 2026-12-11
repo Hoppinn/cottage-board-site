@@ -35,7 +35,7 @@
 | 027 `meeting_votes.game_style_custom` | ✅ **운영 DB 반영 + 검증 (2026-08-30)** — 적용 확인 `total_rows=76`. `game_style` 허용 코드는 `party\|strategy\|any\|other`, `other`일 때만 공백 제외 1~30자의 `game_style_custom`을 요구한다. 격리된 2099년 테스트 행으로 `other + 협력게임` 저장·되읽기, 기존 인자 호출의 판 의도 보존, 빈 기타 문구 DB 거부를 확인한 뒤 테스트 행 삭제·0행 재확인(`scripts/verify-meeting-play-intent.js --live`). |
 | 028 프로필 보드 IA 데이터 | ✅ **운영 DB 반영 + 검증 (2026-08-31)** — `profile_hardest_games`(사용자별 순서 1~2), 원자 교체 RPC, `meeting_votes.play_traits`의 `hard_game_learning_ok` 확장을 포함한다. |
 | 029 프로필 선호 웨이트 코드 | ✅ **운영 DB 적용 확인 (2026-08-31)** — `profiles.preferred_game_depths TEXT[]`는 신규 선호 웨이트 `weight_intro\|weight_light\|weight_heavy\|weight_hardcore`와 기존 legacy `light\|medium\|deep`를 함께 허용한다. 기존 legacy 값은 자동 변환하지 않는다. 적용 SQL의 `invalid_depth_rows = 0`을 확인했다. |
-| 038 `meeting_votes.time_valid` 종료 시각 상한 | 운영 적용 대기. 격리 PostgreSQL에서 기존 행 보존, 19시~24시와 27시 종료 허용, 범위·시간 순서 위반 거부를 확인했다. |
+| 038 `meeting_votes.time_valid` 종료 시각 상한 | ✅ **운영 DB 반영 + 검증 (2026-12-11)** — 종료 상한 27시를 확인했고, 적용 전의 신청 157건은 내용까지 일치했다. 운영 제약을 복제한 임시 테이블에서 19시~24시와 27시 종료를 허용하고, 27시 초과와 시작·종료 시각이 같은 경우를 거부했다. |
 
 ### ⚙️ PostgREST `max-rows` = 50000 (2026-07-18 변경, 마이그레이션 아님)
 
