@@ -947,7 +947,11 @@ async function verifyRecommendationSheets(context) {
     heading.getBoundingClientRect().top > document.querySelector('#recommendFilter').getBoundingClientRect().bottom));
   assert.equal((await playerPicker.innerText()).trim(), '인원 ▾');
   assert.ok(!(await page.locator('#gameScroll').isVisible()));
-  const reservedHeight = (await results.boundingBox()).height;
+  // 인원 선택 전 결과 영역은 안내 문구만큼만 차지한다 — 카드용 빈 공간을 미리 두지 않는다.
+  assert.ok(await results.evaluate(area => {
+    const start = area.querySelector('#recommendStart');
+    return Math.abs(area.getBoundingClientRect().bottom - start.getBoundingClientRect().bottom) < 2;
+  }));
   assert.equal(await playerPicker.getAttribute('aria-expanded'), 'false');
   assert.ok(!(await twoPlayers.isVisible()));
   const difficulty = page.locator('[data-toggle-filter="level"]');
@@ -993,7 +997,6 @@ async function verifyRecommendationSheets(context) {
   assert.match(await resultsTitle.innerText(), /^2인 추천 게임\s*·\s*\d+개\s+헤비·하드코어 제외$/);
   assert.equal((await playerPicker.innerText()).trim(), '인원 ▾\n2인');
   assert.deepEqual(await filterPositions(), initialFilterPositions);
-  assert.ok(Math.abs((await results.boundingBox()).height - reservedHeight) <= 24);
   const cards = page.locator('#gameScroll .game-card');
   const documentTop = locator => locator.evaluate(el => el.getBoundingClientRect().top + window.scrollY);
   const cardTop = await documentTop(cards.first());

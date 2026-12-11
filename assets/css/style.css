@@ -1801,10 +1801,6 @@ body.recommend-page main{
 }
 #recTabFilter .recommend-results{
   display:flow-root;
-  min-block-size:320px;
-}
-@media(min-width:720px){
-  #recTabFilter .recommend-results{ min-block-size:420px; }
 }
 #recTabFilter .recommend-start,
 #recTabFilter .recommend-results-title{
@@ -8526,7 +8522,7 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 }
 .recent-play-body::-webkit-scrollbar{display:none;}
 .recent-play-body > .rp-empty,.recent-play-body > .rp-rich-card{flex:0 0 100%;min-width:0;box-sizing:border-box;}
-.recent-play-body > .rp-rich-card{scroll-snap-align:start;overflow-wrap:anywhere;}
+.recent-play-body > .rp-rich-card{scroll-snap-align:start;scroll-snap-stop:always;overflow-wrap:anywhere;}
 .rp-carousel-arrow{
   display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;
   border:1px solid var(--border);border-radius:50%;background:var(--bg);

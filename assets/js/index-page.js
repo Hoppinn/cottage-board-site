@@ -1535,15 +1535,36 @@ const refreshRecentPlayNavigation = (() => {
     if (body.scrollTop) body.scrollTop = 0;
   }
 
+  // 한 번 밀면 바로 옆 카드까지만 넘긴다 — 세게 밀어 관성이 이어져도 그 카드에서 멈춘다.
+  let swipeFrom = null;
+  function cardStep() {
+    const [first, second] = body.children;
+    return second ? second.offsetLeft - first.offsetLeft : 0;
+  }
+  function limitSwipe() {
+    const step = cardStep();
+    if (swipeFrom === null || !step) return;
+    const target = Math.min(Math.max(body.scrollLeft, (swipeFrom - 1) * step), (swipeFrom + 1) * step);
+    if (Math.abs(target - body.scrollLeft) < 1) return;
+    body.style.overflowX = 'hidden';
+    body.scrollLeft = target;
+    requestAnimationFrame(() => { body.style.overflowX = ''; });
+  }
+  body.addEventListener('touchstart', () => {
+    const step = cardStep();
+    swipeFrom = step ? Math.round(body.scrollLeft / step) : null;
+  }, { passive: true });
+
   function updateNavigation() {
+    limitSwipe();
     prev.disabled = body.scrollLeft <= 1;
     next.disabled = body.scrollWidth - body.clientWidth - body.scrollLeft <= 1;
     fitHeight();
   }
 
   function moveCard(direction) {
-    const [first, second] = body.children;
-    const step = second ? second.offsetLeft - first.offsetLeft : 0;
+    swipeFrom = null;
+    const step = cardStep();
     if (!step) return;
     const target = Math.round(body.scrollLeft / step) + direction;
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -1556,6 +1577,7 @@ const refreshRecentPlayNavigation = (() => {
   new ResizeObserver(updateNavigation).observe(body);
 
   return recordId => {
+    swipeFrom = null;
     controls.hidden = body.children.length < 2;
     cardResize.disconnect();
     for (const card of body.children) cardResize.observe(card);
