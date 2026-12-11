@@ -89,31 +89,6 @@
 
 
   <main>
-    <!-- =========================
-         # HOME V2 (재설계 0단계 · ?home=v2 미리보기 전용)
-         template이라 기본 홈에서는 그려지지도 검색되지도 않는다.
-    ========================== -->
-    <template id="home2Tpl">
-      <section class="home2-hero" aria-labelledby="home2Title">
-        <div class="home2-hero-media" role="img" aria-label="코티지보드 실내에서 보드게임을 즐기는 사람들"></div>
-        <div class="home2-hero-text">
-          <p class="home2-hero-brand">코티지보드</p>
-          <h1 id="home2Title">함께 빠져들고 싶은,<br>보드게임 공간</h1>
-        </div>
-      </section>
-      <ul class="home2-facts" aria-label="코티지보드 이용 정보">
-        <li><strong>24시간</strong><span>매일 운영</span></li>
-        <li><strong>7,000원</strong><span>시간 무제한</span></li>
-        <li><strong>700여 종</strong><span>보드게임</span></li>
-      </ul>
-    </template>
-    <script>
-      (function () {
-        if (!document.documentElement.classList.contains('home-v2')) return;
-        var tpl = document.getElementById('home2Tpl');
-        tpl.parentNode.insertBefore(tpl.content.cloneNode(true), tpl);
-      })();
-    </script>
 
 
 
@@ -156,6 +131,29 @@
            <p class="hero-visitor-count" id="heroPlayCount"></p> -->
 
     </section>
+    <!-- =========================
+         # HOME V2 (재설계 · ?home=v2 미리보기 전용)
+         기존 히어로(외관 사진·제목·버튼)는 그대로 쓰고, 아래에 이용 정보 3칸을 더한다.
+         template이라 기본 홈에서는 그려지지도 검색되지도 않는다.
+    ========================== -->
+    <template id="home2FactsTpl">
+      <ul class="home2-facts" aria-label="코티지보드 이용 정보">
+        <li><strong>24시간</strong><span>매일 운영</span></li>
+        <li><strong>7,000원</strong><span>시간 무제한</span></li>
+        <li><strong>700여 종</strong><span>보드게임</span></li>
+      </ul>
+    </template>
+    <script>
+      (function () {
+        if (!document.documentElement.classList.contains('home-v2')) return;
+        var tpl = document.getElementById('home2FactsTpl');
+        tpl.parentNode.insertBefore(tpl.content.cloneNode(true), tpl);
+        // 모임 버튼을 추천·기록 버튼과 한 줄로 옮긴다(같은 요소라 클릭 동작·추적은 그대로).
+        var row = document.querySelector('.hero .buttons');
+        var meeting = document.getElementById('heroMeetingBtn');
+        if (row && meeting) { meeting.className = 'btn secondary-btn'; row.appendChild(meeting); }
+      })();
+    </script>
 
 
 
