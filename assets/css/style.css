@@ -810,7 +810,7 @@ body.owned-page .site-header{
   flex-direction:column;
   align-items:center;
   gap:4px;
-  padding:11px 0 10px;
+  padding:11px 2px 10px;
   border:0;
   background:none;
   color:#3d2810;
@@ -835,15 +835,34 @@ body.owned-page .site-header{
   width:1px;
   background:#8a5a33;
 }
-/* 누를 수 있는 입구임을 알리는 › — 글자 바로 뒤에 붙인다. 360px 화면에서도 한 칸에 들어가도록 자간을 살짝 좁힌다. */
-.hero-hub-label{
-  letter-spacing:-0.4px;
+/* 누를 수 있는 입구임을 알리는 ›. 모바일(아이콘 위·글자 아래)은 아이콘 옆에 붙여 글자 줄을 짧게 두고,
+   PC(아이콘·글자 한 줄)는 아이콘과 글자 사이에 끼지 않게 글자 뒤에 붙인다. */
+.hero-hub-icon{
+  position:relative;
+}
+/* 아이콘은 칸 가운데에 두고 ›만 오른쪽에 띄운다 */
+.hero-hub-icon::after{
+  content:"›";
+  position:absolute;
+  left:100%;
+  top:50%;
+  margin-left:3px;
+  transform:translateY(-50%);
+  color:#8a5a33;
+  font-size:14px;
+  font-weight:700;
 }
 .hero-hub-label::after{
   content:"›";
-  margin-left:1px;
+  margin-left:3px;
   color:#8a5a33;
   font-weight:700;
+}
+@media(max-width:719px){
+  .hero-hub-label::after{ content:none; }
+}
+@media(min-width:720px){
+  .hero-hub-icon::after{ content:none; }
 }
 .hero-hub-item:hover{
   background:rgba(232,217,192,0.6);
