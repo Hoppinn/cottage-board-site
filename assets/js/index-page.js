@@ -287,6 +287,20 @@ if (_recommendStackState?.frame === 'child' && _recommendStackState.kind === 're
 }
 
 
+// 메인 섹션을 헤더와 허브 칩 줄 바로 아래에 맞추는 스크롤 위치 — 허브 칩·경로 진입이 같이 쓴다.
+// 틈은 CSS scroll-margin과 같게 둔다: 추천 섹션은 칩 줄에 붙이고, 카드형 섹션은 8px 띄운다.
+function homeSectionScrollTop(section){
+  const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
+  const chips = document.getElementById('homeHubChips');
+  const chipsBottom = headerH + (chips?.offsetHeight || 0);
+  const gap = section.id === 'recommend' ? 0 : 8;
+  return section.getBoundingClientRect().top + window.scrollY - chipsBottom - gap;
+}
+
+function scrollToHomeSection(section, behavior = 'smooth'){
+  if (section) window.scrollTo({ top: homeSectionScrollTop(section), behavior });
+}
+
 const openRecommendModalButton =
   document.querySelector('#openRecommendModal');
 
@@ -421,7 +435,7 @@ if(recTabRow){
   for (const area of [recTabRow, coursePickerRow, recommendFilter]) arrowLayout.observe(area);
 }
 
-// 히어로 버튼·헤더메뉴·QR 진입이 공유하는 진입 함수 — 항상 지정한 탭을 켜고 섹션을 연다.
+// 허브 칩·헤더메뉴·QR 진입이 공유하는 진입 함수 — 항상 지정한 탭을 켜고 섹션을 연다.
 function openRecommendSectionOnTab(tabName, behavior = 'smooth'){
   cancelRecommendTabSlide?.();
   switchRecTab(tabName);
@@ -974,18 +988,7 @@ function showRecommendResults(){
 
   if(recommendSection){
     recommendSection.classList.remove('is-hidden');
-
-    const header =
-      document.querySelector('.site-header');
-
-    const headerHeight =
-      header ? header.offsetHeight : 0;
-
-    window.scrollTo({
-      top:
-        recommendSection.offsetTop - headerHeight + 12,
-      behavior:'smooth'
-    });
+    scrollToHomeSection(recommendSection);
   }
 }
 
@@ -1259,21 +1262,7 @@ const recommendTitle =
 
 if (recommendTitle && recommendSection) {
 
-  recommendTitle.addEventListener("click", () => {
-
-    const header =
-      document.querySelector(".site-header");
-
-    const headerHeight =
-      header ? header.offsetHeight : 0;
-
-    window.scrollTo({
-      top:
-        recommendSection.offsetTop - headerHeight + 12,
-      behavior: "smooth"
-    });
-
-  });
+  recommendTitle.addEventListener("click", () => scrollToHomeSection(recommendSection));
 
 }
 
@@ -1338,11 +1327,7 @@ if (recommendSection && (location.hash === '#recommend' || recommendHash.has('re
   if (!btn) return;
   btn.addEventListener('click', () => {
     window.CottageDB?.trackEvent('home_record_main_click');
-    const section = document.getElementById('recent-play');
-    if (!section) return;
-    const header = document.querySelector('.site-header');
-    const headerH = header ? header.offsetHeight : 0;
-    window.scrollTo({ top: section.offsetTop - headerH - 8, behavior: 'smooth' });
+    scrollToHomeSection(document.getElementById('recent-play'));
   });
 })();
 
@@ -1608,12 +1593,10 @@ const refreshRecentPlayNavigation = (() => {
 const recentPlayReady = initRecentPlay();
 
 // 다른 페이지 경로 표시의 「플레이 기록」(index.html#recent-play)으로 들어오면 기록이 채워진 뒤
-// 히어로 버튼과 같은 위치(헤더 바로 아래)로 맞춘다.
+// 허브 칩과 같은 위치(헤더·칩 줄 바로 아래)로 맞춘다.
 if (location.hash === '#recent-play') {
   Promise.allSettled([recentPlayReady, document.fonts?.ready]).then(() => {
-    const section = document.getElementById('recent-play');
-    const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
-    if (section) window.scrollTo({ top: section.offsetTop - headerH - 8, behavior: 'instant' });
+    scrollToHomeSection(document.getElementById('recent-play'), 'instant');
   });
 }
 // 기록 추가/수정/삭제 후 재조회 — 같은 창에서 직접 호출된 경우(window 이벤트)와
@@ -1797,12 +1780,70 @@ window.addEventListener('cottage-auth-changed', () => {
   if (!btn) return;
   btn.addEventListener('click', () => {
     window.CottageDB?.trackEvent('home_meeting_main_click');
-    const section = document.getElementById('meeting');
-    if (!section) return;
-    const header = document.querySelector('.site-header');
-    const headerH = header ? header.offsetHeight : 0;
-    window.scrollTo({ top: section.offsetTop - headerH - 8, behavior: 'smooth' });
+    scrollToHomeSection(document.getElementById('meeting'));
   });
+})();
+
+
+/* =========================
+   # HOME HUB CHIPS
+   히어로 바로 아래 칩 줄. 첫 화면에서는 입구 버튼이고, 스크롤하면 헤더 밑에 붙어(is-stuck)
+   지금 보는 섹션의 허브를 채운다. 게임 찾기·플레이 기록·동호회 모임 칩은 예전 히어로 버튼 id
+   (#openRecommendModal·#heroRecordBtn·#heroMeetingBtn)를 그대로 써서 위 진입 함수와 클릭 이벤트를 공유한다.
+========================= */
+
+(function initHomeHubChips() {
+  const bar = document.getElementById('homeHubChips');
+  if (!bar) return;
+  const chips = [...bar.querySelectorAll('[data-home-hub]')];
+  const targets = [
+    ['game', document.getElementById('recommend')],
+    ['records', document.getElementById('recent-play')],
+    ['club', document.getElementById('meeting')],
+  ].filter(([, el]) => el);
+
+  // 칩으로 이동한 직후에는 페이지 끝이라 섹션이 기준선까지 못 올라와도 누른 허브를 채운다.
+  // 사용자가 직접 스크롤을 시작하면 다시 위치로 판단한다.
+  let pinned = '';
+  const unpin = () => { if (pinned) { pinned = ''; schedule(); } };
+  for (const type of ['wheel', 'pointerdown', 'keydown']) window.addEventListener(type, unpin, { passive: true });
+
+  bar.addEventListener('click', (event) => {
+    const hub = event.target.closest('[data-home-hub]')?.dataset.homeHub;
+    if (hub && hub !== 'info') { pinned = hub; schedule(); }
+  });
+
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
+    // 칩 줄이 헤더 밑에 붙은 동안만 현재 허브를 채운다. 첫 화면에서는 입구 버튼으로만 보인다.
+    const stuck = bar.getBoundingClientRect().top <= headerH + 1;
+    bar.classList.toggle('is-stuck', stuck);
+    let current = stuck ? pinned : '';
+    if (!current && stuck) {
+      const line = headerH + bar.offsetHeight + 24;
+      for (const [key, el] of targets) {
+        if (el.getBoundingClientRect().top <= line) current = key;
+      }
+      // 마지막 섹션이 짧아 기준선까지 못 올라와도 페이지 끝에서는 그 섹션을 채운다.
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const last = targets[targets.length - 1];
+      if (atEnd && last && last[1].getBoundingClientRect().top < window.innerHeight) current = last[0];
+    }
+    for (const chip of chips) {
+      const on = chip.dataset.homeHub === current;
+      chip.classList.toggle('is-current', on);
+      if (on) chip.setAttribute('aria-current', 'location');
+      else chip.removeAttribute('aria-current');
+    }
+  };
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  // 추천 섹션이 열리고 닫히면 문서 길이가 바뀐다.
+  new ResizeObserver(schedule).observe(document.body);
+  update();
 })();
 
 

@@ -871,7 +871,7 @@ function _bindMeetingSubsheet(subBody, ctx) {
             const previewLink = document.createElement('a');
             previewLink.className = 'meeting-board-page-link';
             previewLink.href = '/?focus=meeting';
-            previewLink.textContent = '코티지 모임 미리보기 페이지 >';
+            previewLink.textContent = '동호회 모임 미리보기 페이지 >';
             subBody.appendChild(previewLink);
           }
 
