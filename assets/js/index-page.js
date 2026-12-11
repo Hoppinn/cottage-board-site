@@ -291,9 +291,10 @@ if (_recommendStackState?.frame === 'child' && _recommendStackState.kind === 're
 // 틈은 CSS scroll-margin과 같게 둔다: 추천 섹션은 칩 줄에 붙이고, 카드형 섹션은 8px 띄운다.
 function homeSectionScrollTop(section){
   const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
-  const chipsH = document.getElementById('homeHubChips')?.offsetHeight || 0;
+  const chips = document.getElementById('homeHubChips');
+  const chipsBottom = headerH + (chips?.offsetHeight || 0);
   const gap = section.id === 'recommend' ? 0 : 8;
-  return section.getBoundingClientRect().top + window.scrollY - headerH - chipsH - gap;
+  return section.getBoundingClientRect().top + window.scrollY - chipsBottom - gap;
 }
 
 function scrollToHomeSection(section, behavior = 'smooth'){
