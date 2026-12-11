@@ -246,7 +246,7 @@ Vercel 대신 PC 브라우저로 `cloud-preview`를 보려면 Git과 Node.js 20 
 
 ### 헤더 메뉴 구조 (assets/js/header.js)
 
-메인 허브 순서(게임 찾기 → 플레이 기록 → 동호회 모임 → 공간 이용)를 메뉴·히어로 버튼·홈 허브 칩 줄·경로 표시가 같이 쓴다. 홈 섹션 제목도 허브 이름(게임 찾기·동호회 모임)을 쓴다.
+메인 허브 순서(게임 찾기 → 플레이 기록 → 동호회 모임 → 공간 이용)를 메뉴·홈 허브 칩 줄(첫 화면 입구 버튼 겸 고정 줄)·경로 표시가 같이 쓴다. 홈 섹션 제목도 허브 이름(게임 찾기·동호회 모임)을 쓴다.
 
 ```
 게임 찾기                     ← 펼침 그룹
@@ -350,12 +350,12 @@ assets/js/
 │                               #   인라인 recommendFilter에서 인원·난이도·게임방식 조건을 제공한다.
 │                               # index.html#recommend는 히어로 통계와 별도로
 │                               # 입문 코스를 열고 헤더·허브 칩 줄 아래로 이동한다. #recent-play도 기록이 채워진 뒤 맞춘다.
-│                               # 히어로: H1 하나(공간 소개 + 브랜드명) · 이용 정보 두 줄 · .hero-hub 4칸
-│                               #   (게임 찾기 #openRecommendModal / 기록 남기기 #heroRecordBtn /
-│                               #    동호회 모임 #heroMeetingBtn / 공간 이용 → price-rules.html)
-│                               # 허브 칩 줄 #homeHubChips(initHomeHubChips): 헤더 아래 고정. 히어로 버튼 상자가
-│                               #   헤더 밑으로 사라지면 is-shown으로 내려오고, 지금 보는 섹션의 허브를 is-current로 채운다. 섹션 이동은 scrollToHomeSection 하나로
-│                               #   헤더+칩 줄 높이를 뺀다(CSS scroll-margin과 같은 틈).
+│                               # 히어로: H1 하나(공간 소개 + 브랜드명) · 이용 정보 두 줄. 입구 버튼은 히어로 밖 칩 줄이 맡는다.
+│                               # 허브 칩 줄 #homeHubChips(initHomeHubChips): 첫 화면 맨 아래(히어로 높이가 칩 줄 높이만큼 짧다)의
+│                               #   입구 버튼이고, 스크롤하면 헤더 밑에 붙어(is-stuck) 지금 보는 섹션의 허브를 is-current로 채운다.
+│                               #   칩 id는 예전 히어로 버튼 것(게임 찾기 #openRecommendModal / 플레이 기록 #heroRecordBtn /
+│                               #   동호회 모임 #heroMeetingBtn, 공간 이용 → price-rules.html)이라 클릭 이벤트 이름이 그대로다.
+│                               #   섹션 이동은 scrollToHomeSection 하나로 헤더+칩 줄 높이를 뺀다(CSS scroll-margin과 같은 틈).
 ├── owned-games-page.js         # owned-games.html 전용 (게임 목록 필터·렌더)
 ├── play-records-utils.js       # 공유 유틸 (parsePhotoUrls / openLightbox / attachAc / initTagInput 등)
 │                               # renderCrossBackLink: ?from= 키로 게시판 간 복귀 링크 삽입

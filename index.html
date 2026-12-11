@@ -104,15 +104,6 @@
             <span class="hero-info-main">24시간 운영 · 시간 무제한 · 7,000원</span>
             <span class="hero-info-sub">700여 종의 게임, 모험과 몰입이 이어지는 곳.</span>
           </p>
-
-          <!-- 메인 허브 4개 입구 — 메뉴·칩 줄과 같은 순서. 하나의 반투명 상자를 세로 바로 나눈다. -->
-          <nav class="hero-hub" aria-label="메인 바로가기">
-            <button class="hero-hub-item" id="openRecommendModal" type="button"><span class="hero-hub-icon" aria-hidden="true">🎲</span><span class="hero-hub-label">게임 찾기</span></button>
-            <button class="hero-hub-item" id="heroRecordBtn" type="button"><span class="hero-hub-icon" aria-hidden="true">📝</span><span class="hero-hub-label">기록 남기기</span></button>
-            <button class="hero-hub-item" id="heroMeetingBtn" type="button"><span class="hero-hub-icon" aria-hidden="true">👥</span><span class="hero-hub-label">동호회 모임</span></button>
-            <a class="hero-hub-item" href="./pages/info/price-rules.html"><span class="hero-hub-icon" aria-hidden="true">🏠</span><span class="hero-hub-label">공간 이용</span></a>
-          </nav>
-
         </div>
       </div>
 
@@ -124,13 +115,13 @@
 
     </section>
 
-    <!-- 메인 허브 칩 줄 — 히어로 버튼·메뉴와 같은 순서. 히어로 버튼이 헤더 밑으로 사라지면 헤더 아래에 나타나
-         지금 보는 허브를 갈색으로 채운다.
-         게임 찾기·플레이 기록·동호회 모임은 히어로 버튼과 같은 진입 함수를 쓴다(index-page.js initHomeHubChips). -->
+    <!-- 메인 허브 칩 줄 — 메뉴와 같은 순서. 첫 화면에서는 히어로 바로 아래 하단에 보이는 입구 버튼이고,
+         스크롤하면 헤더 밑에 붙어 지금 보는 허브를 갈색으로 채운다(index-page.js initHomeHubChips).
+         게임 찾기·플레이 기록·동호회 모임의 id와 클릭 이벤트 이름은 예전 히어로 버튼 것을 그대로 쓴다. -->
     <nav class="home-hub-chips" id="homeHubChips" aria-label="메인 허브">
-      <a class="home-hub-chip" data-home-hub="game" href="#recommend">게임 찾기</a>
-      <a class="home-hub-chip" data-home-hub="records" href="#recent-play">플레이 기록</a>
-      <a class="home-hub-chip" data-home-hub="club" href="#meeting">동호회 모임</a>
+      <button class="home-hub-chip" data-home-hub="game" id="openRecommendModal" type="button">게임 찾기</button>
+      <button class="home-hub-chip" data-home-hub="records" id="heroRecordBtn" type="button">플레이 기록</button>
+      <button class="home-hub-chip" data-home-hub="club" id="heroMeetingBtn" type="button">동호회 모임</button>
       <a class="home-hub-chip" data-home-hub="info" href="./pages/info/price-rules.html">공간 이용</a>
     </nav>
 

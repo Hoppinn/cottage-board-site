@@ -1787,15 +1787,15 @@ window.addEventListener('cottage-auth-changed', () => {
 
 /* =========================
    # HOME HUB CHIPS
-   헤더 아래 고정 칩 줄. 히어로 버튼 상자가 헤더 밑으로 사라지면 나타나고 다시 보이면 숨는다.
-   누르면 히어로 버튼과 같은 자리로 가고, 보이는 동안 지금 보는 섹션의 허브를 채운다.
+   히어로 바로 아래 칩 줄. 첫 화면에서는 입구 버튼이고, 스크롤하면 헤더 밑에 붙어(is-stuck)
+   지금 보는 섹션의 허브를 채운다. 게임 찾기·플레이 기록·동호회 모임 칩은 예전 히어로 버튼 id
+   (#openRecommendModal·#heroRecordBtn·#heroMeetingBtn)를 그대로 써서 위 진입 함수와 클릭 이벤트를 공유한다.
 ========================= */
 
 (function initHomeHubChips() {
   const bar = document.getElementById('homeHubChips');
   if (!bar) return;
   const chips = [...bar.querySelectorAll('[data-home-hub]')];
-  const heroHub = document.querySelector('.hero-hub');
   const targets = [
     ['game', document.getElementById('recommend')],
     ['records', document.getElementById('recent-play')],
@@ -1809,27 +1809,19 @@ window.addEventListener('cottage-auth-changed', () => {
   for (const type of ['wheel', 'pointerdown', 'keydown']) window.addEventListener(type, unpin, { passive: true });
 
   bar.addEventListener('click', (event) => {
-    const chip = event.target.closest('[data-home-hub]');
-    const hub = chip?.dataset.homeHub;
-    if (hub && hub !== 'info') pinned = hub;
-    if (hub === 'game') {
-      event.preventDefault();
-      openRecommendSectionOnTab('course');
-    } else if (hub === 'records' || hub === 'club') {
-      event.preventDefault();
-      scrollToHomeSection(targets.find(([key]) => key === hub)?.[1]);
-    }
+    const hub = event.target.closest('[data-home-hub]')?.dataset.homeHub;
+    if (hub && hub !== 'info') { pinned = hub; schedule(); }
   });
 
   let frame = 0;
   const update = () => {
     frame = 0;
     const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
-    // 히어로 버튼 상자가 헤더 밑으로 완전히 들어가면 칩 줄을 내린다.
-    const shown = !heroHub || heroHub.getBoundingClientRect().bottom <= headerH;
-    bar.classList.toggle('is-shown', shown);
-    let current = pinned;
-    if (!current && shown) {
+    // 칩 줄이 헤더 밑에 붙은 동안만 현재 허브를 채운다. 첫 화면에서는 입구 버튼으로만 보인다.
+    const stuck = bar.getBoundingClientRect().top <= headerH + 1;
+    bar.classList.toggle('is-stuck', stuck);
+    let current = stuck ? pinned : '';
+    if (!current && stuck) {
       const line = headerH + bar.offsetHeight + 24;
       for (const [key, el] of targets) {
         if (el.getBoundingClientRect().top <= line) current = key;
