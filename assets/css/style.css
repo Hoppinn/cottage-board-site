@@ -815,13 +815,6 @@ body.owned-page .site-header{
 .hero-hub-item:hover{
   background:rgba(232,217,192,0.6);
 }
-.hero-hub-item.is-main{
-  background:#6b4a2b;
-  color:#fff6e8;
-}
-.hero-hub-item.is-main:hover{
-  background:#5a3d22;
-}
 .hero-hub-icon{
   font-size:20px;
   line-height:1;
