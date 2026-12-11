@@ -4,7 +4,7 @@
 
 ## 세션 시작과 상태 복원
 
-1. `git status --short --branch`로 브랜치와 기존 변경을 확인한다. 새 수정은 최신 `origin/cloud-preview`를 기준으로 한다.
+1. `git status --short --branch`로 브랜치와 기존 변경을 확인한다. 새 수정은 최신 `origin/main`에서 시작한 작업 브랜치에서 한다.
 2. [PROJECT_STATE.md §0·NOW](docs/PROJECT_STATE.md#0-현재-상태)에서 이번 요청에 연결된 열린 항목과 재개 조건을 찾는다. 이어 하는 일이라면 연결된 Plan의 현재 단계와 완료 조건을 읽는다. 관련 과거 이력은 증상이나 함수명으로 찾아본다.
 3. 아래 태그 한두 개를 골라 화면의 진입점, 수정할 함수, 바뀌는 계약만 확인한다. 긴 문서는 먼저 `rg -n '^#{1,4} ' 파일` 또는 `rg -n -F '함수명' 파일`로 위치를 찾고 해당 절을 읽는다. 예를 들어 프로필 스와이프는 `[profile]`과 `[modal]`에서 시작한다.
 
@@ -22,7 +22,7 @@
 | `[storage]` `[api]` | Supabase 테이블·RPC·Storage, JS 공개 함수, 브라우저 저장 키 | [DB](docs/db-schema.md)에서 테이블·migration, [JS API](docs/js-api.md)에서 함수·소비처, [localStorage](docs/ls-schema.md)에서 키 이름을 검색한다. 운영 데이터 작업은 [DB·데이터·보안](docs/WORKFLOW_REFERENCE.md#db데이터보안)을 적용한다. |
 | `[analytics]` | 관리자 분석·방문·체류·퍼널 | [관리자 분석](docs/admin-analytics.md), [추적 흐름](docs/PROJECT_STRUCTURE.md#6-이용시간--방문자-추적-흐름), 관련 열린 Plan. |
 | `[achievements]` | 업적·칭호·캐릭터·교환권·성장 보드 | [업적 시스템](docs/achievement-system.md)에서 식별자와 지급·표시 계약을 확인한다. |
-| `[workflow]` | 작업 상태·문서·브랜치·검증 도구 | 이 파일의 [문서 관리](#문서-관리), [검증](#검증), [Git과 협업](#git과-협업), [고정 미리보기 절차](docs/PROJECT_STRUCTURE.md#cloud-작업본을-다른-pc에서-테스트). 함수 추출은 [기존 리팩토링 교훈](docs/REFACTOR_CHECKPOINT.md)을 확인한다. |
+| `[workflow]` | 작업 상태·문서·브랜치·검증 도구 | 이 파일의 [문서 관리](#문서-관리), [검증](#검증), [Git과 협업](#git과-협업), [실행과 배포 흐름](docs/PROJECT_STRUCTURE.md#실행과-배포-흐름). 함수 추출은 [기존 리팩토링 교훈](docs/REFACTOR_CHECKPOINT.md)을 확인한다. |
 
 ## 문서 관리
 
@@ -49,6 +49,8 @@
 ## Git과 협업
 
 - 검증을 마친 요청 범위만 커밋한다. staged diff와 `git diff --cached --check`로 사용자 변경이나 미완료 작업이 섞이지 않았는지 확인한다. 기능과 리팩토링은 분리한다.
-- 기본 작업은 최신 `origin/cloud-preview` 또는 그 커밋의 격리 worktree에서 한다. 완료 후 `npm run preview:publish`로 동기화하고 대상 커밋의 Vercel 상태를 확인한다. [고정 미리보기](https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app/)에 요청 화면 경로를 붙여 공유한다. 운영 배포나 다른 원격 브랜치 push는 사용자의 명시적 요청 범위에서만 한다.
+- 브랜치는 세 층이다. `main`은 운영, `cloud-preview`는 [고정 미리보기](https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app/), 작업 브랜치는 변경 한 건이다. 단계별 명령과 고정 주소에 묶인 계약은 [실행과 배포 흐름](docs/PROJECT_STRUCTURE.md#실행과-배포-흐름)을 따른다.
+- 커밋한 작업 브랜치는 push하고, 별도 요청 없이 `npm run preview:publish`로 고정 미리보기에 올린다. 대상 커밋의 Vercel 상태를 확인한 뒤 고정 주소에 요청 화면 경로를 붙여 공유한다. `cloud-preview`에는 이 스크립트로만 쓴다.
+- `main`에는 사용자가 미리보기 테스트를 확인하고 반영을 요청한 작업 브랜치만 PR로 squash 병합한다. `cloud-preview`를 `main`에 병합하지 않는다. `cloud-preview` 초기화(`--reset`), 그 밖의 원격 브랜치 push는 사용자의 명시적 요청 범위에서만 한다.
 - 같은 worktree의 수정자는 한 명이다. 출처가 불분명한 변경을 덮어쓰지 않는다. 파괴적 Git 명령, stash, revert는 사용자 승인 없이 사용하지 않는다.
-- 완료 보고에는 사용자에게 달라진 동작, 테스트 결과, 미검증 항목, 커밋과 남은 변경을 담는다. DB·키·디자인·구조 정본을 바꿨다면 파일을 함께 표시한다. 외부 프로젝트 지식 사본을 운영한다면 갱신 대상을 알린다.
+- 완료 보고에는 사용자에게 달라진 동작, 테스트 결과, 미검증 항목, 커밋, 미리보기 전송·`main` 반영 여부와 남은 변경을 담는다. DB·키·디자인·구조 정본을 바꿨다면 파일을 함께 표시한다. 외부 프로젝트 지식 사본을 운영한다면 갱신 대상을 알린다.
