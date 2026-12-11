@@ -32,6 +32,19 @@
     rel="stylesheet"
     href="./assets/css/style.css"
   />
+  <!-- 홈 재설계 미리보기: ?home=v2로 켜고 ?home=v1로 끈다. 켜진 동안 같은 탭에서는 유지한다. -->
+  <script>
+    (function () {
+      var mode = new URLSearchParams(location.search).get('home');
+      try {
+        if (mode === 'v2') sessionStorage.setItem('cottage_home_preview', 'v2');
+        if (mode === 'v1') sessionStorage.removeItem('cottage_home_preview');
+        if (mode !== 'v1' && (mode === 'v2' || sessionStorage.getItem('cottage_home_preview') === 'v2')) document.documentElement.classList.add('home-v2');
+      } catch (e) {
+        if (mode === 'v2') document.documentElement.classList.add('home-v2');
+      }
+    })();
+  </script>
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" crossorigin="anonymous"></script>
 
   <script type="application/ld+json">
@@ -76,6 +89,31 @@
 
 
   <main>
+    <!-- =========================
+         # HOME V2 (재설계 0단계 · ?home=v2 미리보기 전용)
+         template이라 기본 홈에서는 그려지지도 검색되지도 않는다.
+    ========================== -->
+    <template id="home2Tpl">
+      <section class="home2-hero" aria-labelledby="home2Title">
+        <div class="home2-hero-media" role="img" aria-label="코티지보드 실내에서 보드게임을 즐기는 사람들"></div>
+        <div class="home2-hero-text">
+          <p class="home2-hero-sub">좋은 사람 사이에, 좋은 게임을 놓다</p>
+          <h1 id="home2Title">함께 빠져들고 싶은,<br>보드게임 공간</h1>
+        </div>
+      </section>
+      <ul class="home2-facts" aria-label="코티지보드 이용 정보">
+        <li><a href="./pages/info/price-rules.html"><strong>24시간</strong><span>매일 운영</span></a></li>
+        <li><a href="./pages/info/price-rules.html"><strong>7,000원</strong><span>시간 무제한</span></a></li>
+        <li><a href="./pages/game/owned-games.html"><strong>700여 종</strong><span>보드게임</span></a></li>
+      </ul>
+    </template>
+    <script>
+      (function () {
+        if (!document.documentElement.classList.contains('home-v2')) return;
+        var tpl = document.getElementById('home2Tpl');
+        tpl.parentNode.insertBefore(tpl.content.cloneNode(true), tpl);
+      })();
+    </script>
 
 
 
