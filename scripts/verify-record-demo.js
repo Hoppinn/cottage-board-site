@@ -813,21 +813,30 @@ async function verifyRecommendationSheets(context) {
   await banner.getByRole('heading', { name: '추천 게임 찾기' }).waitFor();
   assert.equal(await banner.locator('a[href*="owned-games"]').count(), 0);
 
-  await page.locator('#courseChipGrid .course-chip').first().click();
+  // 추천 본문 높이는 현재 탭 본문만 따른다 — 숨은 탭 때문에 아래 여백이 생기지 않는다.
   const recommendationBounds = () => page.locator('#recommendTabPages').evaluate(stage => {
     const { top, height } = stage.getBoundingClientRect();
-    return { top: top + window.scrollY, height };
+    const active = stage.querySelector(':scope > .rec-tab-panel:not(.is-hidden)');
+    return { top: top + window.scrollY, height, active: active.getBoundingClientRect().height };
   });
-  const courseBounds = await recommendationBounds();
+  const expectFittedStage = async () => {
+    const bounds = await recommendationBounds();
+    assert.equal(bounds.height, bounds.active);
+    return bounds;
+  };
+  const unselectedBounds = await expectFittedStage();
+  await page.locator('#courseChipGrid .course-chip').first().click();
+  const courseBounds = await expectFittedStage();
   const filterTab = page.locator('[data-rec-tab="filter"]');
   const courseTab = page.locator('[data-rec-tab="course"]');
   await filterTab.click();
   await page.locator('[data-rec-tab="filter"][aria-pressed="true"]').waitFor();
-  assert.deepEqual(await recommendationBounds(), courseBounds);
+  assert.equal((await expectFittedStage()).top, courseBounds.top);
   await courseTab.click();
   await page.locator('[data-rec-tab="course"][aria-pressed="true"]').waitFor();
-  assert.deepEqual(await recommendationBounds(), courseBounds);
+  assert.deepEqual(await expectFittedStage(), courseBounds);
   await page.locator('#courseChangeButton').click();
+  assert.deepEqual(await expectFittedStage(), unselectedBounds);
 
   const catalogPage = await context.newPage();
   await catalogPage.goto(route + '?view=owned');
@@ -1424,7 +1433,17 @@ async function main() {
     await page.locator('#profilePanel .profile-panel-close:visible').first().click();
     await page.locator('#profilePanel').waitFor({ state: 'hidden' });
     const originalRecords = await page.evaluate(() => window.CottageDB.getAllPlayRecordsForHub());
+    // 최근 플레이 카드 영역은 멈춰 있는 현재 카드 높이만 쓴다.
+    const fittedRecentPlay = () => page.waitForFunction(index => {
+      const body = document.getElementById('recentPlayBody');
+      const card = body.children[index];
+      const offset = card.offsetLeft - body.firstElementChild.offsetLeft;
+      return Math.abs(body.scrollLeft - offset) < 2 && body.clientHeight === card.offsetHeight;
+    }, 1);
+    const recentPlayHeights = await page.locator('#recentPlayBody').evaluate(body => [...body.children].map(card => card.offsetHeight));
+    assert.ok(new Set(recentPlayHeights).size > 1, String(recentPlayHeights));
     await page.locator('#recentPlayNext').click();
+    await fittedRecentPlay();
     const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
     await secondCard.locator('.pr-rec-thumb').click();
     await previewSheet.locator('.sheet-sticky-title').getByText('페야의늪', { exact: true }).waitFor();

@@ -1520,9 +1520,25 @@ const refreshRecentPlayNavigation = (() => {
   const next = document.getElementById('recentPlayNext');
   if (!body || !controls || !prev || !next) return () => {};
 
+  // 화면에 걸친 카드 중 가장 높은 카드에 높이를 맞춘다 — 멈춰 있을 때는 현재 카드 높이만 쓴다.
+  const cardResize = new ResizeObserver(() => fitHeight());
+  function fitHeight() {
+    const left = body.scrollLeft;
+    const right = left + body.clientWidth;
+    const first = body.firstElementChild;
+    let height = 0;
+    for (const card of body.children) {
+      const start = card.offsetLeft - (first?.offsetLeft || 0);
+      if (start + card.offsetWidth > left + 1 && start < right - 1) height = Math.max(height, card.offsetHeight);
+    }
+    body.style.height = height ? `${height}px` : '';
+    if (body.scrollTop) body.scrollTop = 0;
+  }
+
   function updateNavigation() {
     prev.disabled = body.scrollLeft <= 1;
     next.disabled = body.scrollWidth - body.clientWidth - body.scrollLeft <= 1;
+    fitHeight();
   }
 
   function moveCard(direction) {
@@ -1541,6 +1557,8 @@ const refreshRecentPlayNavigation = (() => {
 
   return recordId => {
     controls.hidden = body.children.length < 2;
+    cardResize.disconnect();
+    for (const card of body.children) cardResize.observe(card);
     const firstCard = body.firstElementChild;
     const targetCard = recordId && [...body.children].find(card => card.querySelector('.pr-rec-row')?.dataset.id === recordId);
     body.scrollLeft = targetCard ? targetCard.offsetLeft - firstCard.offsetLeft : 0;
