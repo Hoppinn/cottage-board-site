@@ -1694,9 +1694,8 @@ body.recommend-page main{
   overflow-anchor: none;
 }
 #recommendTabPages > .rec-tab-panel { grid-area: 1 / 1; min-width: 0; }
-#recommendTabPages > .rec-tab-panel.is-hidden {
+#recommendTabPages > .rec-tab-panel.is-hidden[data-tab-page-motion] {
   display: block !important;
-  visibility: hidden;
 }
 #recommendTabPages > .rec-tab-panel[data-tab-page-motion] {
   inset-block-end: 0;
@@ -1802,10 +1801,6 @@ body.recommend-page main{
 }
 #recTabFilter .recommend-results{
   display:flow-root;
-  min-block-size:320px;
-}
-@media(min-width:720px){
-  #recTabFilter .recommend-results{ min-block-size:420px; }
 }
 #recTabFilter .recommend-start,
 #recTabFilter .recommend-results-title{
@@ -8522,12 +8517,12 @@ body[data-ui-geometry-owner="host"] .dd-overlay[data-ui-layer="host-transparent"
 
 /* 최근 플레이 */
 .recent-play-body{
-  display:flex;flex:1;min-width:0;min-height:40px;gap:8px;
-  overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;
+  display:flex;align-items:flex-start;flex:1;min-width:0;min-height:40px;gap:8px;
+  overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;
 }
 .recent-play-body::-webkit-scrollbar{display:none;}
 .recent-play-body > .rp-empty,.recent-play-body > .rp-rich-card{flex:0 0 100%;min-width:0;box-sizing:border-box;}
-.recent-play-body > .rp-rich-card{scroll-snap-align:start;overflow-wrap:anywhere;}
+.recent-play-body > .rp-rich-card{scroll-snap-align:start;scroll-snap-stop:always;overflow-wrap:anywhere;}
 .rp-carousel-arrow{
   display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;
   border:1px solid var(--border);border-radius:50%;background:var(--bg);

@@ -1520,14 +1520,51 @@ const refreshRecentPlayNavigation = (() => {
   const next = document.getElementById('recentPlayNext');
   if (!body || !controls || !prev || !next) return () => {};
 
+  // 화면에 걸친 카드 중 가장 높은 카드에 높이를 맞춘다 — 멈춰 있을 때는 현재 카드 높이만 쓴다.
+  const cardResize = new ResizeObserver(() => fitHeight());
+  function fitHeight() {
+    const left = body.scrollLeft;
+    const right = left + body.clientWidth;
+    const first = body.firstElementChild;
+    let height = 0;
+    for (const card of body.children) {
+      const start = card.offsetLeft - (first?.offsetLeft || 0);
+      if (start + card.offsetWidth > left + 1 && start < right - 1) height = Math.max(height, card.offsetHeight);
+    }
+    body.style.height = height ? `${height}px` : '';
+    if (body.scrollTop) body.scrollTop = 0;
+  }
+
+  // 한 번 밀면 바로 옆 카드까지만 넘긴다 — 세게 밀어 관성이 이어져도 그 카드에서 멈춘다.
+  let swipeFrom = null;
+  function cardStep() {
+    const [first, second] = body.children;
+    return second ? second.offsetLeft - first.offsetLeft : 0;
+  }
+  function limitSwipe() {
+    const step = cardStep();
+    if (swipeFrom === null || !step) return;
+    const target = Math.min(Math.max(body.scrollLeft, (swipeFrom - 1) * step), (swipeFrom + 1) * step);
+    if (Math.abs(target - body.scrollLeft) < 1) return;
+    body.style.overflowX = 'hidden';
+    body.scrollLeft = target;
+    requestAnimationFrame(() => { body.style.overflowX = ''; });
+  }
+  body.addEventListener('touchstart', () => {
+    const step = cardStep();
+    swipeFrom = step ? Math.round(body.scrollLeft / step) : null;
+  }, { passive: true });
+
   function updateNavigation() {
+    limitSwipe();
     prev.disabled = body.scrollLeft <= 1;
     next.disabled = body.scrollWidth - body.clientWidth - body.scrollLeft <= 1;
+    fitHeight();
   }
 
   function moveCard(direction) {
-    const [first, second] = body.children;
-    const step = second ? second.offsetLeft - first.offsetLeft : 0;
+    swipeFrom = null;
+    const step = cardStep();
     if (!step) return;
     const target = Math.round(body.scrollLeft / step) + direction;
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -1540,7 +1577,10 @@ const refreshRecentPlayNavigation = (() => {
   new ResizeObserver(updateNavigation).observe(body);
 
   return recordId => {
+    swipeFrom = null;
     controls.hidden = body.children.length < 2;
+    cardResize.disconnect();
+    for (const card of body.children) cardResize.observe(card);
     const firstCard = body.firstElementChild;
     const targetCard = recordId && [...body.children].find(card => card.querySelector('.pr-rec-row')?.dataset.id === recordId);
     body.scrollLeft = targetCard ? targetCard.offsetLeft - firstCard.offsetLeft : 0;
