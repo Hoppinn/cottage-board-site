@@ -82,7 +82,7 @@ Vercel 대신 PC 브라우저로 `cloud-preview`를 보려면 Git과 Node.js 20 
 │   │   └── game-location.html      # 게임 위치 안내
 │   ├── info/                       # 코티지보드 소개
 │   │   ├── about.html              # 코티지가 만들어진 이유 (브랜드 스토리: Hero→WHY1→WHY2→4개 제약 목록→WHY 회수→버튼)
-│   │   ├── price-rules.html        # 가격·이용안내 (이용요금→운영시간→이용 약속→음식 안내)
+│   │   ├── price-rules.html        # 가격·이용 규칙 (이용요금→운영시간→이용 약속→음식 안내)
 │   │   └── guide.html              # 홈페이지 기능 안내
 │   ├── club/                       # 동호회
 │   │   ├── club.html               # 동호회 소개
@@ -246,24 +246,28 @@ Vercel 대신 PC 브라우저로 `cloud-preview`를 보려면 Git과 Node.js 20 
 
 ### 헤더 메뉴 구조 (assets/js/header.js)
 
+메인 허브 순서(게임 찾기 → 플레이 기록 → 동호회 모임 → 이용 안내)를 메뉴·히어로 버튼·경로 표시가 같이 쓴다.
+
 ```
-게임
- ├ 추천 게임 찾기
- ├ 전체 게임 보기
- ├ 게임 위치
- └ 플레이 기록
+게임 찾기                     ← 펼침 그룹
+ 입문 코스 | 인원으로 찾기 | 전체 게임 | 게임 위치
+   입문 코스·인원으로 찾기는 메인 #recommend의 두 탭(메인 밖에서는 index.html#recommend, #recommend=filter)
 
-코티지를 만든 이유   ← 직접 링크 (드롭다운 아님), info/about.html
-                      페이지 내 타이틀은 "코티지가 만들어진 이유"
+플레이 기록 보기 · 남기기     ← .menu-solo 한 줄, 펼치지 않음. 점 양쪽이 각각 링크
+   (game-reviews.html, game-reviews.html?tab=input). PC 상단에서는 「플레이 기록 · 남기기」
 
-코티지 이용
- ├ 가격 · 이용안내    (info/price-rules.html)
- ├ 홈페이지 기능      (info/guide.html)
- ├ 동호회             (club/club.html, 단일 링크)
- └ 요청하기           (admin/requests.html)
+동호회 모임                   ← 펼침 그룹
+ 모임 플래너 | 모임원 프로필 | 모임 기록·사진 | 참여 안내(club/club-rules.html)
+
+코티지를 만든 이유            ← 직접 링크 .menu-link-home, info/about.html
+
+이용 안내                     ← 펼침 그룹
+ 가격·이용 규칙 | 홈페이지 기능 | 요청하기
 ```
 
-`코티지보드` 그룹과 `동호회` 그룹은 폐지되어 `코티지 이용` 그룹으로 흡수됨 (143차-157 전후). `.menu-link-home` 클래스로 직접 링크 스타일(그룹 헤더와 동일 색상) 적용.
+- 모바일은 하위 항목을 가로로 늘어놓고 세로 바(|)로 구분한다. 현재 페이지 그룹만 펼치고, 현재 항목은 갈색 채움으로 표시한다. PC는 같은 묶음·순서의 세로 hover 드롭다운이다.
+- 그룹은 `data-menu-hub`(game·records·club·info)로 찾는다. `동호회 홈`(club/club.html)은 메뉴에서 빠졌고, 동호회 하위 페이지가 메뉴 항목과 정확히 맞지 않으면 동호회 모임 그룹만 펼친다.
+- 경로 표시의 상위는 메인 허브로 간다: 게임 찾기 → `index.html#recommend`, 플레이 기록 → `#recent-play`, 동호회 모임 → `#meeting`. 이용 안내는 메인 허브가 생기기 전까지 링크 없는 글자다.
 
 ### 페이지별 인증 요구
 
@@ -337,15 +341,18 @@ assets/js/
 │                               #   코스별 그룹)이 이 데이터로 검색 없이 게임을 고를 수 있게 함(2026-08-10)
 ├── index-page.js               # 메인 페이지 전용 (추천게임, 인기게임, 홈 모임 미리보기)
 │                               # day-detail.js 함수 호출 (openDateMeetingModal)
-│                               # 🎲 추천 섹션(#recommend)은 '기본 입문 코스'/'인원으로 게임 더 찾기' 2탭.
-│                               #   기본 탭은 항상 추천 코스 — 히어로 버튼·헤더메뉴·QR
-│                               #   (/qr-game-recommend) 전부 openRecommendSectionOnTab('course')로
-│                               #   진입. '인원으로 게임 더 찾기' 탭은 recommendFilter와 gameScroll을 사용한다.
+│                               # 🎲 추천 섹션(#recommend)은 '입문 코스'/'인원으로 찾기' 2탭.
+│                               #   히어로 「게임 찾기」·메뉴 「입문 코스」·QR(/qr-game-recommend)은
+│                               #   openRecommendSectionOnTab('course'), 메뉴 「인원으로 찾기」와
+│                               #   #recommend=filter는 'filter'로 진입. 인원 탭은 recommendFilter와 gameScroll을 사용한다.
 │                               #   ⚠️ recommendModal(전체화면 조건선택 모달)은 죽은 코드 —
 │                               #   여는 버튼이 DOM에 없다(2026-08 확인). 되살리지 말 것,
 │                               #   인라인 recommendFilter에서 인원·난이도·게임방식 조건을 제공한다.
 │                               # index.html#recommend는 히어로 통계와 별도로
-│                               # 기본 입문 코스를 열고 고정 헤더 아래로 이동한다.
+│                               # 입문 코스를 열고 고정 헤더 아래로 이동한다. #recent-play도 기록이 채워진 뒤 맞춘다.
+│                               # 히어로: H1 하나(공간 소개 + 브랜드명) · 이용 정보 두 줄 · .hero-hub 4칸
+│                               #   (게임 찾기 #openRecommendModal / 기록 남기기 #heroRecordBtn /
+│                               #    동호회 모임 #heroMeetingBtn / 이용 안내 → price-rules.html)
 ├── owned-games-page.js         # owned-games.html 전용 (게임 목록 필터·렌더)
 ├── play-records-utils.js       # 공유 유틸 (parsePhotoUrls / openLightbox / attachAc / initTagInput 등)
 │                               # renderCrossBackLink: ?from= 키로 게시판 간 복귀 링크 삽입

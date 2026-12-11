@@ -244,7 +244,7 @@ textarea{
   position:absolute;
   top:calc(var(--header-total-h) - 8px);
   right:16px;
-  width:170px;
+  width:276px;
   display:none;
   flex-direction:column;
   align-items:flex-start;
@@ -328,20 +328,6 @@ textarea{
   font-weight:700;
 }
 
-.menu-group--nested > .menu-group-header{
-  padding:7px 12px;
-  border-radius:0;
-  color:#5a3418;
-  font-size:13px;
-  font-weight:700;
-}
-
-.menu-group--nested > .menu-group-body a:not(.is-current){
-  padding:6px 12px;
-  color:var(--muted);
-  font-size:12px;
-}
-
 /* 현재 페이지 메뉴 active */
 .header-menu a.is-current{
   background:#f0e4d4;
@@ -386,6 +372,79 @@ textarea{
   }
   .menu-group:hover > .menu-group-header .menu-group-arrow{
     transform:rotate(90deg);
+  }
+}
+
+/* 펼치지 않는 한 줄 메뉴(플레이 기록 보기 · 남기기) — 가운데 점 양쪽이 각각 링크 */
+.menu-solo{
+  display:flex;
+  align-items:center;
+  white-space:nowrap;
+}
+.menu-solo-dot{
+  color:#a8896a;
+  font-weight:900;
+}
+
+/* 모바일 메뉴: 하위 항목을 가로로 늘어놓고 세로 바(|)로 구분한다.
+   줄이 바뀐 첫 항목의 구분선은 margin-left:-1px + overflow:hidden으로 가린다. */
+@media(max-width:719px){
+  .header-menu,
+  body.owned-page .header-menu{
+    gap:2px;
+  }
+  .menu-group.is-open > .menu-group-header{
+    color:#7b4a26;
+  }
+  .menu-group-body{
+    flex-direction:row;
+    flex-wrap:wrap;
+    gap:6px 0;
+    overflow:hidden;
+    padding:2px 0 0;
+    margin:0 0 10px 12px;
+  }
+  .header-menu .menu-group-body a{
+    width:auto;
+    margin-left:-1px;
+    padding:3px 10px;
+    border-left:1px solid #d6c2a2;
+    border-radius:0;
+    font-size:13.5px;
+    line-height:1.35;
+    white-space:nowrap;
+  }
+  .header-menu .menu-group-body a.is-current{
+    border-left-color:transparent;
+    border-radius:8px;
+  }
+  .header-menu .menu-group-body a.is-current + a{
+    border-left-color:transparent;
+  }
+  .menu-solo{
+    width:100%;
+    padding:10px 12px;
+  }
+  .header-menu .menu-solo a{
+    width:auto;
+    padding:0;
+    border-radius:0;
+    font-size:14px;
+    font-weight:900;
+    color:#1e2d21;
+  }
+  .header-menu .menu-solo a + .menu-solo-dot + a{
+    color:#5a3418;
+  }
+  .header-menu .menu-solo a:hover{
+    background:none;
+  }
+  .header-menu .menu-solo a.is-current{
+    margin-left:-8px;
+    padding:3px 8px;
+  }
+  .menu-solo-dot{
+    margin:0 8px;
   }
 }
 
@@ -510,11 +569,11 @@ body.owned-page .site-header{
     position:absolute;
     top:calc(var(--header-total-h) - 8px);
     right:16px;
-    width:170px;
+    width:276px;
     display:none;
     flex-direction:column;
     align-items:flex-start;
-    gap:10px;
+    gap:2px;
     padding:16px;
     border:1px solid rgba(223,199,161,0.7);
     border-radius:20px;
@@ -654,22 +713,97 @@ body.owned-page .site-header{
   backdrop-filter:blur(4px);
 }
 
-.hero-catchphrase{
-  max-inline-size:100%;
-  line-height:1.45;
-  text-wrap:balance;
-}
-.hero-catchphrase span{white-space:nowrap;}
-
-.hero h1{
-  margin:0 0 clamp(100px,17vw,126px);
+/* 메인 히어로 제목 — 공간 소개(중간) + 브랜드명(가장 크게)을 한 H1 안에서 나눈다 */
+.hero h1.hero-title{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:clamp(4px,1vw,10px);
+  margin:0;
   color:#fff;
-  font-size:clamp(26px,7.2vw,52px);
-  line-height:1.22;
   font-weight:900;
-  letter-spacing:-1px;
   word-break:keep-all;
   text-shadow:0 2px 18px rgba(0,0,0,0.8), 0 0 50px rgba(0,0,0,0.55);
+}
+.hero-title-sub{
+  font-size:clamp(16px,2.5vw,26px);
+  font-weight:700;
+  line-height:1.35;
+  letter-spacing:-0.3px;
+}
+.hero-title-brand{
+  font-size:clamp(44px,7vw,72px);
+  line-height:1.1;
+  letter-spacing:-1.5px;
+}
+
+/* 이용 정보 한 묶음 — 첫 줄은 또렷하게, 둘째 줄은 가볍게. 아래 버튼과는 넓게 띄워 사진을 드러낸다. */
+.hero-info{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+  margin:clamp(18px,3vw,28px) 0 clamp(100px,17vw,126px);
+  color:#fff;
+  word-break:keep-all;
+  text-shadow:0 1px 14px rgba(0,0,0,0.75), 0 0 35px rgba(0,0,0,0.5);
+}
+.hero-info-main{
+  font-size:clamp(14px,1.75vw,18px);
+  font-weight:800;
+  line-height:1.45;
+}
+.hero-info-sub{
+  font-size:clamp(13px,1.65vw,17px);
+  font-weight:500;
+  line-height:1.45;
+  color:rgba(255,255,255,0.85);
+}
+
+/* 히어로 허브 입구 — 반투명 상자 하나를 4칸으로 나눔. 모바일은 아이콘 위·글자 아래, PC는 한 줄. */
+.hero .hero-text{ width:100%; }
+.hero-hub{
+  display:flex;
+  width:100%;
+  max-width:360px;
+  margin:0 auto 8px;
+  border:1px solid rgba(255,245,230,0.55);
+  border-radius:16px;
+  background:rgba(20,12,6,0.42);
+  backdrop-filter:blur(3px);
+  overflow:hidden;
+}
+.hero-hub-item{
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+  padding:11px 2px 10px;
+  border:0;
+  background:none;
+  color:#fff6e8;
+  font:inherit;
+  font-size:clamp(11.5px,3.3vw,12.5px);
+  font-weight:800;
+  line-height:1.2;
+  white-space:nowrap;
+  text-decoration:none;
+  cursor:pointer;
+}
+.hero-hub-item + .hero-hub-item{
+  border-left:1px solid rgba(255,245,230,0.45);
+}
+.hero-hub-item.is-main{
+  background:rgba(232,217,192,0.2);
+}
+.hero-hub-item:hover{
+  background:rgba(232,217,192,0.28);
+}
+.hero-hub-icon{
+  font-size:20px;
+  line-height:1;
 }
 .dotted-line{
   width:100%;
@@ -734,24 +868,6 @@ body.owned-page .site-header{
 .breadcrumb a{color:var(--green);text-decoration:none;}
 .breadcrumb a:hover{text-decoration:underline;}
 
-/* Hero 우하단 모임 버튼 */
-.hero-meeting-btn{
-  position:absolute;
-  bottom:56px;right:20px;
-  z-index:3;
-  padding:9px 15px;
-  border-radius:20px;
-  border:1.5px solid rgba(232,217,192,0.75);
-  background:rgba(30,15,5,0.55);
-  backdrop-filter:blur(6px);
-  color:rgba(232,217,192,0.95);
-  font-size:14px;
-  font-weight:700;
-  cursor:pointer;
-  line-height:1;
-  transition:background .15s;
-}
-.hero-meeting-btn:hover{background:rgba(30,15,5,0.72);}
 .breadcrumb .bc-sep{margin:0 5px;opacity:.6;}
 /* breadcrumb: about-hero 카드 위로 절대배치 (모바일·PC 공통) */
 .about-hero .breadcrumb{position:absolute;top:-24px;left:0;color:#8c6a4a;font-size:12px;font-weight:600;margin-bottom:0;}
@@ -9443,7 +9559,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   /* Logo(auto) | Nav(auto) | spacer(1fr) | Actions(auto) */
   .site-header{
     grid-template-columns:clamp(70px,10vw,100px) auto 1fr auto;
-    column-gap:clamp(8px,1.5vw,20px);
+    column-gap:clamp(8px,1vw,12px);
     align-items:center;
     padding-bottom:0;
     padding-left:var(--page-x);
@@ -9481,7 +9597,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   /* owned-page 헤더 그리드도 4열로 */
   body.owned-page .site-header{
     grid-template-columns:clamp(70px,10vw,100px) auto 1fr auto;
-    column-gap:clamp(8px,1.5vw,20px);
+    column-gap:clamp(8px,1vw,12px);
     align-items:center;
     padding-bottom:0;
   }
@@ -9502,7 +9618,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     flex-direction:row;
     align-items:center;
     justify-content:flex-start;
-    gap:clamp(2px,1vw,10px);
+    gap:clamp(2px,0.4vw,4px);
     grid-column:2;
     grid-row:1;
     width:auto;
@@ -9526,7 +9642,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     flex-direction:row;
     align-items:center;
     justify-content:flex-start;
-    gap:clamp(2px,1vw,10px);
+    gap:clamp(2px,0.4vw,4px);
     padding:0;
     border:0;
     background:transparent;
@@ -9538,14 +9654,14 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
   .header-menu a{
     width:auto;
-    padding:0 7px;
+    padding:0 5px;
     white-space:nowrap;
-    font-size:13px;
+    font-size:12.5px;
   }
 
   .header-menu a.menu-link-home{
     color:#5a3418;
-    font-size:13px;
+    font-size:12.5px;
   }
 
   /* 메뉴 그룹 화살표 숨김 (PC에선 드롭다운으로 대체) */
@@ -9553,10 +9669,10 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
   /* 그룹 헤더 버튼을 링크처럼 */
   .menu-group-header{
-    font-size:13px;
+    font-size:12.5px;
     font-weight:900;
     color:#5a3418;
-    padding:0 7px;
+    padding:0 5px;
     background:none;
     border:none;
     cursor:pointer;
@@ -9587,26 +9703,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     display:none;
   }
 
-  .menu-group--nested{
-    width:100%;
-    padding:0;
-  }
-
-  .menu-group--nested > .menu-group-header{
-    width:100%;
-    padding:7px 12px;
-    border-radius:0;
-    color:#5a3418;
-    font-size:13px;
-    font-weight:700;
-  }
-
-  .menu-group--nested > .menu-group-body{
-    top:0;
-    left:100%;
-    padding:10px;
-  }
-
   .menu-group:hover > .menu-group-body{
     display:flex;
   }
@@ -9617,18 +9713,32 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     font-size:15px;
   }
 
-  .menu-group--nested > .menu-group-body a:not(.is-current){
-    padding:8px 14px;
-    color:var(--muted);
-    font-size:14px;
+  /* 한 줄 메뉴: 상단 다른 메뉴 이름과 같은 크기, 현재 화면은 최상위 링크처럼 밑줄 */
+  .header-menu .menu-solo a{
+    padding:0 4px;
+    color:#5a3418;
+    font-size:12.5px;
+    font-weight:900;
   }
+  .header-menu .menu-solo a:first-child{ padding-left:5px; }
+  /* 상단 한 줄은 폭이 빠듯해 「보기」를 줄여 「플레이 기록 · 남기기」로 보인다 */
+  .menu-solo-verb{ display:none; }
+  .header-menu > *{ flex-shrink:0; }
+  .header-menu .menu-solo a:hover{ background:none; text-decoration:underline; }
+  .header-menu .menu-solo a.is-current{
+    background:transparent;
+    border-radius:0;
+    border-bottom:2.5px solid var(--green);
+    padding-bottom:2px;
+  }
+  .menu-solo-dot{ font-size:12.5px; }
 
   /* 로그인/프로필 버튼 */
   .menu-kakao-login-btn{
     width:auto;
-    font-size:13px;
+    font-size:12.5px;
     font-weight:900;
-    padding:4px 12px;
+    padding:4px 8px;
     border-radius:20px;
     position:relative; /* 드롭다운 기준점 */
   }
@@ -9705,7 +9815,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .meeting-days{ flex-wrap:nowrap; }
   .meeting-day-chip{ flex:1; }
 
-  .hero h1{ line-height:1.28; }
   .desc{ line-height:1.6; }
 
   /* 추천 섹션 PC 레이아웃 */
@@ -9951,12 +10060,15 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   body{ font-size:20px; }
 
   /* ── 히어로 섹션 ── */
-  .hero h1{
-    font-size:clamp(30px,4.5vw,44px);
+  .hero-hub{ max-width:560px; }
+  .hero-hub-item{
+    flex-direction:row;
+    justify-content:center;
+    gap:8px;
+    padding:14px 6px;
+    font-size:15px;
   }
-  .hero .desc br{
-    display:none;
-  }
+  .hero-hub-icon{ font-size:18px; }
   .desc{
     font-size:clamp(13px,1.8vw,20px);
   }

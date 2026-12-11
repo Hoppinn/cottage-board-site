@@ -94,22 +94,27 @@
       <div class="hero-inner">
         <div class="hero-text">
 
-          <p class="label hero-catchphrase"><span>몰입하는 게임,</span> <span>깊어지는 관계,</span> <span>이어지는 모험.</span></p>
+          <!-- 공간 소개와 브랜드명은 하나의 H1로 두고, 안쪽 span으로 글자 크기만 나눈다. -->
+          <h1 class="hero-title">
+            <span class="hero-title-sub">함께 빠져들고 싶은 보드게임 공간</span>
+            <span class="hero-title-brand">코티지보드</span>
+          </h1>
 
-          <h1>함께 빠져들고 싶은,<br>보드게임 공간</h1>
+          <p class="hero-info">
+            <span class="hero-info-main">24시간 운영 · 시간 무제한 · 7,000원</span>
+            <span class="hero-info-sub">700여 종의 게임, 끝없는 모험.</span>
+          </p>
 
-          <p class="desc">좋은 사람 사이에, 좋은 게임을 놓다</p>
-
-          <div class="buttons">
-            <button class="btn primary-btn" id="openRecommendModal" type="button">🎲 추천게임 찾기</button>
-            <button class="btn secondary-btn" id="heroRecordBtn" type="button">📝 기록 남기기</button>
-          </div>
+          <!-- 메인 허브 4개 입구 — 메뉴·칩 줄과 같은 순서. 하나의 반투명 상자를 세로 바로 나눈다. -->
+          <nav class="hero-hub" aria-label="메인 바로가기">
+            <button class="hero-hub-item is-main" id="openRecommendModal" type="button"><span class="hero-hub-icon" aria-hidden="true">🎲</span>게임 찾기</button>
+            <button class="hero-hub-item" id="heroRecordBtn" type="button"><span class="hero-hub-icon" aria-hidden="true">📝</span>기록 남기기</button>
+            <button class="hero-hub-item" id="heroMeetingBtn" type="button"><span class="hero-hub-icon" aria-hidden="true">👥</span>동호회 모임</button>
+            <a class="hero-hub-item" href="./pages/info/price-rules.html"><span class="hero-hub-icon" aria-hidden="true">🏠</span>이용 안내</a>
+          </nav>
 
         </div>
       </div>
-
-      <!-- 모임 바로가기 버튼 -->
-      <button class="hero-meeting-btn" id="heroMeetingBtn" type="button">👥 모임</button>
 
       <!-- 히어로 통계(추천/기록 카운트) 미노출 — 메인은 깔끔하게 유지하기로 결정(2026-07-18).
            index-page.js의 initHeroStats는 이 요소가 없으면 조기 return 한다.
@@ -176,9 +181,9 @@
       ========================== -->
 
       <div class="rec-tab-row" id="recTabRow">
-        <button class="rec-tab-btn is-active" type="button" data-rec-tab="course" aria-pressed="true" aria-controls="recTabCourse">기본 입문 코스</button>
-        <button class="rec-tab-btn" type="button" data-rec-tab="filter" aria-pressed="false" aria-controls="recTabFilter">인원으로 게임 더 찾기</button>
-        <button class="adjacent-tab-arrow" type="button" id="recommendTabArrow" data-tab-step="1" aria-label="인원으로 게임 더 찾기">›</button>
+        <button class="rec-tab-btn is-active" type="button" data-rec-tab="course" aria-pressed="true" aria-controls="recTabCourse">입문 코스</button>
+        <button class="rec-tab-btn" type="button" data-rec-tab="filter" aria-pressed="false" aria-controls="recTabFilter">인원으로 찾기</button>
+        <button class="adjacent-tab-arrow" type="button" id="recommendTabArrow" data-tab-step="1" aria-label="인원으로 찾기">›</button>
       </div>
 
       <!-- =========================

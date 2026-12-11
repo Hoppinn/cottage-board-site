@@ -269,7 +269,7 @@
     root.innerHTML = `
       <div class="pr-tabs">
         <button class="pr-tab${startInput ? '' : ' is-active'}" data-tab="records">기록 보기</button>
-        <button class="pr-tab${startInput ? ' is-active' : ''}" data-tab="input">기록 입력</button>
+        <button class="pr-tab${startInput ? ' is-active' : ''}" data-tab="input">기록 남기기</button>
       </div>
       <div id="prPanelInput" class="pr-panel play-record-entry${startInput ? ' is-active' : ''}"></div>
       <div id="prPanelRecords" class="pr-panel${startInput ? '' : ' is-active'}"></div>`;

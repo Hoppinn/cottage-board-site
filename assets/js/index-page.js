@@ -293,6 +293,9 @@ const openRecommendModalButton =
 const openRecommendMenuButton =
   document.querySelector('#openRecommendMenu');
 
+const openRecommendFilterMenuButton =
+  document.querySelector('#openRecommendFilterMenu');
+
 const recommendModal =
   document.querySelector('#recommendModal');
 
@@ -396,7 +399,7 @@ function positionRecommendTabArrow() {
   const lowerEdge = filterActive ? recommendFilter : coursePickerRow.hidden ? recTabRow : coursePickerRow;
   recommendTabArrow.dataset.tabStep = filterActive ? '-1' : '1';
   recommendTabArrow.textContent = filterActive ? '‹' : '›';
-  recommendTabArrow.setAttribute('aria-label', filterActive ? '기본 입문 코스' : '인원으로 게임 더 찾기');
+  recommendTabArrow.setAttribute('aria-label', filterActive ? '입문 코스' : '인원으로 찾기');
   recommendTabArrow.style.insetBlockStart =
     `${(lowerEdge.getBoundingClientRect().bottom - recTabRow.getBoundingClientRect().top) / 2 - recTabRow.clientTop}px`;
 }
@@ -949,7 +952,10 @@ if(recommendFilter){
 ========================= */
 
 function setRecommendMenuActive(active){
-  const link = document.querySelector('#openRecommendMenu');
+  const filterOn = document.querySelector('#recTabRow [data-rec-tab="filter"].is-active');
+  const link = document.querySelector(filterOn ? '#openRecommendFilterMenu' : '#openRecommendMenu');
+  const other = document.querySelector(filterOn ? '#openRecommendMenu' : '#openRecommendFilterMenu');
+  other?.classList.remove('is-current');
   if(!link) return;
   if(active){
     link.classList.add('is-current');
@@ -1030,6 +1036,13 @@ if(openRecommendMenuButton){
       openRecommendSectionOnTab('course');
     }
   );
+}
+
+if(openRecommendFilterMenuButton){
+  openRecommendFilterMenuButton.addEventListener('click', (event)=>{
+    event.preventDefault();
+    openRecommendSectionOnTab('filter');
+  });
 }
 
 if(changeRecommendConditionButton){
@@ -1307,8 +1320,12 @@ const heroStatsReady = (async function initHeroStats() {
 
 // 추천 링크의 첫 위치는 통계 조회와 별도로 맞춘다.
 const recommendHash = new URLSearchParams(location.hash.slice(1));
+// #recommend(QR·기존 링크)는 입문 코스, #recommend=filter(메뉴 「인원으로 찾기」)는 인원 탭으로 연다.
 if (recommendSection && (location.hash === '#recommend' || recommendHash.has('recommend'))) {
-  openRecommendSectionOnTab('course', 'instant');
+  openRecommendSectionOnTab(recommendHash.get('recommend') === 'filter' ? 'filter' : 'course', 'instant');
+  // 인원 탭은 게임 목록이 늦게 채워져 처음엔 섹션을 위로 끝까지 올릴 만큼 문서가 길지 않다.
+  // 페이지 로드가 끝나면 한 번 더 맞춘다.
+  window.addEventListener('load', () => recommendSection.scrollIntoView({ block: 'start', behavior: 'instant' }), { once: true });
 }
 
 
@@ -1589,6 +1606,16 @@ const refreshRecentPlayNavigation = (() => {
 })();
 
 const recentPlayReady = initRecentPlay();
+
+// 다른 페이지 경로 표시의 「플레이 기록」(index.html#recent-play)으로 들어오면 기록이 채워진 뒤
+// 히어로 버튼과 같은 위치(헤더 바로 아래)로 맞춘다.
+if (location.hash === '#recent-play') {
+  Promise.allSettled([recentPlayReady, document.fonts?.ready]).then(() => {
+    const section = document.getElementById('recent-play');
+    const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
+    if (section) window.scrollTo({ top: section.offsetTop - headerH - 8, behavior: 'instant' });
+  });
+}
 // 기록 추가/수정/삭제 후 재조회 — 같은 창에서 직접 호출된 경우(window 이벤트)와
 // record 모달이 iframe으로 열린 경우(message) 둘 다 온다. 아래 initRecordModal의
 // message 리스너에서도 같은 타입을 받아 한 번 더 호출하지만 초기화 순서가 갈릴 수 있어
