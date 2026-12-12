@@ -398,7 +398,8 @@ window._cottageSess = (function () {
     if (opts.game_id) payload.game_id = opts.game_id;
     try {
       const { error } = await db.from('page_events').insert(payload);
-      if (error) console.error('[trackEvent]', error);
+      // 039: 회원당 signup_complete는 DB가 한 건만 받는다 — 중복 거부(23505)는 정상 동작이다.
+      if (error && !(eventType === 'signup_complete' && error.code === '23505')) console.error('[trackEvent]', error);
     } catch (err) { console.error('[trackEvent]', err);}
   }
 
