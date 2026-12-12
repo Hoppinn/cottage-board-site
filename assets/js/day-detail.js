@@ -81,7 +81,7 @@
     .dd-close-btn:active { background: #ddd6cb; }
     /* 등록 진입(주행동) — 같은 줄의 닫기(중립 회색)와 구분되게 초록 채움 */
     .dd-planner-btn {
-      background: var(--green, #7a4828); border: none; border-radius: 20px;
+      background: var(--brown-deep); border: none; border-radius: 20px;
       padding: 6px 20px; font-size: 13px; cursor: pointer;
       color: #fff; font-weight: 700;
     }
@@ -316,7 +316,7 @@
     .sched-bar-fill {
       position: absolute;
       top: 0; bottom: 0;
-      background: var(--green);
+      background: var(--brown-deep);
       border-radius: 999px;
       opacity: 0.72;
       min-width: 3px;
@@ -501,7 +501,7 @@
     }
     .dd-roulette-spin-btn {
       display: block; width: 100%;
-      background: var(--green, #7a4828); color: white;
+      background: var(--brown-deep); color: white;
       border: none; border-radius: 20px;
       padding: 9px 0; font-size: 14px; font-weight: 700;
       cursor: pointer; margin-bottom: 8px;
