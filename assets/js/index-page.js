@@ -1837,7 +1837,8 @@ window.addEventListener('cottage-auth-changed', () => {
   const computeCurrent = () => {
     const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
     // 칩 줄이 헤더 밑에 붙기 전(첫 화면)과, 붙었어도 첫 섹션에 닿기 전에는 「홈」을 채운다.
-    const stuck = bar.getBoundingClientRect().top <= headerH + 1;
+    const stickyTop = parseFloat(getComputedStyle(bar).top);
+    const stuck = bar.getBoundingClientRect().top <= stickyTop + 0.5;
     let current = stuck ? pinned : 'home';
     if (!current && stuck) {
       const line = headerH + bar.offsetHeight + 24;
