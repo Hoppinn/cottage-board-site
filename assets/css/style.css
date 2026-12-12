@@ -953,13 +953,11 @@ body.owned-page .site-header{
    긴 「플레이 기록」·「동호회 모임」도 좁은 휴대폰에서 칸 안에 들어간다. 320px대에서는 글자만 조금 줄인다.
    붙은 동안(is-stuck)은 헤더 아래 경계선을 뺀다.
    z-index는 헤더(1000)보다 낮게 두어 열린 메뉴를 덮지 않는다.
-   칩 줄은 첫 화면의 1px 경계선 자리를 포함한다. 고정된 뒤에는 칩 아래 4px까지 섹션 이동 위치에 반영한다. */
+   칩 줄 높이에는 첫 화면과 고정 상태에서 위치만 바뀌는 경계선을 포함한다. */
 :root{
   --home-hub-chips-h:48px;
-  --home-hub-strip:4px;
-  /* 첫 화면에서 히어로와 칩 사이에는 경계선 1px만 둔다. */
-  --home-hub-bar-h:calc(var(--home-hub-chips-h) + 1px);
-  --home-hub-scroll-offset:calc(var(--home-hub-chips-h) + var(--home-hub-strip));
+  --home-hub-strip:1px;
+  --home-hub-bar-h:calc(var(--home-hub-chips-h) + var(--home-hub-strip));
 }
 .home-hub-chips{
   position:sticky;
@@ -1022,33 +1020,23 @@ body.owned-page .site-header{
   .home-hub-chip{ font-size:11.5px; }
 }
 body:has(.home-hub-chips.is-stuck) .site-header{ border-bottom-color:transparent; }
-/* 첫 화면에서는 배포된 미리보기와 같은 1px 경계선만 그린다.
-   고정 상태에서는 같은 자리를 칩 아래 띠의 첫 1px로 쓰고 나머지는 가상 요소로 채운다. */
+/* 배포된 미리보기와 같은 경계선을 첫 화면에는 칩 위에, 고정된 뒤에는 칩 아래에 그린다. */
 .home-hub-chips:not(.is-stuck){
-  padding-top:1px;
+  padding-top:var(--home-hub-strip);
 }
-.home-hub-chips:not(.is-stuck)::before{
+.home-hub-chips.is-stuck{
+  padding-bottom:var(--home-hub-strip);
+}
+.home-hub-chips::before{
   content:"";
   position:absolute;
   inset:0 0 auto;
-  height:1px;
+  height:var(--home-hub-strip);
   background:color-mix(in srgb, rgb(223,199,161) 45%, var(--bg));
   pointer-events:none;
 }
-.home-hub-chips.is-stuck{
-  padding-bottom:1px;
-}
-.home-hub-chips.is-stuck::after{
-  content:"";
-  position:absolute;
-  inset:100% 0 auto;
-  height:calc(var(--home-hub-strip) - 1px);
-  background:inherit;
-  pointer-events:none;
-}
-/* 여백은 첫 화면 아래에 놓인다. 공간 이용 배너가 고정 칩 줄에 닿으면 띠와 맞닿는다. */
-#homeHubChips + #space{
-  margin-top:calc(var(--home-hub-strip) - 1px);
+.home-hub-chips.is-stuck::before{
+  inset:auto 0 0;
 }
 @media(min-width:720px){
   .home-hub-chips{ padding-left:max(12px, calc((100% - 760px) / 2)); padding-right:max(12px, calc((100% - 760px) / 2)); }
@@ -1058,7 +1046,7 @@ body:has(.home-hub-chips.is-stuck) .site-header{ border-bottom-color:transparent
 #space,
 #recommend,
 #recent-play,
-#meeting{ scroll-margin-top:var(--home-hub-scroll-offset); }
+#meeting{ scroll-margin-top:var(--home-hub-bar-h); }
 @media(min-width:720px){
   .hero-title-sub{ font-size:clamp(18px,2.5vw,26px); }
   .hero-title-brand{ font-size:clamp(52px,7vw,72px); }
