@@ -1446,6 +1446,41 @@ async function main() {
     }, 1);
     const recentPlayHeights = await page.locator('#recentPlayBody').evaluate(body => [...body.children].map(card => card.offsetHeight));
     assert.ok(new Set(recentPlayHeights).size > 1, String(recentPlayHeights));
+    // 세게 밀어도 바로 옆 카드까지만 넘어가고, 넘어가는 중에도 그 너머로 지나치지 않는다.
+    // 데모 기록은 두 장이라 지나침을 볼 수 있게 잠시 카드 사본을 붙였다가 뗀다.
+    await page.locator('#recentPlayBody').evaluate(body => {
+      for (let i = 0; i < 3; i++) body.append(body.lastElementChild.cloneNode(true));
+      [...body.children].slice(-3).forEach(card => card.setAttribute('data-fling-copy', ''));
+    });
+    const flingRecentPlay = async dx => {
+      const box = await page.locator('#recentPlayBody').boundingBox();
+      const start = { x: Math.round(box.x + box.width / 2 - dx / 2), y: Math.round(box.y + 40) };
+      await page.locator('#recentPlayBody').evaluate(body => {
+        body.dataset.maxLeft = body.dataset.minLeft = String(body.scrollLeft);
+        body.addEventListener('scroll', () => {
+          body.dataset.maxLeft = String(Math.max(+body.dataset.maxLeft, body.scrollLeft));
+          body.dataset.minLeft = String(Math.min(+body.dataset.minLeft, body.scrollLeft));
+        });
+      });
+      const fling = await context.newCDPSession(page);
+      await fling.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+      for (let i = 1; i <= 4; i++) {
+        await fling.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + dx * i / 4, y: start.y }] });
+      }
+      await fling.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await fling.detach();
+      await page.waitForTimeout(900);
+      return page.locator('#recentPlayBody').evaluate(body => {
+        const step = body.children[1].offsetLeft - body.children[0].offsetLeft;
+        return { index: body.scrollLeft / step, max: +body.dataset.maxLeft / step, min: +body.dataset.minLeft / step };
+      });
+    };
+    const forward = await flingRecentPlay(-300);
+    assert.ok(Math.abs(forward.index - 1) < 0.01 && forward.max <= 1.01, JSON.stringify(forward));
+    assert.equal(await page.locator('#recordIframeModal.is-open').count(), 0);
+    const back = await flingRecentPlay(300);
+    assert.ok(Math.abs(back.index) < 0.01 && back.min >= -0.01, JSON.stringify(back));
+    await page.locator('#recentPlayBody [data-fling-copy]').evaluateAll(cards => cards.forEach(card => card.remove()));
     await page.locator('#recentPlayNext').click();
     await fittedRecentPlay();
     const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');

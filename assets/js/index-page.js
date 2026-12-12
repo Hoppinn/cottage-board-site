@@ -1538,35 +1538,94 @@ const refreshRecentPlayNavigation = (() => {
     if (body.scrollTop) body.scrollTop = 0;
   }
 
-  // 한 번 밀면 바로 옆 카드까지만 넘긴다 — 세게 밀어 관성이 이어져도 그 카드에서 멈춘다.
-  let swipeFrom = null;
+  // 한 번 밀면 바로 옆 카드까지만 넘긴다. 브라우저 관성 스크롤을 쓴 뒤 위치를 되돌리던 방식은
+  // 휴대폰에서 여러 장을 지나쳤다가 옆 카드로 돌아와 멈췄다(2026-12-12 사용자 확인).
+  // 가로 터치는 CSS(touch-action: pan-y)로 브라우저 스크롤을 막고 여기서 손가락을 따라
+  // 움직인 뒤, 놓으면 시작 카드의 앞뒤 한 장 안에서 목표 카드로 이동한다.
   function cardStep() {
     const [first, second] = body.children;
     return second ? second.offsetLeft - first.offsetLeft : 0;
   }
-  function limitSwipe() {
-    const step = cardStep();
-    if (swipeFrom === null || !step) return;
-    const target = Math.min(Math.max(body.scrollLeft, (swipeFrom - 1) * step), (swipeFrom + 1) * step);
-    if (Math.abs(target - body.scrollLeft) < 1) return;
-    body.style.overflowX = 'hidden';
-    body.scrollLeft = target;
-    requestAnimationFrame(() => { body.style.overflowX = ''; });
+  let drag = null;
+  let suppressClick = false;
+  let snapRestoreTimer = 0;
+  function restoreSnap() {
+    clearTimeout(snapRestoreTimer);
+    body.removeEventListener('scrollend', restoreSnap);
+    body.style.scrollSnapType = '';
   }
-  body.addEventListener('touchstart', () => {
+  body.addEventListener('touchstart', event => {
     const step = cardStep();
-    swipeFrom = step ? Math.round(body.scrollLeft / step) : null;
+    if (event.touches.length !== 1 || !step) { drag = null; return; }
+    const touch = event.touches[0];
+    drag = {
+      x: touch.clientX, y: touch.clientY, axis: null, step,
+      from: Math.round(body.scrollLeft / step), startLeft: body.scrollLeft,
+      lastX: touch.clientX, lastTime: event.timeStamp, velocity: 0,
+    };
   }, { passive: true });
+  function innerScrollerCanMove(target, dx) {
+    for (let el = target instanceof Element ? target : null; el && el !== body; el = el.parentElement) {
+      if (el.scrollWidth <= el.clientWidth + 1) continue;
+      if (!/(auto|scroll)/.test(getComputedStyle(el).overflowX)) continue;
+      return dx < 0 ? el.scrollLeft < el.scrollWidth - el.clientWidth - 1 : el.scrollLeft > 1;
+    }
+    return false;
+  }
+  body.addEventListener('touchmove', event => {
+    if (!drag || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - drag.x;
+    const dy = touch.clientY - drag.y;
+    if (!drag.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      // 카드 안 사진 줄처럼 가로로 더 넘어갈 수 있는 목록은 그 목록이 먼저 움직인다.
+      if (drag.axis === 'x' && innerScrollerCanMove(event.target, dx)) drag.axis = 'inner';
+      if (drag.axis === 'x') body.style.scrollSnapType = 'none';
+    }
+    if (drag.axis !== 'x') return;
+    const elapsed = event.timeStamp - drag.lastTime;
+    if (elapsed > 0) drag.velocity = (touch.clientX - drag.lastX) / elapsed;
+    drag.lastX = touch.clientX;
+    drag.lastTime = event.timeStamp;
+    const max = body.scrollWidth - body.clientWidth;
+    body.scrollLeft = Math.min(Math.max(drag.startLeft - dx, 0), max);
+  }, { passive: true });
+  function endDrag() {
+    const current = drag;
+    drag = null;
+    if (current?.axis !== 'x') return;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    const moved = current.startLeft - body.scrollLeft;
+    const flung = Math.abs(current.velocity) > 0.3 && Math.abs(moved) > 20;
+    let direction = 0;
+    if (Math.abs(moved) > current.step * 0.2 || flung) direction = (flung ? -current.velocity : -moved) > 0 ? 1 : -1;
+    const last = body.children.length - 1;
+    const target = Math.min(Math.max(current.from + direction, 0), last);
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    clearTimeout(snapRestoreTimer);
+    body.addEventListener('scrollend', restoreSnap);
+    snapRestoreTimer = setTimeout(restoreSnap, 700);
+    body.scrollTo({ left: target * current.step, behavior });
+  }
+  body.addEventListener('touchend', endDrag, { passive: true });
+  body.addEventListener('touchcancel', endDrag, { passive: true });
+  // 가로로 끈 뒤 손을 떼면 카드 클릭(기록·게임정보 열기)으로 이어지지 않게 한다.
+  body.addEventListener('click', event => {
+    if (!suppressClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   function updateNavigation() {
-    limitSwipe();
     prev.disabled = body.scrollLeft <= 1;
     next.disabled = body.scrollWidth - body.clientWidth - body.scrollLeft <= 1;
     fitHeight();
   }
 
   function moveCard(direction) {
-    swipeFrom = null;
     const step = cardStep();
     if (!step) return;
     const target = Math.round(body.scrollLeft / step) + direction;
@@ -1580,7 +1639,8 @@ const refreshRecentPlayNavigation = (() => {
   new ResizeObserver(updateNavigation).observe(body);
 
   return recordId => {
-    swipeFrom = null;
+    drag = null;
+    restoreSnap();
     controls.hidden = body.children.length < 2;
     cardResize.disconnect();
     for (const card of body.children) cardResize.observe(card);
