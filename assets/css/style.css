@@ -850,11 +850,29 @@ body.owned-page .site-header{
   background:#8a5e42;
   color:#fff;
 }
+/* 첫 화면에서는 글자 밑 작은 꺾쇠로 누르는 버튼임을 알린다. 글자 밑 빈 곳에 겹쳐 두어 칸 폭·글자 위치를 바꾸지 않고,
+   헤더 밑에 붙으면(is-stuck) 흐려지기만 해 칩 줄 모양이 흔들리지 않는다. */
+.home-hub-chip::after{
+  content:"";
+  position:absolute;
+  left:50%;
+  bottom:2px;
+  width:5px;
+  height:5px;
+  border-right:1.6px solid currentColor;
+  border-bottom:1.6px solid currentColor;
+  transform:translateX(-50%) rotate(45deg);
+  opacity:.55;
+  transition:opacity .2s ease;
+  pointer-events:none;
+}
+.home-hub-chips.is-stuck .home-hub-chip::after{ opacity:0; }
 @media(hover:hover){
   .home-hub-chip:not(.is-current):hover{ background:rgba(232,217,192,0.6); color:var(--ink); }
 }
 @media(prefers-reduced-motion:reduce){
-  .home-hub-chip{ transition:none; }
+  .home-hub-chip,
+  .home-hub-chip::after{ transition:none; }
 }
 body:has(.home-hub-chips.is-stuck) .site-header{ border-bottom-color:transparent; }
 @media(min-width:720px){
