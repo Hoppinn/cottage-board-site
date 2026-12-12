@@ -122,22 +122,15 @@ const menuToggle =
 const mobileMenu =
   document.querySelector('#mobileMenu');
 
-// 메인 추천 섹션은 두 탭이 메뉴의 두 링크(입문 코스·인원으로 찾기)와 1:1이다.
-// 지금 켜진 탭에 해당하는 링크를 돌려주고, 다른 쪽 링크는 표시를 지운다.
 function getRecommendMenuLink(){
   const filterOn = document.querySelector('#recTabRow [data-rec-tab="filter"].is-active');
-  const active = document.querySelector(filterOn ? '#openRecommendFilterMenu' : '#openRecommendMenu');
-  const other = document.querySelector(filterOn ? '#openRecommendMenu' : '#openRecommendFilterMenu');
-  if (other) {
-    other.classList.remove('is-current');
-    ['background','color','font-weight','border-radius'].forEach(p => other.style.removeProperty(p));
-  }
-  return active;
+  return document.querySelector(filterOn ? '#openRecommendFilterMenu' : '#openRecommendMenu');
 }
 
 function setMenuGroupOpen(group, isOpen){
   if (!group) return;
   group.classList.toggle('is-open', isOpen);
+  group.querySelector(':scope > .menu-group-header')?.setAttribute('aria-expanded', String(isOpen));
 }
 
 function openMenuGroupAncestors(el){
@@ -153,18 +146,25 @@ function closeMenuGroupBranch(group){
   group.querySelectorAll('.menu-group').forEach(child => setMenuGroupOpen(child, false));
 }
 
-// 메인 메뉴 표시 규칙: 채움(is-current) = 지금 있는 원본, 막대(preview-active) = 보고 있는 다른 페이지의 미리보기.
-// 지금 허브는 칩 줄과 같은 판정(index-page.js window.getHomeHubCurrent)을 써서 칩과 메뉴가 같은 지점에서 바뀐다.
-//   home → 「홈」 채움 / game → 「입문 코스」(또는 「인원으로 찾기」) 채움
-//   info·records·club → 「홈」 채움 + 「가격·이용 규칙」·「플레이 기록」·「모임 플래너」 미리보기 표시
-const HOME_PREVIEW_LINKS = { info: 'price-rules.html', records: 'game-reviews.html', club: 'club-schedule.html' };
-function applyHomeHubMarks(){
+// 홈에서는 현재 허브를 채우고, 하위 링크는 미리보기 표시를 사용한다.
+const HOME_PREVIEW_LINKS = { info: 'price-rules.html', club: 'club-schedule.html' };
+let markedHomeHub;
+let markedHomeLink;
+
+function applyHomeHubMarks(force = false){
   const hub = window.getHomeHubCurrent?.() || 'home';
-  const recommendLink = getRecommendMenuLink();
-  recommendLink?.classList.toggle('is-current', hub === 'game');
-  document.querySelector('.header-menu .menu-home-link')?.classList.toggle('is-current', hub !== 'game');
   const match = HOME_PREVIEW_LINKS[hub];
-  const link = match && document.querySelector(`.header-menu a[href*="${match}"]`);
+  const link = hub === 'game' ? getRecommendMenuLink()
+    : match ? mobileMenu?.querySelector(`a[href*="${match}"]`) : null;
+  if (!force && hub === markedHomeHub && link === markedHomeLink) return;
+  markedHomeHub = hub;
+  markedHomeLink = link;
+
+  mobileMenu.querySelectorAll('[data-menu-hub]').forEach(item => {
+    item.classList.toggle('is-scroll-hub', item.dataset.menuHub === hub);
+  });
+  mobileMenu.querySelectorAll('.preview-active').forEach(item => item.classList.remove('preview-active'));
+  mobileMenu.querySelectorAll('.menu-group').forEach(group => setMenuGroupOpen(group, false));
   if (link) {
     link.classList.add('preview-active');
     openMenuGroupAncestors(link);
@@ -172,81 +172,25 @@ function applyHomeHubMarks(){
 }
 
 function resetMenuGroups(){
-  // 잔류 inline style 및 preview-active 초기화
-  document.querySelectorAll('.header-menu a').forEach(l => {
-    l.style.removeProperty('background');
-    l.style.removeProperty('color');
-    l.style.removeProperty('font-weight');
-    l.style.removeProperty('border-radius');
-    l.classList.remove('preview-active');
-  });
-
-  document.querySelectorAll('.menu-group').forEach(g=>{
-    g.classList.remove('is-open');
-  });
-
-  // index.html: 칩 줄과 같은 판정으로 지금 허브 표시
-  if (/\/(index\.html)?$/.test(location.pathname)) applyHomeHubMarks();
+  mobileMenu.querySelectorAll('.menu-group').forEach(group => setMenuGroupOpen(group, false));
+  if (mobileMenu.classList.contains('is-home-navigation')) {
+    applyHomeHubMarks(true);
+  } else {
+    const currentLink = mobileMenu.querySelector('a.is-current, .menu-group.is-current-hub');
+    openMenuGroupAncestors(currentLink);
+  }
 
   const loginBtn = document.getElementById('kakaoLoginBtn');
   const userActions = document.getElementById('kakaoUserActions');
-  if(loginBtn && userActions){
+  if (loginBtn && userActions) {
     loginBtn.classList.remove('is-expanded');
     userActions.style.display = 'none';
   }
-
-  const currentLink = document.querySelector('.header-menu a.is-current');
-  if(currentLink){
-    currentLink.style.setProperty('background', 'var(--brown-deep)', 'important');
-    currentLink.style.setProperty('color', '#fff', 'important');
-    currentLink.style.setProperty('font-weight', '900', 'important');
-    currentLink.style.setProperty('border-radius', '0', 'important');
-    openMenuGroupAncestors(currentLink);
-  }
 }
 
-// 메뉴 열린 상태에서 스크롤 시 실시간 active 갱신
-function refreshMenuActive() {
-  if (!mobileMenu || !mobileMenu.classList.contains('active')) return;
-
-  const isIndex = /\/(index\.html)?$/.test(location.pathname);
-
-  // preview-active 초기화
-  document.querySelectorAll('.header-menu a.preview-active').forEach(l => l.classList.remove('preview-active'));
-
-  // recommend is-current + 인라인 스타일 초기화
-  const recommendLink = getRecommendMenuLink();
-  if (recommendLink) {
-    recommendLink.classList.remove('is-current');
-    ['background','color','font-weight','border-radius'].forEach(p => recommendLink.style.removeProperty(p));
-  }
-
-  // 그룹 닫기 후 재계산
-  document.querySelectorAll('.menu-group').forEach(g => g.classList.remove('is-open'));
-
-  if (isIndex) {
+function refreshMenuActive(){
+  if (mobileMenu?.classList.contains('active') && mobileMenu.classList.contains('is-home-navigation')) {
     applyHomeHubMarks();
-    // 「홈」도 현재 항목이 될 수 있어 인라인 채움을 먼저 지운다 — 아래에서 지금 현재 항목에만 다시 칠한다
-    const homeLink = document.querySelector('.header-menu .menu-home-link');
-    if (homeLink) ['background','color','font-weight','border-radius'].forEach(p => homeLink.style.removeProperty(p));
-  }
-
-  // 현재 페이지 is-current 링크 — 그룹 유지 + 인라인 스타일 동기화
-  const currentLink = document.querySelector('.header-menu a.is-current');
-  if (currentLink) {
-    document.querySelectorAll('.header-menu a').forEach(l => {
-      if (l !== currentLink && l !== recommendLink) {
-        l.style.removeProperty('background');
-        l.style.removeProperty('color');
-        l.style.removeProperty('font-weight');
-        l.style.removeProperty('border-radius');
-      }
-    });
-    currentLink.style.setProperty('background', 'var(--brown-deep)', 'important');
-    currentLink.style.setProperty('color', '#fff', 'important');
-    currentLink.style.setProperty('font-weight', '900', 'important');
-    currentLink.style.setProperty('border-radius', '0', 'important');
-    openMenuGroupAncestors(currentLink);
   }
 }
 
@@ -339,6 +283,8 @@ document.querySelectorAll('.menu-group-header').forEach(btn=>{
     return path.replace(/\.html$/, '');
   };
   const currentPath = normalizeMenuPath(location.pathname);
+  const onHome = Boolean(document.querySelector('#homeHubChips'));
+  mobileMenu?.classList.toggle('is-home-navigation', onHome);
   const currentHash = location.hash;
   const allLinks = Array.from(document.querySelectorAll('.header-menu a'));
   const hashMatchExists = allLinks.some(l=>{
@@ -357,27 +303,23 @@ document.querySelectorAll('.menu-group-header').forEach(btn=>{
     const matches = linkHash
       ? linkPath === currentPath && linkHash === currentHash
       : linkPath === currentPath && !hashMatchExists;
-    if(matches){
+    if(matches && !onHome){
       link.classList.add('is-current');
       openMenuGroupAncestors(link);
     }
   });
 
-  // 정확한 매칭 없으면 같은 디렉토리 링크를 current로 표시 (서브페이지 지원)
-  if(!document.querySelector('.header-menu a.is-current') && !currentPath.includes('/club/')){
+  // 링크가 등록되지 않은 하위 페이지는 소속 허브만 표시한다.
+  if (!onHome && !mobileMenu?.querySelector('a.is-current')) {
     const currentDir = currentPath.replace(/\/[^/]+$/, '/');
-    allLinks.forEach(link=>{
-      const rawHref = link.getAttribute('href') || '';
-      if(rawHref === '#' || rawHref.startsWith('#')) return;
-      if(link.hasAttribute('data-menu-no-current')) return;
-      const u = new URL(link.href, location.href);
-      if(u.hash) return; // hash 링크는 디렉토리 매칭 제외
-      const linkDir = u.pathname.replace(/\/[^/]+$/, '/');
-      if(linkDir === currentDir){
-        link.classList.add('is-current');
-        openMenuGroupAncestors(link);
-      }
+    const sibling = allLinks.find(link => {
+      const url = new URL(link.href, location.href);
+      const dir = normalizeMenuPath(url.pathname).replace(/\/[^/]+$/, '/');
+      return !url.hash && dir === currentDir && link.closest('.menu-group');
     });
+    const group = sibling?.closest('.menu-group');
+    group?.classList.add('is-current-hub');
+    openMenuGroupAncestors(group);
   }
 
   // 플레이 기록 「보기」·「남기기」는 한 페이지의 두 탭이라 game-reviews.js가 알려 주는 열린 탭 쪽만 현재로 표시한다.
@@ -386,20 +328,11 @@ document.querySelectorAll('.menu-group-header').forEach(btn=>{
     window.addEventListener('cottage-records-tab', event=>{
       if(!recordsView.classList.contains('is-current') && !recordsWrite.classList.contains('is-current')) return;
       const write = event.detail?.tab === 'input';
-      for(const link of [recordsView, recordsWrite]){
-        ['background','color','font-weight','border-radius'].forEach(p=>link.style.removeProperty(p));
-      }
       recordsView.classList.toggle('is-current', !write);
       recordsWrite.classList.toggle('is-current', write);
     });
   }
 
-  // 메뉴에 등록되지 않은 동호회 하위 페이지도 부모 그룹은 펼친 상태로 둔다.
-  // leaf 활성 상태는 실제 메뉴 링크가 정확히 매칭될 때만 부여한다.
-  const clubGroup = document.querySelector('.menu-group[data-menu-hub="club"]');
-  if(currentPath.includes('/club/') && clubGroup && !clubGroup.querySelector('a.is-current')){
-    openMenuGroupAncestors(clubGroup.querySelector('.menu-group-header'));
-  }
 })();
 
 /* =========================

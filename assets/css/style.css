@@ -339,35 +339,20 @@ textarea{
   border-radius:10px;
 }
 
-/* index.html 스크롤 미리보기 — 지금 보는 섹션의 메뉴 항목 왼쪽에 짧은 갈색 막대.
-   현재 페이지 표시(진한 갈색 채움)보다 약한 「보는 중」 표시다. 플레이 기록 줄은 「보기」가 아니라 줄 전체에 단다. */
-.header-menu a.preview-active,
-.menu-solo:has(a.preview-active){
-  position:relative;
+/* 홈에서 보이는 하위 메뉴는 밑줄로 표시하고, 실제 페이지 링크는 칸을 채운다. */
+.header-menu .menu-group-body a.preview-active{
+  color:var(--brown-deep);
+  box-shadow:inset 0 -2px 0 var(--brown-deep);
 }
-.header-menu a.preview-active::before,
-.menu-solo:has(a.preview-active)::before{
-  content:'';
-  position:absolute;
-  left:0;
-  top:22%;
-  bottom:22%;
-  width:3px;
-  border-radius:2px;
-  background:var(--brown-deep);
-}
-.header-menu .menu-solo a.preview-active::before{ content:none; }
-
-/* 서브메뉴 active */
-.menu-group-body a.is-current{
+.header-menu .menu-group-body a.is-current{
   background:var(--brown-deep);
   color:#fff;
   font-weight:900;
 }
-
-
-/* 데스크톱: 최상위 링크만 밑줄 */
-
+.header-menu:not(.is-home-navigation) .menu-group:is(.is-current-hub,:has(a.is-current)) > .menu-group-header{
+  color:var(--brown-deep);
+  box-shadow:inset 0 -2px 0 var(--brown-deep);
+}
 
 /* 모바일: 클릭으로 아코디언 */
 .menu-group.is-open > .menu-group-body{
@@ -440,18 +425,19 @@ textarea{
     display:flex;
     align-items:center;
     justify-content:center;
+    gap:2px;
     margin:0;
     padding:0 4px;
     border:0;
     border-radius:0;
     background:transparent;
-    color:var(--brown-deep);
+    color:var(--muted);
     font-size:clamp(12.5px,3.5vw,14px);
     font-weight:800;
     white-space:nowrap;
   }
   .header-menu > a.menu-home-link{ padding:0 16px; }
-  .header-menu .menu-group-arrow{ display:none; }
+  .header-menu .menu-group-arrow{ display:inline-block; color:inherit; }
   .header-menu .menu-group-header::before,
   .header-menu .menu-solo::before{
     content:"";
@@ -462,25 +448,25 @@ textarea{
     width:1px;
     background:var(--line);
   }
-  /* 지금 있는 허브 = 칸 채움(칩 줄과 같은 판정. 메인에서는 script-nav가 스크롤에 따라 바꾼다) */
-  .header-menu > a.menu-home-link.is-current,
-  .header-menu .menu-group:has(a.is-current) > .menu-group-header,
-  .header-menu .menu-solo:has(a.is-current){
+  /* 홈의 스크롤 위치는 칸으로, 실제 하위 페이지의 소속 허브는 밑줄로 표시한다. */
+  .header-menu.is-home-navigation > a.menu-home-link.is-scroll-hub,
+  .header-menu.is-home-navigation > .menu-group.is-scroll-hub > .menu-group-header,
+  .header-menu.is-home-navigation > .menu-solo.is-scroll-hub{
     background:var(--brown-deep);
     color:#fff;
   }
-  /* 채운 칸 양옆 구분선은 감춘다 */
-  .header-menu .menu-group:has(a.is-current) > .menu-group-header::before,
-  .header-menu .menu-solo:has(a.is-current)::before,
-  .header-menu > a.menu-home-link.is-current + .menu-group > .menu-group-header::before,
-  .header-menu .menu-group:has(a.is-current) + .menu-group > .menu-group-header::before,
-  .header-menu .menu-group:has(a.is-current) + .menu-solo::before,
-  .header-menu .menu-solo:has(a.is-current) + .menu-group > .menu-group-header::before{
+  .header-menu:not(.is-home-navigation) > .menu-solo:has(a.is-current){
+    color:var(--brown-deep);
+    box-shadow:inset 0 -2px 0 var(--brown-deep);
+  }
+  .header-menu > .menu-group.is-scroll-hub > .menu-group-header::before,
+  .header-menu > .menu-solo.is-scroll-hub::before,
+  .header-menu > .is-scroll-hub + .menu-group > .menu-group-header::before,
+  .header-menu > .is-scroll-hub + .menu-solo::before{
     display:none;
   }
-  /* 펼침은 밑줄로 표시하고 칸 채움은 현재 허브에만 쓴다. */
-  .header-menu .menu-group.is-open:not(:has(a.is-current)) > .menu-group-header{
-    box-shadow:inset 0 -2px 0 var(--brown-deep);
+  .header-menu .menu-group.is-open:not(.is-scroll-hub,:has(a.is-current),.is-current-hub) > .menu-group-header{
+    box-shadow:inset 0 -1px 0 var(--line-strong);
   }
   .header-menu a:not(.is-current):hover,
   .header-menu .menu-kakao-login-btn:is(:hover,:active){
@@ -533,7 +519,7 @@ textarea{
     padding:0 8px;
     border-radius:0;
     background:none;
-    color:var(--brown-deep);
+    color:var(--muted);
     font-size:12.5px;
     font-weight:700;
     white-space:nowrap;
@@ -558,11 +544,6 @@ textarea{
   .header-menu .menu-group-body a.is-current::before,
   .header-menu .menu-group-body a.is-current + a::before{
     display:none;
-  }
-  /* 메인 스크롤 미리보기(보는 중)는 옅은 밑줄 */
-  .header-menu .menu-group-body a.preview-active,
-  .header-menu .menu-solo:has(a.preview-active){
-    box-shadow:inset 0 -2px 0 rgba(36,22,11,0.35);
   }
   /* 끝 줄: 계정 — 오른쪽 끝에 붙는다 */
   .header-menu .menu-login-area{
@@ -623,6 +604,17 @@ textarea{
     background:var(--line);
   }
   .header-menu .menu-kakao-user-actions{ display:none !important; }
+}
+
+@media(max-width:340px){
+  .header-menu > a.menu-home-link,
+  .header-menu .menu-group-header,
+  .header-menu .menu-solo{
+    font-size:11.5px;
+    padding-inline:3px;
+    gap:1px;
+  }
+  .header-menu .menu-group-arrow{ font-size:10px; }
 }
 
 /* 헤더 검색 패널 */
@@ -987,7 +979,7 @@ body.owned-page .site-header{
   border:0;
   border-radius:0;
   background:transparent;
-  color:var(--brown-deep);
+  color:var(--muted);
   font:inherit;
   font-size:clamp(12.5px,3.5vw,14px);
   font-weight:800;
@@ -1967,6 +1959,10 @@ body.recommend-page main{
   white-space:nowrap;
 }
 
+:is(#gameScroll,#recommendOverlayList) .game-meta > .game-card-players{
+  background:var(--brown-deep);
+  color:#fff;
+}
 .game-meta-time{
   color:#3d2e1e;
 }
@@ -9312,12 +9308,14 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   cursor: pointer;
   pointer-events: auto;
 }
-.adjacent-tab-arrow{
+.adjacent-tab-arrow,
+#reviewRoot .play-date-arrow{
   border-color:var(--brown-deep);
   background:var(--brown-deep);
   color:#fff;
 }
-.adjacent-tab-arrow:active{ background:var(--brown-deep-2); }
+.adjacent-tab-arrow:active,
+#reviewRoot .play-date-arrow:active{ background:var(--brown-deep-2); }
 .play-date-arrow:first-child { translate: -45% 0; }
 .play-date-arrow:last-child { translate: 45% 0; }
 .play-date-arrow:disabled { opacity: .4; cursor: default; pointer-events: none; }
@@ -9844,6 +9842,9 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   white-space: nowrap;
   cursor: pointer;
 }
+#reviewRoot :is(.pr-my-records,.pr-moim-header-label,.pr-rec-recorder.pr-tag-who-first){
+  color:var(--brown-deep);
+}
 .pr-view-options > .pr-auto-advance:not([hidden]) { flex: 1.3; }
 .history-view-options:has(> button[hidden]) { display: none; }
 .history-view-options > .pr-auto-advance:not([hidden]) {
@@ -10095,7 +10096,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   }
 
   .header-menu a.menu-link-home{
-    color:var(--brown-deep);
+    color:var(--muted);
     font-size:12.5px;
   }
   /* PC 상단 줄은 폭이 빠듯하고 로고가 홈 역할을 하므로 「홈」은 모바일 메뉴에만 둔다 */
@@ -10108,7 +10109,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .menu-group-header{
     font-size:12.5px;
     font-weight:900;
-    color:var(--brown-deep);
+    color:var(--muted);
     padding:0 5px;
     background:none;
     border:none;
@@ -10153,7 +10154,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   /* 한 줄 메뉴: 상단 다른 메뉴 이름과 같은 크기, 현재 화면은 최상위 링크처럼 밑줄 */
   .header-menu .menu-solo a{
     padding:0 4px;
-    color:var(--brown-deep);
+    color:var(--muted);
     font-size:12.5px;
     font-weight:900;
   }
@@ -10165,6 +10166,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .header-menu .menu-solo a.is-current{
     background:transparent;
     border-radius:0;
+    color:var(--brown-deep);
     border-bottom:2.5px solid var(--brown-deep);
     padding-bottom:2px;
   }

@@ -275,7 +275,7 @@
   <nav class="header-menu" id="mobileMenu">
     <a href="${homeHref}" class="menu-link-home menu-home-link" data-menu-hub="home"${isIndex ? ` onclick="event.preventDefault();window.scrollTo({top:0,behavior:'smooth'});"` : ''}>홈</a>
     <div class="menu-group" data-menu-hub="info">
-      <button class="menu-group-header" type="button">공간 이용 <span class="menu-group-arrow">›</span></button>
+      <button class="menu-group-header" type="button" aria-expanded="false">공간 이용 <span class="menu-group-arrow" aria-hidden="true">›</span></button>
       <div class="menu-group-body">
         <a href="${p}info/about.html">만들어진 이유</a>
         <a href="${p}info/price-rules.html">가격·이용 규칙</a>
@@ -284,7 +284,7 @@
       </div>
     </div>
     <div class="menu-group" data-menu-hub="game">
-      <button class="menu-group-header" type="button">게임 찾기 <span class="menu-group-arrow">›</span></button>
+      <button class="menu-group-header" type="button" aria-expanded="false">게임 찾기 <span class="menu-group-arrow" aria-hidden="true">›</span></button>
       <div class="menu-group-body">
         ${recommendLinks}
         <a href="${p}game/owned-games.html">전체 게임</a>
@@ -295,7 +295,7 @@
       <a href="${p}game/game-reviews.html">플레이 기록<span class="menu-solo-verb"> 보기</span></a><span class="menu-solo-dot" aria-hidden="true">·</span><a href="${p}game/game-reviews.html?tab=input" data-menu-no-current aria-label="플레이 기록 남기기">남기기</a>
     </div>
     <div class="menu-group" data-menu-hub="club">
-      <button class="menu-group-header" type="button">동호회 모임 <span class="menu-group-arrow">›</span></button>
+      <button class="menu-group-header" type="button" aria-expanded="false">동호회 모임 <span class="menu-group-arrow" aria-hidden="true">›</span></button>
       <div class="menu-group-body">
         <a href="${p}club/club-schedule.html">모임 플래너</a>
         <a href="${p}club/club-intro.html">모임원 프로필</a>

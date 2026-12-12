@@ -201,7 +201,7 @@ function _recommendCardHtml(game, index){
 
             <div class="game-meta">
 
-              <span>
+              <span class="game-card-players">
                 👥 ${(p => p.includes('~') ? p.replace(/명$/, '') : p)(formatPlayers(card.bestPlayers))}
               </span>
 
@@ -246,7 +246,7 @@ function openRecommendOverlay(){
       </span>
       <strong>${card.title}</strong>
       <div class="game-meta">
-        <span>👥 ${(p => p.includes('~') ? p.replace(/명$/, '') : p)(formatPlayers(card.bestPlayers))}</span>
+        <span class="game-card-players">👥 ${(p => p.includes('~') ? p.replace(/명$/, '') : p)(formatPlayers(card.bestPlayers))}</span>
         <span class="card-difficulty ${difficulty.className}">${difficulty.icon} ${formatDifficultyWeight(card.difficultyWeight)}</span>
         <span class="game-meta-time">⏱ ${card.playingTimeText || "-"}</span>
       </div>
@@ -437,7 +437,7 @@ if(recTabRow){
 function openRecommendSectionOnTab(tabName, behavior = 'smooth'){
   cancelRecommendTabSlide?.();
   switchRecTab(tabName);
-  setRecommendMenuActive(true);
+  refreshMenuActive();
 
   if(recommendSection){
     recommendSection.classList.remove('is-hidden');
@@ -963,26 +963,11 @@ if(recommendFilter){
    # SHOW RECOMMEND RESULTS
 ========================= */
 
-function setRecommendMenuActive(active){
-  const filterOn = document.querySelector('#recTabRow [data-rec-tab="filter"].is-active');
-  const link = document.querySelector(filterOn ? '#openRecommendFilterMenu' : '#openRecommendMenu');
-  const other = document.querySelector(filterOn ? '#openRecommendMenu' : '#openRecommendFilterMenu');
-  other?.classList.remove('is-current');
-  if(!link) return;
-  if(active){
-    link.classList.add('is-current');
-    const group = link.closest('.menu-group');
-    if(group) group.classList.add('is-open');
-  } else {
-    link.classList.remove('is-current');
-  }
-}
-
 function showRecommendResults(){
   updateRecommendFilterText();
   renderGameCards();
   closeRecommendModal();
-  setRecommendMenuActive(true);
+  refreshMenuActive();
 
   if(recommendSection){
     recommendSection.classList.remove('is-hidden');
@@ -996,7 +981,7 @@ function showRecommendResults(){
 ========================= */
 
 function backToHero(){
-  setRecommendMenuActive(false);
+  refreshMenuActive();
 
   const recommendWasOpen =
     recommendSection && !recommendSection.classList.contains('is-hidden');
@@ -1837,7 +1822,7 @@ window.addEventListener('cottage-auth-changed', () => {
     if (!current && stuck) {
       const line = headerH + bar.offsetHeight + 24;
       for (const [key, el] of targets) {
-        if (el.getBoundingClientRect().top <= line) current = key;
+        if (el.getClientRects().length && el.getBoundingClientRect().top <= line) current = key;
       }
       // 마지막 섹션이 짧아 기준선까지 못 올라와도 페이지 끝에서는 그 섹션을 채운다.
       const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
@@ -1860,6 +1845,7 @@ window.addEventListener('cottage-auth-changed', () => {
       if (on) chip.setAttribute('aria-current', 'location');
       else chip.removeAttribute('aria-current');
     }
+    refreshMenuActive();
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
   window.addEventListener('scroll', schedule, { passive: true });
