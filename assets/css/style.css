@@ -2085,12 +2085,6 @@ body.recommend-page main{
   flex-grow: 0.65;
   font-weight: 600;
 }
-#recTabRow [data-rec-tab="filter"].is-active {
-  color: var(--brown-deep);
-  background: #f4e9d8;
-  border-color: transparent;
-  box-shadow: inset 0 -2px var(--brown-deep);
-}
 #recTabFilter .recommend-start h3,
 #recTabFilter .recommend-results-title{
   color:#5a3418;
@@ -2125,11 +2119,14 @@ body.recommend-page main{
   gap:2px;
   line-height:1.25;
 }
-#recTabFilter [data-toggle-filter="players"]{
-  border-color:var(--line-strong);
-  background:#f4e9d8;
-  color:#57371f;
-  font-weight:750;
+#recTabFilter .recommend-step-head.is-selected,
+#recTabFilter .recommend-inline-option.is-selected:not(.is-none-option){
+  background:var(--brown-deep);
+  border-color:var(--brown-deep);
+  color:#fff;
+}
+#recTabFilter .recommend-inline-option.is-selected:not(.is-none-option){
+  filter:none;
 }
 #recTabFilter .recommend-filter-value{
   min-block-size:1lh;
@@ -2139,6 +2136,9 @@ body.recommend-page main{
   white-space:normal;
   word-break:keep-all;
   overflow-wrap:anywhere;
+}
+#recTabFilter .recommend-step-head.is-selected .recommend-filter-value{
+  color:var(--brown-deep-sub);
 }
 #recTabFilter .recommend-step-head { height: 100%; }
 #recTabFilter .recommend-filter-dropdown{
@@ -9237,7 +9237,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 /* tabs */
 .pr-tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 20px; }
 .pr-tab { flex: 1; padding: 10px 4px; font-size: 14px; font-weight: 700; color: var(--muted); background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer; margin-bottom: -2px; }
-.pr-tab.is-active { color: var(--brown-deep); border-bottom-color: var(--brown-deep); }
+.pr-tab.is-active { background: var(--brown-deep); color: #fff; border-bottom-color: var(--brown-deep); border-radius: 10px 10px 0 0; }
 .pr-panel { display: none; }
 .pr-panel.is-active { display: block; }
 
@@ -9764,6 +9764,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   max-width: none;
   margin-bottom: 16px;
   padding-inline: 28px;
+  background: var(--paper);
 }
 .pr-view-toggle:has(.is-tab-entering) .rec-tab-btn.is-active {
   background: transparent;
