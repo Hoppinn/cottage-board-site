@@ -394,11 +394,11 @@ textarea{
 /* 모바일 메뉴: 하위 항목을 가로로 늘어놓고 세로 바(|)로 구분한다.
    줄이 바뀐 첫 항목의 구분선은 margin-left:-1px + overflow:hidden으로 가린다. */
 @media(max-width:719px){
-  /* 폭은 가장 긴 하위 줄(모임 플래너 | 모임원 프로필)이 두 칸씩 들어가는 만큼만 둔다(Pretendard 기준 최소 201px + 여유) */
+  /* 폭은 가장 긴 하위 줄(모임 플래너 | 모임원 프로필)이 두 칸씩 들어가는 만큼만 둔다(Pretendard 기준 최소 약 194px + 여유) */
   .header-menu,
   body.owned-page .header-menu{
-    width:206px;
-    padding:14px 10px;
+    width:198px;
+    padding:12px 8px;
     gap:2px;
   }
   .menu-group.is-open > .menu-group-header{
@@ -410,7 +410,7 @@ textarea{
     gap:6px 0;
     overflow:hidden;
     padding:2px 0 0;
-    margin:0 0 10px 12px;
+    margin:0 0 8px 10px;
   }
   .header-menu .menu-group-body a{
     width:auto;
@@ -432,11 +432,13 @@ textarea{
   .menu-solo{
     position:relative;
     width:100%;
-    padding:10px 12px;
+    padding:9px 10px;
   }
-  /* 「홈」은 현재일 때 채움이 글자만 감싸게 한다(메뉴 맨 위 폭 전체가 진한 갈색이 되지 않게) */
-  .header-menu a.menu-home-link{
-    width:auto;
+  /* 위쪽 줄 안쪽 여백을 줄여 메뉴를 촘촘하게(줄 높이·좌우 모두) */
+  .header-menu > a,
+  .menu-group-header,
+  .menu-login-area .menu-kakao-login-btn{
+    padding:9px 10px;
   }
   /* 하위 메뉴 항목은 막대가 항목 사이 세로 바 자리를 대신한다 */
   .header-menu .menu-group-body a.preview-active{
@@ -587,12 +589,12 @@ body.owned-page .site-header{
     position:absolute;
     top:calc(var(--header-total-h) - 8px);
     right:16px;
-    width:206px;
+    width:198px;
     display:none;
     flex-direction:column;
     align-items:flex-start;
     gap:2px;
-    padding:14px 10px;
+    padding:12px 8px;
     border:1px solid rgba(223,199,161,0.7);
     border-radius:20px;
     background:var(--paper-2);
