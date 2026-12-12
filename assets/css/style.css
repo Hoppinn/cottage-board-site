@@ -2069,6 +2069,12 @@ body.recommend-page main{
   margin-block-end: 0;
 }
 #recTabRow > .rec-tab-btn { flex-basis: auto; }
+#recTabRow > .rec-tab-btn:not(.is-active),
+#recommend .game-card > strong,
+#recommend .game-card-description,
+#recommend .game-meta > span:where(:not([data-personal-game-badges])){
+  color:var(--brown-deep);
+}
 #recTabCourse { padding-block-start: 14px; }
 #recTabRow:has([data-rec-tab="filter"].is-active),
 #recTabFilter #recommendFilter {
@@ -2087,7 +2093,7 @@ body.recommend-page main{
 }
 #recTabFilter .recommend-start h3,
 #recTabFilter .recommend-results-title{
-  color:#5a3418;
+  color:var(--brown-deep);
   font-size:17px;
   font-weight:750;
   line-height:1.35;
@@ -2113,7 +2119,7 @@ body.recommend-page main{
 #recTabFilter .recommend-step-head{
   min-height:48px;
   padding-block:5px;
-  color:#655543;
+  color:var(--brown-deep);
   box-shadow:none;
   flex-direction:column;
   gap:2px;
@@ -2137,8 +2143,12 @@ body.recommend-page main{
   word-break:keep-all;
   overflow-wrap:anywhere;
 }
-#recTabFilter .recommend-step-head.is-selected .recommend-filter-value{
+#recTabFilter .recommend-step-head.is-selected .recommend-filter-value,
+#recTabFilter .recommend-step-head.is-selected[data-toggle-filter="players"]{
   color:var(--brown-deep-sub);
+}
+#recTabFilter .recommend-step-head.is-selected[data-toggle-filter="players"] .recommend-filter-value{
+  color:#fff;
 }
 #recTabFilter .recommend-step-head { height: 100%; }
 #recTabFilter .recommend-filter-dropdown{
@@ -2172,6 +2182,9 @@ body.recommend-page main{
 #recTabFilter .recommend-results-title {
   max-width: 668px;
   margin-inline: auto;
+}
+#recTabFilter :is(.recommend-results-count,.recommend-results-summary){
+  color:var(--brown-deep);
 }
 .recommend-results-count {
   color: var(--muted);
