@@ -288,12 +288,13 @@ if (_recommendStackState?.frame === 'child' && _recommendStackState.kind === 're
 
 
 // 메인 섹션을 헤더와 허브 칩 줄 바로 아래에 맞추는 스크롤 위치 — 허브 칩·경로 진입이 같이 쓴다.
-// 틈은 CSS scroll-margin과 같게 둔다: 추천 섹션은 칩 줄에 붙이고, 카드형 섹션은 8px 띄운다.
+// 틈은 CSS scroll-margin과 같게 둔다: 추천 섹션은 칩 줄 선에 겹치고, 카드형 섹션은 8px 띄운다.
 function homeSectionScrollTop(section){
   const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
   const chips = document.getElementById('homeHubChips');
   const chipsBottom = headerH + (chips?.offsetHeight || 0);
-  const gap = section.id === 'recommend' ? 0 : 8;
+  // 추천 섹션 윗선은 칩 줄 아래 선과 겹쳐 한 줄로 보인다(-1px).
+  const gap = section.id === 'recommend' ? -1 : 8;
   return section.getBoundingClientRect().top + window.scrollY - chipsBottom - gap;
 }
 
