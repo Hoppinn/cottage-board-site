@@ -200,7 +200,7 @@ function resetMenuGroups(){
     currentLink.style.setProperty('background', 'var(--brown-deep)', 'important');
     currentLink.style.setProperty('color', '#fff', 'important');
     currentLink.style.setProperty('font-weight', '900', 'important');
-    currentLink.style.setProperty('border-radius', '8px', 'important');
+    currentLink.style.setProperty('border-radius', '0', 'important');
     openMenuGroupAncestors(currentLink);
   }
 }
@@ -245,7 +245,7 @@ function refreshMenuActive() {
     currentLink.style.setProperty('background', 'var(--brown-deep)', 'important');
     currentLink.style.setProperty('color', '#fff', 'important');
     currentLink.style.setProperty('font-weight', '900', 'important');
-    currentLink.style.setProperty('border-radius', '8px', 'important');
+    currentLink.style.setProperty('border-radius', '0', 'important');
     openMenuGroupAncestors(currentLink);
   }
 }
