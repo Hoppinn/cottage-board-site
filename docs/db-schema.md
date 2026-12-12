@@ -36,6 +36,7 @@
 | 028 프로필 보드 IA 데이터 | ✅ **운영 DB 반영 + 검증 (2026-08-31)** — `profile_hardest_games`(사용자별 순서 1~2), 원자 교체 RPC, `meeting_votes.play_traits`의 `hard_game_learning_ok` 확장을 포함한다. |
 | 029 프로필 선호 웨이트 코드 | ✅ **운영 DB 적용 확인 (2026-08-31)** — `profiles.preferred_game_depths TEXT[]`는 신규 선호 웨이트 `weight_intro\|weight_light\|weight_heavy\|weight_hardcore`와 기존 legacy `light\|medium\|deep`를 함께 허용한다. 기존 legacy 값은 자동 변환하지 않는다. 적용 SQL의 `invalid_depth_rows = 0`을 확인했다. |
 | 038 `meeting_votes.time_valid` 종료 시각 상한 | ✅ **운영 DB 반영 + 검증 (2026-12-11)** — 종료 상한 27시를 확인했고, 적용 전의 신청 157건은 내용까지 일치했다. 운영 제약을 복제한 임시 테이블에서 19시~24시와 27시 종료를 허용하고, 27시 초과와 시작·종료 시각이 같은 경우를 거부했다. |
+| 039 `page_events` 회원당 `signup_complete` 1건 (부분 unique index) | ⏳ **미적용 (승인 대기, 2026-12-12)** — 같은 회원의 가입 이벤트가 반복 기록돼 새 회원 알림이 다시 뜬 문제(DEBUGGING_HISTORY 2026-12-11 재발)를 DB에서 막는다. 회원별 첫 기록만 남기고 중복(현재 id 9580 1건)을 지운 뒤 `(user_id) WHERE event_type='signup_complete'` unique index를 만든다. 적용 후 중복 insert는 23505로 거부되고 `trackEvent`는 이 오류를 조용히 넘긴다. 롤백: `DROP INDEX public.page_events_signup_complete_once;`(지운 중복 행은 복원하지 않음). |
 
 ### ⚙️ PostgREST `max-rows` = 50000 (2026-07-18 변경, 마이그레이션 아님)
 

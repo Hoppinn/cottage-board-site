@@ -1536,35 +1536,21 @@ const refreshRecentPlayNavigation = (() => {
     if (body.scrollTop) body.scrollTop = 0;
   }
 
-  // 한 번 밀면 바로 옆 카드까지만 넘긴다 — 세게 밀어 관성이 이어져도 그 카드에서 멈춘다.
-  let swipeFrom = null;
+  // 한 번 밀면 바로 옆 카드까지만 넘긴다 — 카드의 scroll-snap-stop: always(style.css)에 맡긴다.
+  // 관성 스크롤 중에 scrollLeft를 되돌리던 보정은 휴대폰에서 여러 장을 지나쳤다가 옆 카드로
+  // 돌아와 멈추게 해서 지웠다(2026-12-12 사용자 확인).
   function cardStep() {
     const [first, second] = body.children;
     return second ? second.offsetLeft - first.offsetLeft : 0;
   }
-  function limitSwipe() {
-    const step = cardStep();
-    if (swipeFrom === null || !step) return;
-    const target = Math.min(Math.max(body.scrollLeft, (swipeFrom - 1) * step), (swipeFrom + 1) * step);
-    if (Math.abs(target - body.scrollLeft) < 1) return;
-    body.style.overflowX = 'hidden';
-    body.scrollLeft = target;
-    requestAnimationFrame(() => { body.style.overflowX = ''; });
-  }
-  body.addEventListener('touchstart', () => {
-    const step = cardStep();
-    swipeFrom = step ? Math.round(body.scrollLeft / step) : null;
-  }, { passive: true });
 
   function updateNavigation() {
-    limitSwipe();
     prev.disabled = body.scrollLeft <= 1;
     next.disabled = body.scrollWidth - body.clientWidth - body.scrollLeft <= 1;
     fitHeight();
   }
 
   function moveCard(direction) {
-    swipeFrom = null;
     const step = cardStep();
     if (!step) return;
     const target = Math.round(body.scrollLeft / step) + direction;
@@ -1578,7 +1564,6 @@ const refreshRecentPlayNavigation = (() => {
   new ResizeObserver(updateNavigation).observe(body);
 
   return recordId => {
-    swipeFrom = null;
     controls.hidden = body.children.length < 2;
     cardResize.disconnect();
     for (const card of body.children) cardResize.observe(card);
