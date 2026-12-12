@@ -840,12 +840,12 @@ body.owned-page .site-header{
   top:var(--header-total-h);
   z-index:900;
   display:flex;
-  gap:6px;
   height:var(--home-hub-chips-h);
   /* 아래 선과 추천 섹션 윗선이 한 줄로 겹치게 1px 끌어올린다 */
   margin:0 0 -1px;
-  /* 위를 3px 더 두어 칩 글자 위(히어로 끝·헤더 아래까지)와 아래(칩 줄 선까지) 간격을 같게 한다 */
-  padding:9px 12px 6px;
+  /* 칸 채움식 — 칸이 줄 높이·화면 폭을 다 쓰고, 현재 칸은 칸 전체를 진갈색으로 채운다.
+     첫 화면에서는 채운 「홈」 칸이 바로 위 히어로와 이어져 탭처럼 보인다. */
+  padding:0;
   background:var(--bg);
   border-bottom:1px solid rgba(223,199,161,0.45);
 }
@@ -857,9 +857,9 @@ body.owned-page .site-header{
   align-items:center;
   justify-content:center;
   margin:0;
-  padding:0 3px;
+  padding:0 4px;
   border:0;
-  border-radius:10px;
+  border-radius:0;
   background:transparent;
   color:var(--muted);
   font:inherit;
@@ -871,11 +871,11 @@ body.owned-page .site-header{
   transition:background-color .2s ease, color .2s ease;
 }
 /* 「홈」은 한 글자라 채워졌을 때 너무 좁지 않게 양옆을 더 둔다 */
-.home-hub-chip[data-home-hub="home"]{ padding:0 9px; }
+.home-hub-chip[data-home-hub="home"]{ padding:0 16px; }
 .home-hub-chip + .home-hub-chip::before{
   content:"";
   position:absolute;
-  left:-3.5px;
+  left:0;
   top:30%;
   bottom:30%;
   width:1px;
@@ -885,6 +885,9 @@ body.owned-page .site-header{
   background:var(--brown-deep);
   color:#fff;
 }
+/* 채운 칸 양옆 구분선은 감춘다 — 칸 경계가 곧 구분이다 */
+.home-hub-chip.is-current::before,
+.home-hub-chip.is-current + .home-hub-chip::before{ display:none; }
 @media(hover:hover){
   .home-hub-chip:not(.is-current):hover{ background:rgba(232,217,192,0.6); color:var(--ink); }
 }
