@@ -129,7 +129,7 @@ function getRecommendMenuLink(){
   const active = document.querySelector(filterOn ? '#openRecommendFilterMenu' : '#openRecommendMenu');
   const other = document.querySelector(filterOn ? '#openRecommendMenu' : '#openRecommendFilterMenu');
   if (other) {
-    other.classList.remove('is-current', 'preview-active');
+    other.classList.remove('is-current');
     ['background','color','font-weight','border-radius'].forEach(p => other.style.removeProperty(p));
   }
   return active;
@@ -153,12 +153,15 @@ function closeMenuGroupBranch(group){
   group.querySelectorAll('.menu-group').forEach(child => setMenuGroupOpen(child, false));
 }
 
-// 메인에서 아무 섹션도 보고 있지 않을 때(첫 화면·히어로)는 「홈」에 같은 막대를 단다 — 칩 줄의 「홈」 채움과 같은 뜻.
+// 메인 메뉴 표시 규칙: 채움(is-current) = 지금 있는 원본, 막대(preview-active) = 보고 있는 다른 페이지의 미리보기.
+// 메인에서 추천 섹션(입문 코스·인원으로 찾기의 원본)을 보고 있지 않으면 「홈」이 현재 항목이다.
+// 플레이 기록·모임 미리보기 섹션에서는 「홈」 채움과 해당 항목 막대가 함께 보인다.
 function markHomeMenuWhenTop(isIndex){
   const homeLink = document.querySelector('.header-menu .menu-home-link');
   if (!homeLink) return;
-  homeLink.classList.toggle('preview-active',
-    isIndex && !document.querySelector('.header-menu a.preview-active:not(.menu-home-link)'));
+  const current = isIndex && !document.querySelector('#openRecommendMenu.is-current, #openRecommendFilterMenu.is-current');
+  homeLink.classList.toggle('is-current', current);
+  if (!current) ['background','color','font-weight','border-radius'].forEach(p => homeLink.style.removeProperty(p));
 }
 
 function resetMenuGroups(){
@@ -207,10 +210,10 @@ function resetMenuGroups(){
   const recEl = document.getElementById('recommend');
   const recommendLink = getRecommendMenuLink();
   if (recEl && recommendLink) {
-    // 메인의 추천 섹션도 플레이 기록·모임과 같은 「보는 중」 표시(왼쪽 막대)를 쓴다. 현재 페이지 표시는 「홈」이 맡는다.
+    // 입문 코스·인원으로 찾기는 메인의 추천 섹션 자체가 원본이라 막대가 아니라 현재 항목 채움으로 표시한다
+    // (메뉴에서 눌렀을 때 index-page.js setRecommendMenuActive가 다는 표시와 같다).
     const isRecActive = !previewShown && recEl.getBoundingClientRect().top < halfH;
-    recommendLink.classList.toggle('preview-active', isRecActive);
-    if (isRecActive) openMenuGroupAncestors(recommendLink);
+    recommendLink.classList.toggle('is-current', isRecActive);
   }
   markHomeMenuWhenTop(isIndex);
 
@@ -243,7 +246,10 @@ function refreshMenuActive() {
 
   // recommend is-current + 인라인 스타일 초기화
   const recommendLink = getRecommendMenuLink();
-  if (recommendLink) recommendLink.classList.remove('preview-active');
+  if (recommendLink) {
+    recommendLink.classList.remove('is-current');
+    ['background','color','font-weight','border-radius'].forEach(p => recommendLink.style.removeProperty(p));
+  }
 
   // 그룹 닫기 후 재계산
   document.querySelectorAll('.menu-group').forEach(g => g.classList.remove('is-open'));
@@ -271,8 +277,14 @@ function refreshMenuActive() {
   const recEl = document.getElementById('recommend');
   if (recEl && recommendLink) {
     const isRecActive = !previewShown && recEl.getBoundingClientRect().top < halfH;
-    recommendLink.classList.toggle('preview-active', isRecActive);
-    if (isRecActive) openMenuGroupAncestors(recommendLink);
+    recommendLink.classList.toggle('is-current', isRecActive);
+    if (isRecActive) {
+      recommendLink.style.setProperty('background', '#7a4828', 'important');
+      recommendLink.style.setProperty('color', '#fff', 'important');
+      recommendLink.style.setProperty('font-weight', '900', 'important');
+      recommendLink.style.setProperty('border-radius', '8px', 'important');
+      openMenuGroupAncestors(recommendLink);
+    }
   }
   markHomeMenuWhenTop(isIndex);
 
