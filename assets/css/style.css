@@ -2997,7 +2997,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
    모서리 없이 화면 폭을 꽉 채우는 띠다. 제목은 흰색·크고 굵게, 서브는 베이지·얇게.
    높이는 위아래 여백으로 정해 서브가 있으면 자연히 늘어난다(없을 때 min-height 108px). */
 .page-mini-hero,
-.owned-page-hero{
+.owned-page-hero,
+.about-hero{
   position:relative;
   box-sizing:border-box;
   min-height:108px;
@@ -3013,7 +3014,8 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
   background:var(--brown-deep);
 }
 .page-mini-hero::before,
-.owned-page-hero::before{
+.owned-page-hero::before,
+.about-hero::before{
   content:"";
   position:absolute;
   top:0;
@@ -3028,8 +3030,12 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 }
 /* main을 붙여 .inner-page h1·.owned-games-page h1(본문 제목 규칙)보다 앞서게 한다 */
 main .page-mini-hero h1,
-main .owned-page-hero h1{
+main .owned-page-hero h1,
+main .about-hero h2,
+main .about-hero .about-hero-title--oneline{
   position:relative;
+  white-space:normal;
+  word-break:keep-all;
   max-width:none;
   z-index:1;
   width:100%;
@@ -3043,7 +3049,8 @@ main .owned-page-hero h1{
   text-shadow:0 2px 14px rgba(0,0,0,0.6);
 }
 .page-mini-hero .about-hero-sub,
-.owned-page-hero .owned-page-hero-sub{
+.owned-page-hero .owned-page-hero-sub,
+.about-hero .about-hero-sub{
   position:relative;
   z-index:1;
   margin:8px 0 0;
@@ -3055,10 +3062,11 @@ main .owned-page-hero h1{
   text-shadow:0 1px 8px rgba(0,0,0,0.5);
 }
 /* PC의 세로 스크롤바만큼 100vw가 화면보다 넓어 띠가 가로 스크롤을 만들지 않게 자른다 */
-html:has(.page-mini-hero, .owned-page-hero){ overflow-x:clip; }
+html:has(.page-mini-hero, .owned-page-hero, .about-hero){ overflow-x:clip; }
 /* 서브타이틀이 있으면 위아래를 조금 더 띄운다 — 두 줄 덩어리가 띠 끝에 붙어 보이지 않게 */
 .page-mini-hero:has(.about-hero-sub),
-.owned-page-hero:has(.owned-page-hero-sub){
+.owned-page-hero:has(.owned-page-hero-sub),
+.about-hero:has(.about-hero-sub, .about-hero-eyebrow){
   padding-top:28px;
   padding-bottom:28px;
 }
@@ -3070,8 +3078,9 @@ html:has(.page-mini-hero, .owned-page-hero){ overflow-x:clip; }
 }
 .page-mini-hero--price::before{ background-image:url('../images/main/photo-snack.jpg'); }
 .page-mini-hero--cozy::before{ background-image:url('../images/main/photo-cozy.jpg'); }
+/* 소개 페이지는 매장 전경 — 전경 사진을 새로 찍으면 이 그림만 바꾼다 */
+.about-hero--exterior::before{ background-image:url('../images/main/photo-exterior.jpg'); background-position:center 60%; }
 .page-mini-hero--price{display:none;}
-.requests-page .about-hero h2{font-size:clamp(16px,4.5vw,22px);}
 .requests-page .inner-page{padding-top:20px;}
 
 .inner-page{
@@ -6004,38 +6013,32 @@ html:has(.page-mini-hero, .owned-page-hero){ overflow-x:clip; }
 /* =========================
    # ABOUT PAGE
 ========================= */
+/* 소개·안내·요청 페이지 머리 — 하위 페이지 타이틀 띠(.page-mini-hero)와 같은 띠다.
+   부모가 화면 폭 전체(main)라 글자는 --page-x(PC에서는 720px 본문 칸 왼쪽 끝)에 맞춘다. */
 .about-hero{
-  position:relative;
-  background:linear-gradient(160deg,var(--brown-deep) 0%,var(--brown-deep-2) 100%);
-  margin:calc(var(--header-total-h) + 46px) 16px 6px;
-  padding:clamp(17px,4.3vw,28px) 20px clamp(17px,4.3vw,28px);
-  border-radius:16px;
-  text-align:center;
-  color:#fff;
+  /* 경로 표시가 띠 위(top:-24px)에 걸려 있어 자르지 않는다 */
+  overflow:visible;
+  margin:calc(var(--header-total-h) + 46px) 0 6px;
+  padding-left:var(--page-x);
+  padding-right:var(--page-x);
 }
+.about-hero .breadcrumb{
+  left:var(--page-x);
+}
+/* 위 작은 글 — 메인 히어로의 「함께 빠져들고 싶은 보드게임 공간」처럼 알약 없이 글자만 */
 .about-hero-eyebrow{
-  display:inline-block;
-  margin-bottom:12px;
-  padding:4px 14px;
-  border-radius:999px;
-  background:rgba(255,255,255,.15);
-  font-size:12px;
-  font-weight:900;
-  letter-spacing:.06em;
-  color:#fff;
+  position:relative;
+  z-index:1;
+  margin:0 0 6px;
+  font-size:12.5px;
+  font-weight:700;
+  letter-spacing:.02em;
+  color:var(--brown-deep-sub);
+  text-shadow:0 1px 8px rgba(0,0,0,0.5);
 }
-.about-hero h2,
-.about-hero .about-hero-title--oneline{
-  margin:0;
-  font-size:clamp(22px,6vw,36px);
-  font-weight:900;
-  line-height:1.25;
-  word-break:keep-all;
-  color:#fff;
-}
-.about-hero-title--oneline{
-  font-size:clamp(18px,5.2vw,32px);
-  white-space:nowrap;
+.about-hero-title-row{
+  position:relative;
+  z-index:1;
 }
 .about-hero-sub{
   margin:0;
@@ -10270,58 +10273,12 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     border-radius:0;
   }
 
-  /* ── about 히어로: PC에서 720px 중앙 + 라운딩 ── */
-  .about-hero{
-    position:relative;
-    max-width:720px;
-    margin-top:calc(var(--header-total-h) + 46px);
-    margin-left:auto;
-    margin-right:auto;
-    border-radius:16px;
-    padding-top:clamp(12px,1.8vw,16px);
-    padding-bottom:clamp(12px,1.8vw,16px);
-    padding-left:36px;
-    padding-right:36px;
-    text-align:left;
-  }
-  /* breadcrumb: 카드 위로 절대배치 */
+  /* ── about 히어로: 띠 규칙(.page-mini-hero와 공유)을 따른다. 경로 표시만 띠 위에 둔다 ── */
   .about-hero .breadcrumb{
-    position:absolute;
     top:-26px;
-    left:0;
-    color:#8c6a4a;
     font-size:12px;
-    margin-bottom:0;
-    font-weight:600;
-  }
-  .about-hero .breadcrumb a{
-    color:#8c6a4a;
-  }
-  .about-hero-title-row{
-    display:flex;
-    align-items:baseline;
-    gap:clamp(10px,2vw,20px);
-  }
-  .about-hero h2,
-  .about-hero .about-hero-title--oneline{
-    font-size:clamp(15px,1.9vw,22px);
-    white-space:nowrap;
-    flex-shrink:0;
-    margin-bottom:0;
-  }
-  .about-hero h2 br,
-  .about-hero-sub br{
-    display:none;
-  }
-  .about-hero-sub{
-    font-size:clamp(11px,1.1vw,13px);
   }
   .club-hero-sub{margin-top:0;}
-  .about-hero-eyebrow{
-    font-size:11px;
-    padding:4px 12px;
-    margin-bottom:6px;
-  }
 
   /* ── about 섹션 폰트 ── */
   .about-intro-text{
@@ -10493,11 +10450,14 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
   /* ── 타이틀 띠: PC는 글씨 일괄 확대 대신 띠 비율을 키운다 ── */
   .page-mini-hero,
-  .owned-page-hero{
+  .owned-page-hero,
+  .about-hero{
     min-height:124px;
   }
   main .page-mini-hero h1,
-  main .owned-page-hero h1{
+  main .owned-page-hero h1,
+  main .about-hero h2,
+  main .about-hero .about-hero-title--oneline{
     font-size:38px;
   }
 
