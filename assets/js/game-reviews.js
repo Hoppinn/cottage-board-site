@@ -235,7 +235,13 @@
     root.querySelector('.pr-panel.is-active')?.classList.remove('is-active');
     tab.classList.add('is-active');
     document.getElementById('prPanel' + cap(tab.dataset.tab)).classList.add('is-active');
+    announceHubTab(tab.dataset.tab);
     return true;
+  }
+
+  // 헤더 메뉴의 「보기 · 남기기」가 지금 열린 탭을 현재 항목으로 표시하게 알린다(script-nav.js가 받는다).
+  function announceHubTab(tab) {
+    window.dispatchEvent(new CustomEvent('cottage-records-tab', { detail: { tab } }));
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -290,6 +296,7 @@
     });
 
     renderInputPanel();
+    if (!embedded) announceHubTab(startInput ? 'input' : 'records');
     const loading = startInput ? Promise.resolve() : loadRecords();
     if (startInput && embedded) setTimeout(() => {
       if (!recordsData && !recordsLoading) void loadRecords();
