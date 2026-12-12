@@ -440,6 +440,13 @@ textarea{
   .menu-login-area .menu-kakao-login-btn{
     padding:9px 10px;
   }
+  /* 「홈」이 현재일 때는 글자만 감싸는 채움(모서리 8px, 다른 현재 항목과 같음).
+     안쪽 여백 + 바깥 여백이 다른 줄의 안쪽 여백(9px 10px)과 같아 글자 위치·줄 높이가 그대로다. */
+  .header-menu a.menu-home-link.is-current{
+    width:auto;
+    padding:4px 8px;
+    margin:5px 0 5px 2px;
+  }
   /* 하위 메뉴 항목은 막대가 항목 사이 세로 바 자리를 대신한다 */
   .header-menu .menu-group-body a.preview-active{
     border-left-color:transparent;
