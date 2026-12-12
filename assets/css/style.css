@@ -335,22 +335,24 @@ textarea{
   border-radius:10px;
 }
 
-/* index.html 스크롤 미리보기 — 갈색 점만, 배경/색상 변경 없음 */
-.header-menu a.preview-active::after,
-.menu-solo:has(a.preview-active)::after{
-  content:'';
-  display:inline-block;
-  width:5px;
-  height:5px;
-  border-radius:50%;
-  background:var(--green);
-  margin-left:6px;
-  vertical-align:middle;
+/* index.html 스크롤 미리보기 — 지금 보는 섹션의 메뉴 항목 왼쪽에 짧은 갈색 막대.
+   현재 페이지 표시(진한 갈색 채움)보다 약한 「보는 중」 표시다. 플레이 기록 줄은 「보기」가 아니라 줄 전체에 단다. */
+.header-menu a.preview-active,
+.menu-solo:has(a.preview-active){
   position:relative;
-  top:-1px;
 }
-/* 플레이 기록 「보기 · 남기기」 줄은 점을 「보기」 뒤가 아니라 줄 끝에 둔다(가운뎃점과 헷갈리지 않게) */
-.header-menu .menu-solo a.preview-active::after{ content:none; }
+.header-menu a.preview-active::before,
+.menu-solo:has(a.preview-active)::before{
+  content:'';
+  position:absolute;
+  left:0;
+  top:22%;
+  bottom:22%;
+  width:3px;
+  border-radius:2px;
+  background:#8a5e42;
+}
+.header-menu .menu-solo a.preview-active::before{ content:none; }
 
 /* 서브메뉴 active */
 .menu-group-body a.is-current{
@@ -392,10 +394,10 @@ textarea{
 /* 모바일 메뉴: 하위 항목을 가로로 늘어놓고 세로 바(|)로 구분한다.
    줄이 바뀐 첫 항목의 구분선은 margin-left:-1px + overflow:hidden으로 가린다. */
 @media(max-width:719px){
-  /* 폭은 가장 긴 하위 줄(모임 플래너 | 모임원 프로필)이 두 칸씩 들어가는 만큼만 둔다(Pretendard 기준 최소 212px + 여유) */
+  /* 폭은 가장 긴 하위 줄(모임 플래너 | 모임원 프로필)이 두 칸씩 들어가는 만큼만 둔다(Pretendard 기준 최소 201px + 여유) */
   .header-menu,
   body.owned-page .header-menu{
-    width:220px;
+    width:206px;
     padding:14px 10px;
     gap:2px;
   }
@@ -413,7 +415,7 @@ textarea{
   .header-menu .menu-group-body a{
     width:auto;
     margin-left:-1px;
-    padding:3px 10px;
+    padding:3px 8px;
     border-left:1px solid #d6c2a2;
     border-radius:0;
     font-size:13.5px;
@@ -432,12 +434,13 @@ textarea{
     width:100%;
     padding:10px 12px;
   }
-  /* 모바일은 다른 줄의 › 화살표 자리(오른쪽 끝)에 점을 둔다 */
-  .menu-solo:has(a.preview-active)::after{
-    position:absolute;
-    right:14px;
-    top:50%;
-    margin:-2.5px 0 0;
+  /* 「홈」은 현재일 때 채움이 글자만 감싸게 한다(메뉴 맨 위 폭 전체가 진한 갈색이 되지 않게) */
+  .header-menu a.menu-home-link{
+    width:auto;
+  }
+  /* 하위 메뉴 항목은 막대가 항목 사이 세로 바 자리를 대신한다 */
+  .header-menu .menu-group-body a.preview-active{
+    border-left-color:transparent;
   }
   .header-menu .menu-solo a{
     width:auto;
@@ -584,7 +587,7 @@ body.owned-page .site-header{
     position:absolute;
     top:calc(var(--header-total-h) - 8px);
     right:16px;
-    width:220px;
+    width:206px;
     display:none;
     flex-direction:column;
     align-items:flex-start;
@@ -2812,6 +2815,15 @@ body.sheet-open{
   margin-left: -3px;
   color: #8a6a4a;
   font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+/* 긴 닉네임은 한 줄로 줄이고 말줄임 — 「내 보드」·화살표는 그대로 보인다 */
+#kakaoLoginText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 @media(max-width:719px){
   .menu-kakao-login-btn.is-logged-in .menu-login-board {
@@ -9765,6 +9777,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     color:#5a3418;
     font-size:12.5px;
   }
+  /* PC 상단 줄은 폭이 빠듯하고 로고가 홈 역할을 하므로 「홈」은 모바일 메뉴에만 둔다 */
+  .header-menu a.menu-home-link{ display:none; }
 
   /* 메뉴 그룹 화살표 숨김 (PC에선 드롭다운으로 대체) */
   .menu-group-arrow{ display:none; }
