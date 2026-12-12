@@ -964,7 +964,8 @@ async function verifyRecommendationSheets(context) {
   const capStatus = difficulty.getByText('헤비·하드코어 제외');
   const difficultyTools = page.locator('#recommendDifficultyTools');
   const cap = difficultyTools.getByRole('button', { name: '헤비·하드코어 제외' });
-  const guide = difficultyTools.getByRole('button', { name: '난이도 안내' });
+  const guide = page.getByRole('button', { name: '난이도 안내', exact: true });
+  const guideDialog = page.getByRole('dialog', { name: '난이도 안내' });
   await difficultyTools.waitFor({ state: 'hidden' });
   await capStatus.waitFor();
   await difficulty.click();
@@ -979,9 +980,11 @@ async function verifyRecommendationSheets(context) {
   assert.equal(await cap.getAttribute('aria-pressed'), 'true');
   await capStatus.waitFor();
   await guide.click();
-  await difficultyTools.locator('.dg-card').first().waitFor();
-  await guide.click();
-  await difficultyTools.locator('#dgBody').waitFor({ state: 'hidden' });
+  await guideDialog.locator('.dg-card').first().waitFor();
+  await page.keyboard.press('Escape');
+  await guideDialog.waitFor({ state: 'hidden' });
+  assert.ok(await guide.evaluate(el => el === document.activeElement));
+  if (await difficulty.getAttribute('aria-expanded') === 'false') await difficulty.click();
   await page.locator('[data-inline-type="level"][data-inline-value="heavy"]').click();
   assert.equal(await difficulty.innerText(), '난이도 ▾\n헤비·매니아');
   assert.equal(await resultsSummary.innerText(), '헤비·매니아');

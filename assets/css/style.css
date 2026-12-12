@@ -2043,7 +2043,6 @@ body.recommend-page main{
 .adjacent-tab-arrow[data-tab-step="-1"] { inset-inline-start: -10px; }
 .adjacent-tab-arrow[data-tab-step="1"] { inset-inline-end: -10px; }
 #recommendTabArrow[data-tab-step="1"] { inset-inline-end: -24px; }
-.adjacent-tab-arrow:active { background: #f3e6d5; }
 .tab-page-stage { position: relative; }
 .tab-page-stage.is-tab-sliding { overflow: clip; }
 .tab-page-stage.is-tab-sliding > [data-tab-page-motion] {
@@ -2222,7 +2221,6 @@ body.recommend-page main{
   content:"✓" / "";
   margin-inline-end:4px;
 }
-#recTabFilter #dgBody{ margin-top:6px; }
 
 .course-chip-caption{
   max-width:480px;
@@ -8725,9 +8723,14 @@ html:has(.home-band){ overflow-x:clip; }
 }
 /* 게임 찾기는 본문이 가운데 좁은 열이라 탭도 그 열(#recTabRow 폭)의 오른쪽 위에 맞춘다 */
 #recommend > .content-tabs{
+  justify-content:space-between;
+  align-items:end;
   width:calc(100% - 16px);
   max-width:484px;
   margin-inline:auto;
+}
+#recommend:has(> #recTabRow [data-rec-tab="filter"].is-active) > .content-tabs{
+  max-width:668px;
 }
 .content-tab{
   display:flex;
@@ -8742,6 +8745,22 @@ html:has(.home-band){ overflow-x:clip; }
   text-decoration:none;
   cursor:pointer;
 }
+.difficulty-guide-tab{ cursor:pointer; }
+.recommend-guide-dialog{
+  box-sizing:border-box;
+  width:min(540px, calc(100% - 32px));
+  max-height:calc(100dvh - 32px);
+  padding:16px;
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:var(--paper);
+  color:var(--brown-deep);
+  overflow:auto;
+}
+.recommend-guide-dialog::backdrop{ background:rgba(0,0,0,.48); }
+.recommend-guide-header{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.recommend-guide-header h2{ margin:0; font-size:18px; }
+.recommend-guide-header button{ min-height:40px; padding:6px 12px; background:var(--brown-deep); color:white; border:0; border-radius:8px; font:inherit; cursor:pointer; }
 .content-tab small{ font-size:10.5px; font-weight:600; color:var(--brown-deep-sub); white-space:nowrap; }
 .content-tab b{ font-size:12.5px; font-weight:900; color:#fff; white-space:nowrap; }
 @media(hover:hover){ .content-tab:hover{ background:var(--brown-deep-2); } }
@@ -8767,14 +8786,15 @@ html:has(.home-band){ overflow-x:clip; }
 .space-rules i{ font-style:normal; font-size:16px; line-height:1.3; }
 .space-rules p{ margin:0; font-size:12px; line-height:1.4; color:var(--muted); word-break:keep-all; }
 .space-rules strong{ display:block; font-size:13px; font-weight:900; color:var(--ink); }
+.space-prohibition{ display:inline-block; margin-top:4px; padding:3px 7px; border-radius:6px; background:#a53124; color:#fff; font-size:.9em; font-weight:750; line-height:1.4; }
 .space-why{ display:block; margin-top:10px; padding:18px 16px 16px; background:var(--paper); border:1px solid var(--line); border-radius:18px; color:var(--ink); text-decoration:none; }
 .space-why-label{ display:block; margin-bottom:6px; font-size:11px; font-weight:900; letter-spacing:.12em; color:var(--green); }
 .space-why strong{ display:block; font-size:19px; font-weight:900; line-height:1.35; letter-spacing:-0.4px; color:var(--brown-deep); }
 .space-why-desc{ display:block; margin-top:6px; font-size:12.5px; font-weight:600; color:var(--muted); }
-.space-why-more{ display:inline-block; margin-top:12px; font-size:13px; font-weight:900; color:var(--green); }
+.space-why-more{ display:inline-block; margin-top:12px; padding:7px 12px; border-radius:999px; background:var(--brown-deep); font-size:13px; font-weight:900; color:#fff; }
 .space-map{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; padding:12px 14px; background:var(--paper); border:1px solid var(--line); border-radius:14px; font-size:12px; font-weight:600; color:var(--muted); text-decoration:none; }
 .space-map strong{ display:block; margin-bottom:2px; font-size:13.5px; font-weight:900; color:var(--ink); }
-.space-map b{ flex:0 0 auto; padding:7px 12px; border:1px solid var(--green); border-radius:999px; background:var(--paper); font-size:12px; font-weight:900; color:var(--green); }
+.space-map b{ flex:0 0 auto; padding:7px 12px; border:1px solid var(--brown-deep); border-radius:999px; background:var(--brown-deep); font-size:12px; font-weight:900; color:#fff; }
 
 /* ── 기록 남기기 센터모달 ──
    📌 크기·레이어는 공용 플래너 센터모달(.planner-modal-overlay / .planner-modal-box)에 맞춘다.
@@ -9288,6 +9308,12 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   cursor: pointer;
   pointer-events: auto;
 }
+.adjacent-tab-arrow{
+  border-color:var(--brown-deep);
+  background:var(--brown-deep);
+  color:#fff;
+}
+.adjacent-tab-arrow:active{ background:var(--brown-deep-2); }
 .play-date-arrow:first-child { translate: -45% 0; }
 .play-date-arrow:last-child { translate: 45% 0; }
 .play-date-arrow:disabled { opacity: .4; cursor: default; pointer-events: none; }

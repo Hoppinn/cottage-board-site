@@ -1762,21 +1762,15 @@ window.addEventListener('cottage-auth-changed', () => {
    # DIFFICULTY GUIDE TOGGLE
 ========================= */
 
-(function initDgToggle() {
-  const btn     = document.getElementById('dgToggle');
-  const body    = document.getElementById('dgBody');
-  if (!btn || !body) return;
+(function initDifficultyGuide() {
+  const button = document.getElementById('dgToggle');
+  const dialog = document.getElementById('recommendDifficultyGuide');
+  if (!button || !dialog) return;
 
-  function syncOpen(open) {
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    body.hidden = !open;
-  }
-
-  btn.addEventListener('click', () => {
-    syncOpen(btn.getAttribute('aria-expanded') !== 'true');
+  button.addEventListener('click', () => dialog.showModal());
+  dialog.addEventListener('keydown', event => {
+    if (event.key === 'Escape') event.stopPropagation();
   });
-
-  syncOpen(false); // 초기 접힘
 })();
 
 

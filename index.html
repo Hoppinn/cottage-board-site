@@ -154,7 +154,7 @@
         <div class="space-rules">
           <div><i aria-hidden="true">🏠</i><p><strong>공간</strong>슬리퍼 착용, 자리·매트 정리</p></div>
           <div><i aria-hidden="true">🎲</i><p><strong>게임</strong>하나씩 이용 후 제자리</p></div>
-          <div><i aria-hidden="true">🍱</i><p><strong>음식</strong>간단한 외부음식 가능</p></div>
+          <div><i aria-hidden="true">🍱</i><p><strong>음식</strong>간단한 외부음식 가능<span class="space-prohibition">냄새 강한 음식·주류 금지</span></p></div>
           <div><i aria-hidden="true">🌙</i><p><strong>밤 10시 이후</strong>소음 자제, 특히 건물 밖</p></div>
         </div>
         <a class="space-why" href="./pages/info/about.html">
@@ -171,6 +171,48 @@
     </section>
 
 
+
+    <dialog class="recommend-guide-dialog" id="recommendDifficultyGuide" aria-labelledby="recommendDifficultyGuideTitle">
+      <div class="recommend-guide-header">
+        <h2 id="recommendDifficultyGuideTitle">난이도 안내</h2>
+        <form method="dialog"><button type="submit" aria-label="난이도 안내 닫기" autofocus>닫기</button></form>
+      </div>
+      <div class="dg-body">
+        <p class="dg-note">처음이라면 🌱 입문·추천부터 가볍게 시작해보세요.</p>
+        <div class="dg-cards">
+          <div class="dg-card dg-kids">
+            <span class="dg-icon">😊</span>
+            <p class="dg-name">아이도 가능</p>
+            <p class="dg-range">1.00 ~ 1.10</p>
+            <p class="dg-desc">아이들도 쉽게<br>즐길 수 있어요</p>
+          </div>
+          <div class="dg-card dg-beginner">
+            <span class="dg-icon">🌱</span>
+            <p class="dg-name">입문 · 추천</p>
+            <p class="dg-range">1.11 ~ 1.50</p>
+            <p class="dg-desc">처음 해도<br>쉽게 적응 가능</p>
+          </div>
+          <div class="dg-card dg-light">
+            <span class="dg-icon">🏡</span>
+            <p class="dg-name">라이트 · 패밀리</p>
+            <p class="dg-range">1.51 ~ 2.50</p>
+            <p class="dg-desc">설명 짧고 가볍게<br>즐기기 좋은 게임</p>
+          </div>
+          <div class="dg-card dg-heavy">
+            <span class="dg-icon">🧠</span>
+            <p class="dg-name">헤비 · 매니아</p>
+            <p class="dg-range">2.51 ~ 3.50</p>
+            <p class="dg-desc">전략이 깊은<br>게이머를 위한</p>
+          </div>
+          <div class="dg-card dg-hardcore">
+            <span class="dg-icon">😈</span>
+            <p class="dg-name">하드코어</p>
+            <p class="dg-range">3.51 ~ 5.00</p>
+            <p class="dg-desc">깊은 몰입과<br>긴 플레이를 위한</p>
+          </div>
+        </div>
+      </div>
+    </dialog>
 
     <!-- =========================
          # RECOMMEND SECTION
@@ -196,6 +238,7 @@
       ========================== -->
 
       <div class="content-tabs">
+        <button class="content-tab difficulty-guide-tab" id="dgToggle" type="button" aria-haspopup="dialog" aria-controls="recommendDifficultyGuide"><b>난이도 안내</b></button>
         <a class="content-tab" href="./pages/game/owned-games.html"><small>필터 걸어서 보러 가기</small><b>전체 게임 ›</b></a>
       </div>
       <div class="rec-tab-row" id="recTabRow">
@@ -241,44 +284,6 @@
                 <button class="recommend-weight-cap-chip is-on" data-action="toggle-weight-cap" type="button" aria-pressed="true">
                   헤비·하드코어 제외
                 </button>
-                <button class="dg-toggle" id="dgToggle" type="button" aria-expanded="false" aria-controls="dgBody">
-                  난이도 안내 <span class="dg-toggle-icon" aria-hidden="true">▾</span>
-                </button>
-              </div>
-              <div class="dg-body" id="dgBody" hidden>
-                <p class="dg-note">처음이라면 🌱 입문·추천부터 가볍게 시작해보세요.</p>
-                <div class="dg-cards">
-                  <div class="dg-card dg-kids">
-                    <span class="dg-icon">😊</span>
-                    <p class="dg-name">아이도 가능</p>
-                    <p class="dg-range">1.00 ~ 1.10</p>
-                    <p class="dg-desc">아이들도 쉽게<br>즐길 수 있어요</p>
-                  </div>
-                  <div class="dg-card dg-beginner">
-                    <span class="dg-icon">🌱</span>
-                    <p class="dg-name">입문 · 추천</p>
-                    <p class="dg-range">1.11 ~ 1.50</p>
-                    <p class="dg-desc">처음 해도<br>쉽게 적응 가능</p>
-                  </div>
-                  <div class="dg-card dg-light">
-                    <span class="dg-icon">🏡</span>
-                    <p class="dg-name">라이트 · 패밀리</p>
-                    <p class="dg-range">1.51 ~ 2.50</p>
-                    <p class="dg-desc">설명 짧고 가볍게<br>즐기기 좋은 게임</p>
-                  </div>
-                  <div class="dg-card dg-heavy">
-                    <span class="dg-icon">🧠</span>
-                    <p class="dg-name">헤비 · 매니아</p>
-                    <p class="dg-range">2.51 ~ 3.50</p>
-                    <p class="dg-desc">전략이 깊은<br>게이머를 위한</p>
-                  </div>
-                  <div class="dg-card dg-hardcore">
-                    <span class="dg-icon">😈</span>
-                    <p class="dg-name">하드코어</p>
-                    <p class="dg-range">3.51 ~ 5.00</p>
-                    <p class="dg-desc">깊은 몰입과<br>긴 플레이를 위한</p>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
