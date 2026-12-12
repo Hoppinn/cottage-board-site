@@ -44,7 +44,7 @@
   /* 진갈색 — 면 포인트(타이틀 띠·주요 버튼·현재 선택·강조 채움). 글자 포인트는 --green */
   --brown-deep:#24160b;
   --brown-deep-2:#3d2716;    /* 진갈색 면의 hover·그라데이션 끝 */
-  --brown-deep-sub:#e6c99a;  /* 진갈색 띠 위 서브타이틀 베이지 */
+  --brown-deep-sub:var(--bg);  /* 진갈색 위 보조 글씨와 밝은 바탕은 같은 베이지 */
   --green-2:#9a5c38;
   --green-3:#b07040;
   --ink:#2f2a21;
@@ -445,7 +445,7 @@ textarea{
     border:0;
     border-radius:0;
     background:transparent;
-    color:var(--muted);
+    color:var(--brown-deep);
     font-size:clamp(12.5px,3.5vw,14px);
     font-weight:800;
     white-space:nowrap;
@@ -481,7 +481,7 @@ textarea{
   /* 다른 허브를 눌러 펼치면 그 칸은 아래 하위 메뉴 줄과 같은 베이지로 이어진다 */
   .header-menu .menu-group.is-open:not(:has(a.is-current)) > .menu-group-header{
     background:var(--bg);
-    color:var(--ink);
+    color:var(--brown-deep);
   }
   /* 플레이 기록 칸 — 「플레이 기록」 하나만, 남기기는 페이지 탭으로 */
   .header-menu .menu-solo .menu-solo-verb,
@@ -983,7 +983,7 @@ body.owned-page .site-header{
   border:0;
   border-radius:0;
   background:transparent;
-  color:var(--muted);
+  color:var(--brown-deep);
   font:inherit;
   font-size:clamp(12.5px,3.5vw,14px);
   font-weight:800;
@@ -1982,7 +1982,7 @@ body.recommend-page main{
   border:2px dashed #c8a070;
   border-radius:22px;
   background:var(--selected-pill-bg);
-  color:var(--green);
+  color:var(--brown-deep);
   font-size:14px;
   font-weight:900;
   line-height:1.4;
@@ -2265,7 +2265,7 @@ body.recommend-page main{
   border:1.5px solid rgba(216,194,157,0.75);
   border-radius:14px;
   background:var(--paper);
-  color:#3d3528;
+  color:var(--brown-deep);
   font-size:14px;
   font-weight:700;
   font-family:inherit;
@@ -9249,7 +9249,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
 /* tabs */
 .pr-tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 20px; }
-.pr-tab { flex: 1; padding: 10px 4px; font-size: 14px; font-weight: 700; color: var(--muted); background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer; margin-bottom: -2px; }
+.pr-tab { flex: 1; padding: 10px 4px; font-size: 14px; font-weight: 700; color: var(--brown-deep); background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer; margin-bottom: -2px; }
 .pr-tab.is-active { background: var(--brown-deep); color: #fff; border-bottom-color: var(--brown-deep); border-radius: 10px 10px 0 0; }
 .pr-panel { display: none; }
 .pr-panel.is-active { display: block; }
@@ -9779,10 +9779,11 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   padding-inline: 28px;
   background: var(--paper);
 }
+.pr-view-toggle .rec-tab-btn:not(.is-active,.is-tab-entering) { color: var(--brown-deep); }
 .pr-view-toggle:has(.is-tab-entering) .rec-tab-btn.is-active {
   background: transparent;
   border-color: transparent;
-  color: var(--muted);
+  color: var(--brown-deep);
 }
 .pr-view-toggle .rec-tab-btn.is-tab-entering {
   background: var(--brown-deep);
@@ -10064,7 +10065,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   }
 
   .header-menu a.menu-link-home{
-    color:#5a3418;
+    color:var(--brown-deep);
     font-size:12.5px;
   }
   /* PC 상단 줄은 폭이 빠듯하고 로고가 홈 역할을 하므로 「홈」은 모바일 메뉴에만 둔다 */
@@ -10077,7 +10078,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .menu-group-header{
     font-size:12.5px;
     font-weight:900;
-    color:#5a3418;
+    color:var(--brown-deep);
     padding:0 5px;
     background:none;
     border:none;
@@ -10122,7 +10123,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   /* 한 줄 메뉴: 상단 다른 메뉴 이름과 같은 크기, 현재 화면은 최상위 링크처럼 밑줄 */
   .header-menu .menu-solo a{
     padding:0 4px;
-    color:#5a3418;
+    color:var(--brown-deep);
     font-size:12.5px;
     font-weight:900;
   }
