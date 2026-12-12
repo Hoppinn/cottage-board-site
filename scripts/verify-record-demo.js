@@ -1461,6 +1461,15 @@ async function main() {
           body.dataset.maxLeft = String(Math.max(+body.dataset.maxLeft, body.scrollLeft));
           body.dataset.minLeft = String(Math.min(+body.dataset.minLeft, body.scrollLeft));
         });
+        // 손을 뗀 뒤의 프레임별 이동량 — 감속만 해야 한다(다시 가속하면 브레이크 느낌이 난다).
+        window.__glide = [];
+        body.addEventListener('touchend', () => {
+          const sample = () => {
+            window.__glide.push(body.scrollLeft);
+            if (window.__glide.length < 40) requestAnimationFrame(sample);
+          };
+          requestAnimationFrame(sample);
+        }, { once: true });
       });
       const fling = await context.newCDPSession(page);
       await fling.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
@@ -1472,14 +1481,16 @@ async function main() {
       await page.waitForTimeout(900);
       return page.locator('#recentPlayBody').evaluate(body => {
         const step = body.children[1].offsetLeft - body.children[0].offsetLeft;
-        return { index: body.scrollLeft / step, max: +body.dataset.maxLeft / step, min: +body.dataset.minLeft / step };
+        const steps = window.__glide.slice(1).map((left, i) => Math.abs(left - window.__glide[i]));
+        const speedUp = Math.max(0, ...steps.slice(1).map((d, i) => d - steps[i]));
+        return { index: body.scrollLeft / step, max: +body.dataset.maxLeft / step, min: +body.dataset.minLeft / step, speedUp, firstStep: steps[0] };
       });
     };
     const forward = await flingRecentPlay(-300);
-    assert.ok(Math.abs(forward.index - 1) < 0.01 && forward.max <= 1.01, JSON.stringify(forward));
+    assert.ok(Math.abs(forward.index - 1) < 0.01 && forward.max <= 1.01 && forward.speedUp <= 1 && forward.firstStep > 5, JSON.stringify(forward));
     assert.equal(await page.locator('#recordIframeModal.is-open').count(), 0);
     const back = await flingRecentPlay(300);
-    assert.ok(Math.abs(back.index) < 0.01 && back.min >= -0.01, JSON.stringify(back));
+    assert.ok(Math.abs(back.index) < 0.01 && back.min >= -0.01 && back.speedUp <= 1, JSON.stringify(back));
     await page.locator('#recentPlayBody [data-fling-copy]').evaluateAll(cards => cards.forEach(card => card.remove()));
     // 카드 위에서 세로로 끌면 카드는 그대로이고 페이지가 스크롤된다.
     const beforeY = await page.evaluate(() => window.scrollY);
