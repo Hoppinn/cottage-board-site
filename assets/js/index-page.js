@@ -288,14 +288,12 @@ if (_recommendStackState?.frame === 'child' && _recommendStackState.kind === 're
 
 
 // 메인 섹션을 헤더와 허브 칩 줄 바로 아래에 맞추는 스크롤 위치 — 허브 칩·경로 진입이 같이 쓴다.
-// 틈은 CSS scroll-margin과 같게 둔다: 추천 섹션은 칩 줄 선에 겹치고, 카드형 섹션은 8px 띄운다.
+// 틈은 CSS scroll-margin과 같게 둔다: 세 섹션 모두 띠라서 윗선이 칩 줄 아래 선과 겹쳐 한 줄로 보인다(-1px).
 function homeSectionScrollTop(section){
   const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
   const chips = document.getElementById('homeHubChips');
   const chipsBottom = headerH + (chips?.offsetHeight || 0);
-  // 추천 섹션 윗선은 칩 줄 아래 선과 겹쳐 한 줄로 보인다(-1px).
-  const gap = section.id === 'recommend' ? -1 : 8;
-  return section.getBoundingClientRect().top + window.scrollY - chipsBottom - gap;
+  return section.getBoundingClientRect().top + window.scrollY - chipsBottom + 1;
 }
 
 function scrollToHomeSection(section, behavior = 'smooth'){
@@ -1815,13 +1813,12 @@ window.addEventListener('cottage-auth-changed', () => {
     if (hub === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
-  let frame = 0;
-  const update = () => {
-    frame = 0;
+  // 지금 허브 판정. 햄버거 메뉴(script-nav.js)도 window.getHomeHubCurrent로 같은 판정을 써서
+  // 칩 줄과 메뉴가 같은 지점에서 바뀐다.
+  const computeCurrent = () => {
     const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
     // 칩 줄이 헤더 밑에 붙기 전(첫 화면)과, 붙었어도 첫 섹션에 닿기 전에는 「홈」을 채운다.
     const stuck = bar.getBoundingClientRect().top <= headerH + 1;
-    bar.classList.toggle('is-stuck', stuck);
     let current = stuck ? pinned : 'home';
     if (!current && stuck) {
       const line = headerH + bar.offsetHeight + 24;
@@ -1834,6 +1831,15 @@ window.addEventListener('cottage-auth-changed', () => {
       if (atEnd && last && last[1].getBoundingClientRect().top < window.innerHeight) current = last[0];
     }
     if (!current) current = 'home';
+    return { stuck, current };
+  };
+  window.getHomeHubCurrent = () => computeCurrent().current;
+
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    const { stuck, current } = computeCurrent();
+    bar.classList.toggle('is-stuck', stuck);
     for (const chip of chips) {
       const on = chip.dataset.homeHub === current;
       chip.classList.toggle('is-current', on);
