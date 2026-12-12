@@ -404,3 +404,21 @@
     }
   });
 })();
+
+// 타이틀 띠 경로(.band-crumb, 「‹ ⌂ 상위 허브」) — 홈에서 들어왔으면 뒤로 가기로 돌아가 홈에서 보던 위치를 지킨다.
+// 다른 곳에서 들어왔으면 링크대로 홈의 그 허브 섹션(index.html#space 등)으로 간다.
+(function () {
+  document.addEventListener('click', function (e) {
+    const a = e.target.closest('a.band-crumb[href*="index.html#"]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    let fromHome = false;
+    try {
+      const ref = new URL(document.referrer);
+      fromHome = ref.origin === location.origin && /^\/(index\.html)?$/.test(ref.pathname);
+    } catch (_) { /* referrer 없음 */ }
+    if (fromHome && history.length > 1) {
+      e.preventDefault();
+      history.back();
+    }
+  });
+})();

@@ -71,9 +71,12 @@ async function verifyNavigation(context) {
     await datesPage.locator('#recentPlayBody .rp-rich-card').first().waitFor({ state: 'attached' });
     await datesPage.waitForFunction(count => {
       const maxScroll = document.scrollingElement.scrollHeight - window.innerHeight;
-      const sectionTop = document.querySelector('#meeting').getBoundingClientRect().top + window.scrollY;
+      const section = document.querySelector('#meeting');
+      const sectionTop = section.getBoundingClientRect().top + window.scrollY;
       const header = document.querySelector('.site-header').offsetHeight;
-      const destination = count ? Math.min(sectionTop - header, maxScroll) : maxScroll;
+      // 섹션 머리는 헤더 밑에 붙는 허브 칩 줄 아래에 닿는다(#meeting scroll-margin-top)
+      const chips = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+      const destination = count ? Math.min(sectionTop - header - chips, maxScroll) : maxScroll;
       return Math.abs(window.scrollY - destination) < 2;
     }, count);
   }
@@ -810,9 +813,11 @@ async function verifyRecommendationSheets(context) {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
 
-  const banner = page.locator('#recommend .recommend-header');
+  // 섹션 머리 띠에는 제목·부제만 두고, 전체 게임 링크는 본문 위 탭에 붙는다.
+  const banner = page.locator('#recommend .home-band');
   await banner.getByRole('heading', { name: '게임 찾기' }).waitFor();
-  assert.equal(await banner.locator('a[href*="owned-games"]').count(), 0);
+  assert.equal(await banner.locator('a').count(), 0);
+  assert.equal(await page.locator('#recommend > .content-tabs a[href*="owned-games"]').count(), 1);
 
   // 추천 본문 높이는 현재 탭 본문만 따른다 — 숨은 탭 때문에 아래 여백이 생기지 않는다.
   const recommendationBounds = () => page.locator('#recommendTabPages').evaluate(stage => {

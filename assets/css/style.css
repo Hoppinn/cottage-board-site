@@ -1023,6 +1023,7 @@ body:has(.home-hub-chips.is-stuck) .site-header{ border-bottom-color:transparent
 }
 /* 칩 줄로 이동하는 섹션은 헤더와 칩 줄 아래에서 시작한다(html scroll-padding-top이 헤더 몫).
    세 섹션 모두 윗선이 칩 줄 아래 선과 한 줄로 겹치게 붙인다(1px 겹침) — index-page.js homeSectionScrollTop과 같은 값. */
+#space,
 #recommend,
 #recent-play,
 #meeting{ scroll-margin-top:calc(var(--home-hub-chips-h) - 1px); }
@@ -1111,7 +1112,8 @@ body:has(.home-hub-chips.is-stuck) .site-header{ border-bottom-color:transparent
 #recommend,
 body.recommend-page #recommend{
   display:block !important;
-  padding-top:24px;
+  /* 섹션 머리 띠(.home-band)가 섹션 맨 위에 붙는다 */
+  padding-top:0;
 }
 
 #recommend.is-hidden{
@@ -3117,21 +3119,21 @@ html:has(body.embed-mode) { scroll-padding-top: 0; }
 
 /* ── 공통 타이틀 띠 (게임위치, 플레이기록 등) ──
    메인 히어로와 같은 문법: 진갈색(--brown-deep) 바탕, 사진은 오른쪽에서 바탕색으로 스며든다.
-   모서리 없이 화면 폭을 꽉 채우는 띠다. 제목은 흰색·크고 굵게, 서브는 베이지·얇게.
-   높이는 위아래 여백으로 정해 서브가 있으면 자연히 늘어난다(없을 때 min-height 108px). */
+   모서리 없이 화면 폭을 꽉 채우는 띠이고 헤더 바로 아래에 붙는다. 홈 섹션 머리 띠(.home-band)와 두께가 같다.
+   띠 안 글자는 두 줄까지 — 하위 페이지는 상위 허브로 가는 경로(.band-crumb) + 제목. 부제는 띠 바로 아래(.band-sub). */
 .page-mini-hero,
 .owned-page-hero,
 .about-hero{
   position:relative;
   box-sizing:border-box;
-  min-height:108px;
-  margin:8px calc(50% - 50vw) 14px;
+  min-height:140px;
+  margin:-28px calc(50% - 50vw) 0;
   /* 글자는 본문 왼쪽 끝에 맞춘다 — 부모 바깥 여백(50vw - 50%)만큼 안쪽으로 */
-  padding:24px max(18px, calc(50vw - 50%));
+  padding:22px max(18px, calc(50vw - 50%)) 20px;
   display:flex;
   flex-direction:column;
   align-items:flex-start;
-  justify-content:center;
+  justify-content:flex-end;
   text-align:left;
   overflow:hidden;
   background:var(--brown-deep);
@@ -3186,13 +3188,53 @@ main .about-hero .about-hero-title--oneline{
 }
 /* PC의 세로 스크롤바만큼 100vw가 화면보다 넓어 띠가 가로 스크롤을 만들지 않게 자른다 */
 html:has(.page-mini-hero, .owned-page-hero, .about-hero){ overflow-x:clip; }
-/* 서브타이틀이 있으면 위아래를 조금 더 띄운다 — 두 줄 덩어리가 띠 끝에 붙어 보이지 않게 */
-.page-mini-hero:has(.about-hero-sub),
-.owned-page-hero:has(.owned-page-hero-sub),
-.about-hero:has(.about-hero-sub, .about-hero-eyebrow){
-  padding-top:28px;
-  padding-bottom:28px;
+/* 띠 안 경로 — 「‹ ⌂ 상위 허브」, 전부 베이지. 홈의 그 허브 섹션으로 간다(홈에서 왔으면 header.js가 뒤로 가기로 바꿔 보던 위치로) */
+.band-crumb{
+  position:relative;
+  z-index:1;
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  margin:0 0 10px -2px;
+  font-size:13px;
+  font-weight:800;
+  line-height:1.2;
+  color:var(--brown-deep-sub) !important;
+  text-decoration:none;
+  text-shadow:0 1px 8px rgba(0,0,0,0.5);
 }
+.band-crumb::before{
+  content:"‹";
+  margin-top:-2px;
+  font-size:18px;
+  line-height:1;
+}
+.band-crumb-home{
+  width:14px;
+  height:14px;
+  margin-top:-1px;
+  background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-8 9 8'/%3E%3Cpath d='M5 10v10h14V10'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-8 9 8'/%3E%3Cpath d='M5 10v10h14V10'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+@media(hover:hover){ .band-crumb:hover{ color:#fff !important; } }
+/* 띠 바로 아래 부제 — 띠 안 두 줄 원칙으로 밖에 둔다 */
+.band-sub{
+  max-width:720px;
+  margin:12px auto 14px;
+  font-size:13.5px;
+  font-weight:600;
+  line-height:1.5;
+  color:var(--muted);
+  word-break:keep-all;
+}
+.about-hero + .band-sub{
+  max-width:none;
+  margin:12px 0 0;
+  padding:0 var(--page-x);
+}
+.page-mini-hero + .inner-page-body,
+.owned-page-hero + .owned-toolbar{ margin-top:14px; }
 /* 페이지별 사진 — 그림만 바꾼다 */
 .page-mini-hero--location::before,
 .owned-page-hero::before{
@@ -3203,7 +3245,6 @@ html:has(.page-mini-hero, .owned-page-hero, .about-hero){ overflow-x:clip; }
 .page-mini-hero--cozy::before{ background-image:url('../images/main/photo-cozy.jpg'); }
 /* 소개 페이지는 매장 전경 — 전경 사진을 새로 찍으면 이 그림만 바꾼다 */
 .about-hero--exterior::before{ background-image:url('../images/main/photo-exterior.jpg'); background-position:center 60%; }
-.page-mini-hero--price{display:none;}
 .requests-page .inner-page{padding-top:20px;}
 
 .inner-page{
@@ -6139,9 +6180,7 @@ html:has(.page-mini-hero, .owned-page-hero, .about-hero){ overflow-x:clip; }
 /* 소개·안내·요청 페이지 머리 — 하위 페이지 타이틀 띠(.page-mini-hero)와 같은 띠다.
    부모가 화면 폭 전체(main)라 글자는 --page-x(PC에서는 720px 본문 칸 왼쪽 끝)에 맞춘다. */
 .about-hero{
-  /* 경로 표시가 띠 위(top:-24px)에 걸려 있어 자르지 않는다 */
-  overflow:visible;
-  margin:calc(var(--header-total-h) + 46px) 0 6px;
+  margin:var(--header-total-h) 0 6px;
   padding-left:var(--page-x);
   padding-right:var(--page-x);
 }
@@ -8591,6 +8630,124 @@ button.home-section-more{background:none;border:none;cursor:pointer;padding:0;}
 .rp-header-actions{display:flex;align-items:center;gap:10px;}
 .rp-header-actions .home-section-more + .home-section-more::before{content:"·";margin-right:10px;color:var(--border);font-weight:400;}
 
+/* ── 홈 섹션 머리 띠 — 하위 페이지 타이틀 띠와 같은 문법(진갈색 바탕, 사진이 오른쪽에서 스며듦, 모서리 없음).
+   띠 안 글자는 두 줄까지: 홈은 제목 + 부제. 제목은 왼쪽 아래. 섹션의 링크는 띠가 아니라
+   이어지는 본문 상자 오른쪽 위의 탭(.content-tabs)에 둔다. 화면 폭을 꽉 채운다. */
+.home-band{
+  position:relative;
+  box-sizing:border-box;
+  min-height:140px;
+  margin:0 calc(50% - 50vw);
+  padding:24px var(--page-x) 20px;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  overflow:hidden;
+  background:var(--brown-deep);
+}
+.home-band::before{
+  content:"";
+  position:absolute;
+  inset:0 0 0 40%;
+  background:url('../images/main/photo-interior.jpg') center/cover no-repeat;
+  -webkit-mask-image:linear-gradient(to right, transparent, #000 70%);
+  mask-image:linear-gradient(to right, transparent, #000 70%);
+  filter:brightness(0.8);
+}
+.home-band--space::before{ background-image:url('../images/main/photo-exterior.jpg'); background-position:center 60%; }
+.home-band--game::before{ background-image:url('../images/main/photo-shelves.jpg'); background-position:center 40%; }
+.home-band--records::before{ background-image:url('../images/main/photo-collage.jpg'); }
+.home-band--club::before{ background-image:url('../images/main/photo-library.jpg'); }
+.home-band h2,
+.home-band p{
+  position:relative;
+  max-width:720px;
+}
+main .home-band h2{
+  margin:0;
+  font-size:30px;
+  font-weight:900;
+  line-height:1.1;
+  letter-spacing:-0.8px;
+  color:#fff;
+  text-align:left;
+  text-shadow:0 2px 12px rgba(0,0,0,0.35);
+}
+.home-band p{
+  margin:6px 0 0;
+  font-size:12.5px;
+  font-weight:500;
+  line-height:1.45;
+  color:var(--brown-deep-sub);
+}
+html:has(.home-band){ overflow-x:clip; }
+.home-section:has(> .home-band){ border-top:0; }
+.recommend-section:has(> .home-band){ border-top:0; }
+.recommend-section > .home-band{ margin-bottom:0; }
+
+/* ── 본문 상자 오른쪽 위 링크 탭 — 위에 왜 가는지 작게, 아래 갈 곳을 굵게. 이어지는 상자 윗선에 맞닿는다 ── */
+.content-tabs{
+  position:relative;
+  z-index:1;
+  display:flex;
+  justify-content:flex-end;
+  gap:4px;
+  margin:14px 0 -1px;
+}
+/* 게임 찾기는 본문이 가운데 좁은 열이라 탭도 그 열(#recTabRow 폭)의 오른쪽 위에 맞춘다 */
+#recommend > .content-tabs{
+  width:calc(100% - 16px);
+  max-width:484px;
+  margin-inline:auto;
+}
+.content-tab{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  padding:7px 12px 6px;
+  border:1px solid var(--line);
+  border-bottom:0;
+  border-radius:10px 10px 0 0;
+  background:var(--paper);
+  font:inherit;
+  text-align:left;
+  text-decoration:none;
+  cursor:pointer;
+}
+.content-tab small{ font-size:10.5px; font-weight:600; color:var(--muted); white-space:nowrap; }
+.content-tab b{ font-size:12.5px; font-weight:900; color:var(--green); white-space:nowrap; }
+@media(hover:hover){ .content-tab:hover b{ text-decoration:underline; } }
+.content-tab-host{ border-top-right-radius:0 !important; }
+
+/* ── 공간 이용 섹션 ── */
+.space-section .home-section-inner{ padding-top:4px; }
+.space-facts{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:18px;
+  overflow:hidden;
+}
+.space-facts > div{ position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; padding:14px 4px 13px; }
+.space-facts > div + div::before{ content:""; position:absolute; left:0; top:24%; bottom:24%; width:1px; background:var(--line); }
+.space-facts b{ font-size:22px; font-weight:900; line-height:1.1; letter-spacing:-0.5px; color:var(--brown-deep); }
+.space-facts b small{ margin-left:1px; font-size:12px; font-weight:800; }
+.space-facts > div > span{ font-size:12px; font-weight:700; color:var(--muted); }
+.space-rules{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+.space-rules > div{ display:flex; align-items:flex-start; gap:8px; padding:11px 12px; background:var(--paper); border:1px solid var(--line); border-radius:14px; }
+.space-rules i{ font-style:normal; font-size:16px; line-height:1.3; }
+.space-rules p{ margin:0; font-size:12px; line-height:1.4; color:var(--muted); word-break:keep-all; }
+.space-rules strong{ display:block; font-size:13px; font-weight:900; color:var(--ink); }
+.space-why{ display:block; margin-top:10px; padding:18px 16px 16px; background:var(--paper); border:1px solid var(--line); border-radius:18px; color:var(--ink); text-decoration:none; }
+.space-why-label{ display:block; margin-bottom:6px; font-size:11px; font-weight:900; letter-spacing:.12em; color:var(--green); }
+.space-why strong{ display:block; font-size:19px; font-weight:900; line-height:1.35; letter-spacing:-0.4px; color:var(--brown-deep); }
+.space-why-desc{ display:block; margin-top:6px; font-size:12.5px; font-weight:600; color:var(--muted); }
+.space-why-more{ display:inline-block; margin-top:12px; font-size:13px; font-weight:900; color:var(--green); }
+.space-map{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; padding:12px 14px; background:var(--paper); border:1px solid var(--line); border-radius:14px; font-size:12px; font-weight:600; color:var(--muted); text-decoration:none; }
+.space-map strong{ display:block; margin-bottom:2px; font-size:13.5px; font-weight:900; color:var(--ink); }
+.space-map b{ flex:0 0 auto; padding:7px 12px; border:1px solid var(--green); border-radius:999px; background:var(--paper); font-size:12px; font-weight:900; color:var(--green); }
+
 /* ── 기록 남기기 센터모달 ──
    📌 크기·레이어는 공용 플래너 센터모달(.planner-modal-overlay / .planner-modal-box)에 맞춘다.
       이 둘은 같은 종류(홈에서 페이지를 iframe으로 띄우는 센터모달)라 따로 놀 이유가 없다.
@@ -10172,10 +10329,6 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     box-sizing:border-box;
   }
 
-  /* price-rules 배너 PC에서 제거 */
-  .page-mini-hero--price{
-    display:none;
-  }
 
   /* about-section: inner-page와 동일하게 --page-x로 720px 중앙 정렬 */
   .about-section{
@@ -10570,8 +10723,14 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   /* ── 타이틀 띠: PC는 글씨 일괄 확대 대신 띠 비율을 키운다 ── */
   .page-mini-hero,
   .owned-page-hero,
-  .about-hero{
-    min-height:124px;
+  .about-hero,
+  .home-band{
+    min-height:160px;
+  }
+  /* PC 본문 위 여백(헤더 + 44px)만큼 끌어올려 띠가 헤더 바로 아래에 붙게 한다 */
+  .page-mini-hero,
+  .owned-page-hero{
+    margin-top:-44px;
   }
   main .page-mini-hero h1,
   main .owned-page-hero h1,
@@ -10579,6 +10738,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   main .about-hero .about-hero-title--oneline{
     font-size:38px;
   }
+  main .home-band h2{ font-size:36px; }
 
   /* ── 모임 참여 / 섹션 타이틀 ── */
   .meeting-section-title{
