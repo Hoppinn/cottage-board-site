@@ -422,6 +422,20 @@ document.querySelectorAll('.menu-group-header').forEach(btn=>{
     });
   }
 
+  // 플레이 기록 「보기」·「남기기」는 한 페이지의 두 탭이라 game-reviews.js가 알려 주는 열린 탭 쪽만 현재로 표시한다.
+  const [recordsView, recordsWrite] = document.querySelectorAll('.header-menu .menu-solo[data-menu-hub="records"] a');
+  if(recordsView && recordsWrite){
+    window.addEventListener('cottage-records-tab', event=>{
+      if(!recordsView.classList.contains('is-current') && !recordsWrite.classList.contains('is-current')) return;
+      const write = event.detail?.tab === 'input';
+      for(const link of [recordsView, recordsWrite]){
+        ['background','color','font-weight','border-radius'].forEach(p=>link.style.removeProperty(p));
+      }
+      recordsView.classList.toggle('is-current', !write);
+      recordsWrite.classList.toggle('is-current', write);
+    });
+  }
+
   // 메뉴에 등록되지 않은 동호회 하위 페이지도 부모 그룹은 펼친 상태로 둔다.
   // leaf 활성 상태는 실제 메뉴 링크가 정확히 매칭될 때만 부여한다.
   const clubGroup = document.querySelector('.menu-group[data-menu-hub="club"]');

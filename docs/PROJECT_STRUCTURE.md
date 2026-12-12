@@ -255,6 +255,8 @@ Vercel 대신 PC 브라우저로 `cloud-preview`를 보려면 Git과 Node.js 20 
 
 플레이 기록 보기 · 남기기     ← .menu-solo 한 줄, 펼치지 않음. 점 양쪽이 각각 링크
    (game-reviews.html, game-reviews.html?tab=input). PC 상단에서는 「플레이 기록 · 남기기」
+   두 링크는 같은 색. 기록 페이지에서는 열린 탭 쪽만 현재 항목(game-reviews.js가 `cottage-records-tab` 이벤트로
+   알리고 script-nav.js가 받는다). 홈 스크롤 점은 「보기」 뒤가 아니라 줄 끝(모바일은 › 화살표 자리)에 찍는다.
 
 동호회 모임                   ← 펼침 그룹
  모임 플래너 | 모임원 프로필 | 모임 기록·사진 | 참여 안내(club/club-rules.html)

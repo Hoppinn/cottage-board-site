@@ -336,7 +336,8 @@ textarea{
 }
 
 /* index.html 스크롤 미리보기 — 갈색 점만, 배경/색상 변경 없음 */
-.header-menu a.preview-active::after{
+.header-menu a.preview-active::after,
+.menu-solo:has(a.preview-active)::after{
   content:'';
   display:inline-block;
   width:5px;
@@ -348,6 +349,8 @@ textarea{
   position:relative;
   top:-1px;
 }
+/* 플레이 기록 「보기 · 남기기」 줄은 점을 「보기」 뒤가 아니라 줄 끝에 둔다(가운뎃점과 헷갈리지 않게) */
+.header-menu .menu-solo a.preview-active::after{ content:none; }
 
 /* 서브메뉴 active */
 .menu-group-body a.is-current{
@@ -389,10 +392,10 @@ textarea{
 /* 모바일 메뉴: 하위 항목을 가로로 늘어놓고 세로 바(|)로 구분한다.
    줄이 바뀐 첫 항목의 구분선은 margin-left:-1px + overflow:hidden으로 가린다. */
 @media(max-width:719px){
-  /* 폭은 가장 긴 하위 줄(모임 플래너 | 모임원 프로필)이 두 칸씩 들어가는 만큼만 둔다 */
+  /* 폭은 가장 긴 하위 줄(모임 플래너 | 모임원 프로필)이 두 칸씩 들어가는 만큼만 둔다(Pretendard 기준 최소 212px + 여유) */
   .header-menu,
   body.owned-page .header-menu{
-    width:240px;
+    width:220px;
     padding:14px 10px;
     gap:2px;
   }
@@ -425,8 +428,16 @@ textarea{
     border-left-color:transparent;
   }
   .menu-solo{
+    position:relative;
     width:100%;
     padding:10px 12px;
+  }
+  /* 모바일은 다른 줄의 › 화살표 자리(오른쪽 끝)에 점을 둔다 */
+  .menu-solo:has(a.preview-active)::after{
+    position:absolute;
+    right:14px;
+    top:50%;
+    margin:-2.5px 0 0;
   }
   .header-menu .menu-solo a{
     width:auto;
@@ -436,15 +447,16 @@ textarea{
     font-weight:900;
     color:#1e2d21;
   }
-  .header-menu .menu-solo a + .menu-solo-dot + a{
-    color:#5a3418;
-  }
   .header-menu .menu-solo a:hover{
     background:none;
   }
   .header-menu .menu-solo a.is-current{
     margin-left:-8px;
     padding:3px 8px;
+  }
+  /* 「남기기」가 현재일 때는 채움이 가운뎃점에 붙지 않게 덜 당긴다 */
+  .header-menu .menu-solo a + .menu-solo-dot + a.is-current{
+    margin-left:-4px;
   }
   .menu-solo-dot{
     margin:0 8px;
@@ -572,7 +584,7 @@ body.owned-page .site-header{
     position:absolute;
     top:calc(var(--header-total-h) - 8px);
     right:16px;
-    width:240px;
+    width:220px;
     display:none;
     flex-direction:column;
     align-items:flex-start;
@@ -2792,6 +2804,19 @@ body.sheet-open{
 .menu-kakao-login-btn.is-logged-in .menu-login-arrow {
   display: inline-flex;
   align-items: center;
+}
+
+/* 모바일 메뉴에서만 닉네임 뒤에 「내 보드」를 붙여 누르면 어디로 가는지 알린다(PC 헤더는 폭이 빠듯해 닉네임만) */
+.menu-login-board {
+  display: none;
+  margin-left: -3px;
+  color: #8a6a4a;
+  font-weight: 800;
+}
+@media(max-width:719px){
+  .menu-kakao-login-btn.is-logged-in .menu-login-board {
+    display: inline;
+  }
 }
 
 .header-logout-icon{
