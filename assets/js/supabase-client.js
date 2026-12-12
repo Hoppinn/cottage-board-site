@@ -2152,16 +2152,33 @@ window._cottageSess = (function () {
       }
       // 신규 회원가입: new_intro와 동일한 묶음 알림 패턴. page_events엔 닉네임이 없어 profiles에서 별도 조회.
       {
-        // 같은 회원의 signup_complete가 여러 건이면 가장 최근 1건만 쓴다(중복 가입 기록 방어).
-        const _seenMembers = new Set();
-        const allNewMembers = (newMemberRes.data || []).filter(r => {
-          const uid = String(r.user_id);
-          if (_seenMembers.has(uid)) return false;
-          _seenMembers.add(uid);
-          return true;
-        });
+        // 같은 회원의 signup_complete가 여러 건이면 그 회원의 **첫** 기록을 쓴다. 최신 건을 쓰면
+        // 중복 이벤트가 새로 쌓일 때마다 읽음 키(new_member:<id>)와 날짜가 바뀌어 이미 읽은 가입
+        // 알림이 NEW로 다시 뜬다(2026-12-12 신소현 12/3 가입 → 12/12 중복 기록, #12 수정 뒤에도 재발).
+        // 30일 창 안의 기록만 받아오므로 첫 기록은 창 밖까지 다시 조회하고, 첫 가입이 창보다
+        // 오래된 회원은 제외한다.
+        const recentUids = [...new Set((newMemberRes.data || []).map(r => String(r.user_id)))];
+        const firstByUid = new Map();
+        if (recentUids.length > 0) {
+          const { data: firstRows, error: firstErr } = await db.from('page_events')
+            .select('id, user_id, created_at')
+            .eq('event_type', 'signup_complete')
+            .in('user_id', recentUids)
+            .order('created_at', { ascending: true })
+            .limit(200);
+          if (firstErr) console.error('[getMyNotifications:page_events first signup]', firstErr);
+          // 조회 실패 시엔 창 안의 가장 오래된 기록으로 대신한다(알림 자체가 사라지지 않게).
+          const rows = firstErr ? [...(newMemberRes.data || [])].reverse() : (firstRows || []);
+          for (const r of rows) {
+            const uid = String(r.user_id);
+            if (!firstByUid.has(uid)) firstByUid.set(uid, r);
+          }
+        }
+        const allNewMembers = [...firstByUid.values()]
+          .filter(r => r.created_at >= _NOTIF_RECENT_SINCE)
+          .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
         if (allNewMembers.length > 0) {
-          const memberIds = [...new Set(allNewMembers.map(r => r.user_id))];
+          const memberIds = allNewMembers.map(r => r.user_id);
           const { data: nickRows, error: nickErr } = await db.from('profiles')
             .select('user_id, nickname').in('user_id', memberIds);
           if (nickErr) console.error('[getMyNotifications:profiles new_member nicks]', nickErr);
