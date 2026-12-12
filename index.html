@@ -120,7 +120,7 @@
          게임 찾기·플레이 기록·동호회 모임의 id와 클릭 이벤트 이름은 예전 히어로 버튼 것을 그대로 쓴다. -->
     <nav class="home-hub-chips" id="homeHubChips" aria-label="메인 허브">
       <button class="home-hub-chip" data-home-hub="home" id="homeHubHome" type="button">홈</button>
-      <a class="home-hub-chip" data-home-hub="info" href="./pages/info/price-rules.html">공간 이용</a>
+      <button class="home-hub-chip" data-home-hub="info" id="homeHubSpace" type="button">공간 이용</button>
       <button class="home-hub-chip" data-home-hub="game" id="openRecommendModal" type="button">게임 찾기</button>
       <button class="home-hub-chip" data-home-hub="records" id="heroRecordBtn" type="button">플레이 기록</button>
       <button class="home-hub-chip" data-home-hub="club" id="heroMeetingBtn" type="button">동호회 모임</button>
@@ -131,6 +131,45 @@
     <!-- =========================
          # PHOTO SECTION
     ========================== -->
+
+
+    <!-- =========================
+         # SPACE SECTION — 공간 이용 허브(가격·운영·이용 약속·만들어진 이유·찾아오는 길)
+    ========================== -->
+
+    <section class="home-section space-section" id="space">
+      <div class="home-band home-band--space">
+        <h2>공간 이용</h2>
+        <p>24시간 · 시간 무제한 · 7,000원</p>
+      </div>
+      <div class="home-section-inner">
+        <div class="content-tabs">
+          <a class="content-tab" href="./pages/info/price-rules.html"><small>결제·소음 약속까지</small><b>이용 규칙 ›</b></a>
+        </div>
+        <div class="space-facts content-tab-host">
+          <div><b>7,000<small>원</small></b><span>시간 무제한</span></div>
+          <div><b>24<small>시간</small></b><span>매일 운영</span></div>
+          <div><b><span id="spaceGameCount">700여</span><small>종</small></b><span>보드게임</span></div>
+        </div>
+        <div class="space-rules">
+          <div><i aria-hidden="true">🏠</i><p><strong>공간</strong>슬리퍼 착용, 자리·매트 정리</p></div>
+          <div><i aria-hidden="true">🎲</i><p><strong>게임</strong>하나씩 이용 후 제자리</p></div>
+          <div><i aria-hidden="true">🍱</i><p><strong>음식</strong>간단한 외부음식 가능</p></div>
+          <div><i aria-hidden="true">🌙</i><p><strong>밤 10시 이후</strong>소음 자제, 특히 건물 밖</p></div>
+        </div>
+        <a class="space-why" href="./pages/info/about.html">
+          <span class="space-why-label">WHY</span>
+          <strong>좋은 사람 사이에,<br>좋은 게임을 놓기 위해.</strong>
+          <span class="space-why-desc">시간·비용·공간·시작의 제약을 하나씩 없앤 이야기</span>
+          <span class="space-why-more">만들어진 이유 ›</span>
+        </a>
+        <a class="space-map" href="https://naver.me/FRLnf1up" target="_blank" rel="noopener noreferrer">
+          <span><strong>찾아오는 길</strong>용인시 처인구 명지로60번길 39-21 1층 · 주차 1대</span>
+          <b>지도 보기</b>
+        </a>
+      </div>
+    </section>
+
 
 
     <!-- =========================
@@ -147,39 +186,18 @@
            # RECOMMEND HEADER
       ========================== -->
 
-      <div class="recommend-catalog-row">
-        <a class="recommend-catalog-link" href="./pages/game/owned-games.html">
-          <span>안 해본 게임만 모아보려면?</span>
-          <strong>전체 게임 페이지로 ›</strong>
-        </a>
+      <div class="home-band home-band--game">
+        <h2 id="recommendTitle">게임 찾기</h2>
+        <p>최적 인원에 맞춰, 함께 빠져들 게임을 골라보세요.</p>
       </div>
-      <div class="recommend-header recommend-header--photo">
-
-
-
-
-        <div class="recommend-title-group">
-
-  <h2 id="recommendTitle">
-    게임 찾기
-  </h2>
-  <p class="recommend-header-sub">최적 인원에 맞춰, 함께 빠져들 게임을 골라보세요.</p>
-
-</div>
-
-
-
-
-      </div>
-
-
-
-
 
       <!-- =========================
            # RECOMMEND TABS
       ========================== -->
 
+      <div class="content-tabs">
+        <a class="content-tab" href="./pages/game/owned-games.html"><small>필터 걸어서 보러 가기</small><b>전체 게임 ›</b></a>
+      </div>
       <div class="rec-tab-row" id="recTabRow">
         <button class="rec-tab-btn is-active" type="button" data-rec-tab="course" aria-pressed="true" aria-controls="recTabCourse">입문 코스</button>
         <button class="rec-tab-btn" type="button" data-rec-tab="filter" aria-pressed="false" aria-controls="recTabFilter">인원으로 찾기</button>
@@ -291,15 +309,15 @@
     ========================== -->
 
     <section class="home-section" id="recent-play">
+      <div class="home-band home-band--records">
+        <h2>플레이 기록</h2>
+        <p>게임평과 사진이 담긴 최근 플레이</p>
+      </div>
       <div class="home-section-inner">
-        <div class="home-section-header">
-          <h2 class="home-section-title">최근 플레이</h2>
-          <div class="rp-header-actions">
-            <button class="home-section-more" id="openRecordViewBtn" type="button">기록 더보기</button>
-            <button class="home-section-more rp-write-btn" id="openRecordModalBtn" type="button">기록 남기기</button>
-          </div>
+        <div class="content-tabs">
+          <button class="content-tab" id="openRecordViewBtn" type="button"><small>지난 기록 전부</small><b>기록 더보기 ›</b></button>
+          <button class="content-tab" id="openRecordModalBtn" type="button"><small>오늘 한 판 했다면</small><b>기록 남기기 ›</b></button>
         </div>
-        <p class="home-section-desc">게임평과 사진이 포함된 최근 플레이가 표시됩니다.</p>
         <div class="rp-carousel">
           <div class="recent-play-body" id="recentPlayBody" role="region" aria-label="최근 플레이 기록"></div>
           <div class="rp-carousel-controls" id="recentPlayControls" hidden>
@@ -318,13 +336,14 @@
     ========================== -->
 
     <section class="home-section" id="meeting">
+      <div class="home-band home-band--club">
+        <h2>동호회 모임</h2>
+        <p>이번 주 누가 언제 오는지</p>
+      </div>
       <div class="home-section-inner">
-        <div class="home-section-header">
-          <h2 class="home-section-title">동호회 모임</h2>
-          <div class="rp-header-actions">
-            <button class="home-section-more" id="openMemberProfilesBtn" type="button">모임원 프로필</button>
-            <button class="home-section-more" id="openPlannerBtn" type="button">플래너 보기</button>
-          </div>
+        <div class="content-tabs">
+          <button class="content-tab" id="openPlannerBtn" type="button"><small>날짜별 참여 현황</small><b>플래너 ›</b></button>
+          <button class="content-tab" id="openMemberProfilesBtn" type="button"><small>함께하는 사람들</small><b>모임원 프로필 ›</b></button>
         </div>
         <div class="meeting-week-viewport">
           <div class="meeting-week-track">

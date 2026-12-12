@@ -611,8 +611,9 @@
     const key = new URLSearchParams(location.search).get('from');
     const target = _BACK_TARGETS[key];
     if (!target) return;
-    const anchor = document.querySelector('.inner-page > .breadcrumb');
-    if (!anchor || document.querySelector('.cross-back-link')) return;
+    // 타이틀 띠 바로 아래에 둔다(띠 안은 상위 허브 경로 + 제목 두 줄까지).
+    const band = document.querySelector('.inner-page > .page-mini-hero');
+    if (!band || document.querySelector('.cross-back-link')) return;
 
     // 조사: 마지막 글자에 받침이 있으면 「으로」, 없으면 「로」
     // (「사진로 돌아가기」가 실제로 나왔다 — 라벨을 새로 추가할 때도 이 판정이 알아서 맞춘다)
@@ -632,7 +633,7 @@
         history.back();
       }
     });
-    anchor.parentNode.insertBefore(a, anchor);
+    band.after(a);
   }
 
   const clubPlayGroup = '코티지보드 동호회';
