@@ -288,12 +288,12 @@ if (_recommendStackState?.frame === 'child' && _recommendStackState.kind === 're
 
 
 // 메인 섹션을 헤더와 허브 칩 줄 바로 아래에 맞추는 스크롤 위치 — 허브 칩·경로 진입이 같이 쓴다.
-// 틈은 CSS scroll-margin과 같게 둔다: 세 섹션 모두 띠라서 윗선이 칩 줄 아래 선과 겹쳐 한 줄로 보인다(-1px).
+// CSS scroll-margin과 같이 칩 줄의 베이지 띠까지 포함한다.
 function homeSectionScrollTop(section){
   const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
   const chips = document.getElementById('homeHubChips');
   const chipsBottom = headerH + (chips?.offsetHeight || 0);
-  return section.getBoundingClientRect().top + window.scrollY - chipsBottom + 1;
+  return section.getBoundingClientRect().top + window.scrollY - chipsBottom;
 }
 
 function scrollToHomeSection(section, behavior = 'smooth'){
@@ -1600,8 +1600,13 @@ if (location.hash === '#recent-play') {
 }
 // 하위 페이지 띠 경로 「‹ ⌂ 공간 이용」(index.html#space)도 글꼴이 자리 잡은 뒤 같은 위치로 맞춘다.
 if (location.hash === '#space') {
-  Promise.allSettled([document.fonts?.ready]).then(() => {
-    scrollToHomeSection(document.getElementById('space'), 'instant');
+  const pageLoaded = document.readyState === 'complete'
+    ? Promise.resolve()
+    : new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+  Promise.allSettled([pageLoaded, document.fonts?.ready]).then(() => {
+    requestAnimationFrame(() => {
+      if (location.hash === '#space') scrollToHomeSection(document.getElementById('space'), 'instant');
+    });
   });
 }
 // 기록 추가/수정/삭제 후 재조회 — 같은 창에서 직접 호출된 경우(window 이벤트)와
