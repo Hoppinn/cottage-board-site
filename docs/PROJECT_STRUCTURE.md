@@ -353,6 +353,7 @@ assets/js/
 │                               # 히어로: H1 하나(공간 소개 + 브랜드명) · 이용 정보 두 줄. 입구 버튼은 히어로 밖 칩 줄이 맡는다.
 │                               # 허브 칩 줄 #homeHubChips(initHomeHubChips): 첫 화면 맨 아래(히어로 높이가 칩 줄 높이만큼 짧다)의
 │                               #   입구 버튼이고, 스크롤하면 헤더 밑에 붙어(is-stuck) 지금 보는 섹션의 허브를 is-current로 채운다.
+│                               #   맨 앞 「홈」 칩(#homeHubHome)은 첫 화면과 첫 섹션 전까지 채워지고, 누르면 맨 위로 올라간다.
 │                               #   칩 id는 예전 히어로 버튼 것(게임 찾기 #openRecommendModal / 플레이 기록 #heroRecordBtn /
 │                               #   동호회 모임 #heroMeetingBtn, 공간 이용 → price-rules.html)이라 클릭 이벤트 이름이 그대로다.
 │                               #   섹션 이동은 scrollToHomeSection 하나로 헤더+칩 줄 높이를 뺀다(CSS scroll-margin과 같은 틈).

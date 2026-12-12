@@ -1789,7 +1789,7 @@ window.addEventListener('cottage-auth-changed', () => {
 /* =========================
    # HOME HUB CHIPS
    히어로 바로 아래 칩 줄. 첫 화면에서는 입구 버튼이고, 스크롤하면 헤더 밑에 붙어(is-stuck)
-   지금 보는 섹션의 허브를 채운다. 게임 찾기·플레이 기록·동호회 모임 칩은 예전 히어로 버튼 id
+   지금 보는 섹션의 허브를 채운다. 맨 앞 「홈」 칸은 첫 화면과 첫 섹션 전까지 채워지고, 누르면 맨 위로 올라간다. 게임 찾기·플레이 기록·동호회 모임 칩은 예전 히어로 버튼 id
    (#openRecommendModal·#heroRecordBtn·#heroMeetingBtn)를 그대로 써서 위 진입 함수와 클릭 이벤트를 공유한다.
 ========================= */
 
@@ -1812,16 +1812,17 @@ window.addEventListener('cottage-auth-changed', () => {
   bar.addEventListener('click', (event) => {
     const hub = event.target.closest('[data-home-hub]')?.dataset.homeHub;
     if (hub && hub !== 'info') { pinned = hub; schedule(); }
+    if (hub === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   let frame = 0;
   const update = () => {
     frame = 0;
     const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
-    // 칩 줄이 헤더 밑에 붙은 동안만 현재 허브를 채운다. 첫 화면에서는 입구 버튼으로만 보인다.
+    // 칩 줄이 헤더 밑에 붙기 전(첫 화면)과, 붙었어도 첫 섹션에 닿기 전에는 「홈」을 채운다.
     const stuck = bar.getBoundingClientRect().top <= headerH + 1;
     bar.classList.toggle('is-stuck', stuck);
-    let current = stuck ? pinned : '';
+    let current = stuck ? pinned : 'home';
     if (!current && stuck) {
       const line = headerH + bar.offsetHeight + 24;
       for (const [key, el] of targets) {
@@ -1832,6 +1833,7 @@ window.addEventListener('cottage-auth-changed', () => {
       const last = targets[targets.length - 1];
       if (atEnd && last && last[1].getBoundingClientRect().top < window.innerHeight) current = last[0];
     }
+    if (!current) current = 'home';
     for (const chip of chips) {
       const on = chip.dataset.homeHub === current;
       chip.classList.toggle('is-current', on);
