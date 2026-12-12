@@ -129,7 +129,7 @@ function getRecommendMenuLink(){
   const active = document.querySelector(filterOn ? '#openRecommendFilterMenu' : '#openRecommendMenu');
   const other = document.querySelector(filterOn ? '#openRecommendMenu' : '#openRecommendFilterMenu');
   if (other) {
-    other.classList.remove('is-current');
+    other.classList.remove('is-current', 'preview-active');
     ['background','color','font-weight','border-radius'].forEach(p => other.style.removeProperty(p));
   }
   return active;
@@ -199,8 +199,10 @@ function resetMenuGroups(){
   const recEl = document.getElementById('recommend');
   const recommendLink = getRecommendMenuLink();
   if (recEl && recommendLink) {
+    // 메인의 추천 섹션도 플레이 기록·모임과 같은 「보는 중」 표시(왼쪽 막대)를 쓴다. 현재 페이지 표시는 「홈」이 맡는다.
     const isRecActive = !previewShown && recEl.getBoundingClientRect().top < halfH;
-    recommendLink.classList.toggle('is-current', isRecActive);
+    recommendLink.classList.toggle('preview-active', isRecActive);
+    if (isRecActive) openMenuGroupAncestors(recommendLink);
   }
 
   const loginBtn = document.getElementById('kakaoLoginBtn');
@@ -232,10 +234,7 @@ function refreshMenuActive() {
 
   // recommend is-current + 인라인 스타일 초기화
   const recommendLink = getRecommendMenuLink();
-  if (recommendLink) {
-    recommendLink.classList.remove('is-current');
-    ['background','color','font-weight','border-radius'].forEach(p => recommendLink.style.removeProperty(p));
-  }
+  if (recommendLink) recommendLink.classList.remove('preview-active');
 
   // 그룹 닫기 후 재계산
   document.querySelectorAll('.menu-group').forEach(g => g.classList.remove('is-open'));
@@ -263,14 +262,8 @@ function refreshMenuActive() {
   const recEl = document.getElementById('recommend');
   if (recEl && recommendLink) {
     const isRecActive = !previewShown && recEl.getBoundingClientRect().top < halfH;
-    recommendLink.classList.toggle('is-current', isRecActive);
-    if (isRecActive) {
-      recommendLink.style.setProperty('background', '#7a4828', 'important');
-      recommendLink.style.setProperty('color', '#fff', 'important');
-      recommendLink.style.setProperty('font-weight', '900', 'important');
-      recommendLink.style.setProperty('border-radius', '8px', 'important');
-      openMenuGroupAncestors(recommendLink);
-    }
+    recommendLink.classList.toggle('preview-active', isRecActive);
+    if (isRecActive) openMenuGroupAncestors(recommendLink);
   }
 
   // 현재 페이지 is-current 링크 — 그룹 유지 + 인라인 스타일 동기화

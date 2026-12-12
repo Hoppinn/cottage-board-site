@@ -273,6 +273,7 @@
     <button class="menu-toggle" id="menuToggle" type="button" aria-label="메뉴 열기">☰</button>
   </div>
   <nav class="header-menu" id="mobileMenu">
+    <a href="${homeHref}" class="menu-link-home menu-home-link${isIndex ? ' is-current' : ''}" data-menu-hub="home"${isIndex ? ` onclick="event.preventDefault();window.scrollTo({top:0,behavior:'smooth'});"` : ''}>홈</a>
     <div class="menu-group" data-menu-hub="game">
       <button class="menu-group-header" type="button">게임 찾기 <span class="menu-group-arrow">›</span></button>
       <div class="menu-group-body">
