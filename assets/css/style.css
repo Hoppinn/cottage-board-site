@@ -395,9 +395,10 @@ textarea{
   font-weight:900;
 }
 
-/* 모바일 메뉴: 칸 채움식 격자(허브 칩 줄과 같은 문법). 모서리 없음.
-   첫 줄은 「홈 | 코티지를 만든 이유」 두 칸, 나머지는 한 줄 한 칸이다(HTML 순서는 PC 메뉴와 같고 order로만 옮긴다).
-   가로 선은 줄마다가 아니라 묶음마다 — ① 홈·만든 이유 ② 게임 찾기·플레이 기록 ③ 동호회 모임 ④ 공간 이용 ⑤ 로그인.
+/* 모바일 메뉴: 칸 채움식(허브 칩 줄과 같은 문법). 모서리 없음.
+   두 칸 줄이 둘 — 「홈 | 코티지를 만든 이유」, 「게임 찾기 | 플레이 기록」. 줄마다 왼쪽 칸은 글자 폭, 오른쪽 칸이 나머지를 채워
+   세로 선 위치가 줄마다 따로다(줄바꿈 flex). 나머지는 한 줄 한 칸. HTML 순서는 PC 메뉴와 같고 order로만 옮긴다.
+   가로 선은 묶음마다 — ① 홈·만든 이유 ② 게임 찾기·플레이 기록(펼친 하위 메뉴 포함) ③ 동호회 모임 ④ 공간 이용 ⑤ 로그인.
    현재 항목은 칸 전체를 진갈색으로 채운다. 펼친 하위 메뉴는 베이지 바탕 2칸 격자다. */
 @media(max-width:719px){
   .header-menu,
@@ -411,12 +412,14 @@ textarea{
   }
   .header-menu.active,
   body.owned-page .header-menu.active{
-    display:grid;
-    grid-template-columns:auto 1fr;
+    display:flex;
+    flex-direction:row;
+    flex-wrap:wrap;
+    align-items:stretch;
   }
   .header-menu > *{
-    grid-column:1 / -1;
-    order:3;
+    flex:0 0 100%;
+    order:5;
     box-sizing:border-box;
   }
   .header-menu > a,
@@ -427,22 +430,57 @@ textarea{
     padding:12px 14px;
     border-radius:0;
   }
+  /* 첫 줄: 홈(글자 폭) | 코티지를 만든 이유(나머지) — 다음 칸(게임 찾기)이 남은 폭에 못 들어가 둘째 줄로 내려간다 */
   .header-menu > a.menu-home-link{
-    grid-column:1;
+    flex:0 0 auto;
+    width:auto;
     order:1;
     padding-right:18px;
   }
   .header-menu > a.menu-link-home:not(.menu-home-link){
-    grid-column:2;
+    flex:1 0 auto;
+    width:auto;
     order:2;
     border-left:1px solid var(--line);
+  }
+  /* 둘째 줄: 게임 찾기(글자 폭) | 플레이 기록(나머지), 펼친 게임 찾기 하위 메뉴는 그 아래 한 줄 */
+  .menu-group[data-menu-hub="game"]{
+    display:contents;
+  }
+  .menu-group[data-menu-hub="game"] > .menu-group-header{
+    flex:0 0 auto;
+    width:auto;
+    order:3;
+    gap:10px;
+  }
+  .menu-solo[data-menu-hub="records"]{
+    flex:1 0 auto;
+    width:auto;
+    order:3;
+    border-left:1px solid var(--line);
+  }
+  .menu-group[data-menu-hub="game"] > .menu-group-body{
+    flex:0 0 100%;
+    order:4;
+  }
+  /* 모바일은 「플레이 기록」 한 칸 — 남기기는 플레이 기록 페이지의 탭으로 들어간다 */
+  .menu-solo[data-menu-hub="records"] .menu-solo-verb,
+  .menu-solo[data-menu-hub="records"] .menu-solo-dot,
+  .menu-solo[data-menu-hub="records"] a[data-menu-no-current]{
+    display:none;
   }
   /* 묶음 끝의 가로 선 */
   .header-menu > a.menu-home-link,
   .header-menu > a.menu-link-home:not(.menu-home-link),
+  .menu-group[data-menu-hub="game"]:not(.is-open) > .menu-group-header,
   .menu-solo[data-menu-hub="records"],
+  .menu-group[data-menu-hub="game"].is-open > .menu-group-body,
   .menu-group[data-menu-hub="club"]{
     border-bottom:1px solid var(--line);
+  }
+  /* 하위 메뉴가 펼쳐지면 그 윗선이 둘째 줄 아래 선을 맡는다 */
+  .header-menu:has(.menu-group[data-menu-hub="game"].is-open) .menu-solo[data-menu-hub="records"]{
+    border-bottom:0;
   }
   .menu-group.is-open > .menu-group-header{
     color:var(--ink);
@@ -453,10 +491,6 @@ textarea{
     gap:0;
     background:var(--bg);
     border-top:1px solid var(--line);
-  }
-  /* 게임 찾기 하위 메뉴가 펼쳐지면 플레이 기록과 선으로 나눈다 */
-  .menu-group[data-menu-hub="game"].is-open > .menu-group-body{
-    border-bottom:1px solid var(--line);
   }
   .menu-group.is-open > .menu-group-body{
     display:grid;
@@ -495,8 +529,9 @@ textarea{
   .menu-solo:has(a.is-current){
     background:var(--brown-deep);
   }
+  /* 남기기 탭이 현재여도(남기기 칸은 감춤) 「플레이 기록」 칸 전체가 현재다 */
   .header-menu .menu-solo:has(a.is-current) a{
-    color:rgba(255,255,255,0.6);
+    color:#fff !important;
   }
   .header-menu .menu-solo a.is-current{
     background:none !important;
@@ -653,7 +688,7 @@ body.owned-page .site-header{
     z-index:1001;
   }
   body.owned-page .header-menu.active{
-    display:grid;
+    display:flex;
   }
 }
 
