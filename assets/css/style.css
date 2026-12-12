@@ -747,7 +747,7 @@ body.owned-page .site-header{
   /* 첫 화면 = 헤더 + 히어로 + 허브 칩 줄 — 칩 줄 아래 선이 첫 화면 맨 아래에 온다.
      히어로와 칩 줄 사이 여백을 두지 않아 칩 글자 위(히어로 끝까지)·아래(칩 줄 선까지) 간격이 같다.
      하위 페이지 타이틀 띠와 같은 문법으로 헤더 바로 아래부터 화면 폭을 꽉 채운다(모서리 없음). */
-  min-height:calc(100svh - var(--header-total-h) - var(--home-hub-chips-h));
+  min-height:calc(100svh - var(--header-total-h) - var(--home-hub-bar-h));
   margin:var(--header-total-h) 0 0;
   /* 문구 덩어리는 사진 아래 갈색 영역 안에서 위·아래·좌우 여백이 비슷하게 보이도록 둔다.
      아래 여백은 휴대폰 문구 좌우 여백(약 31~63px)에 맞춘 값이다. */
@@ -953,14 +953,20 @@ body.owned-page .site-header{
    긴 「플레이 기록」·「동호회 모임」도 좁은 휴대폰에서 칸 안에 들어간다. 320px대에서는 글자만 조금 줄인다.
    붙은 동안(is-stuck)은 헤더 아래 경계선을 빼 헤더와 칩 줄이 한 덩어리로 보이고, 경계선은 칩 줄 아래에만 남는다.
    z-index는 헤더(1000)보다 낮게 두어 열린 메뉴를 덮지 않는다.
-   높이는 --home-hub-chips-h 하나로 정하고, 히어로 높이·섹션 이동 위치(scroll-margin·index-page.js)가 같은 값을 쓴다. */
-:root{ --home-hub-chips-h:48px; }
+   칸 높이는 --home-hub-chips-h, 띠·선까지 더한 줄 전체 높이는 --home-hub-bar-h이고, 히어로 높이·섹션 이동 위치(scroll-margin·index-page.js)가 이 값을 쓴다. */
+:root{
+  --home-hub-chips-h:48px;
+  /* 칩 줄 위(첫 화면) 또는 아래(붙은 뒤)의 베이지 띠 — 헤더 로고 아래 여백과 같은 두께 */
+  --home-hub-strip:7px;
+  /* 칩 줄 전체 높이 = 칸 + 베이지 띠 + 경계선 1px. 첫 화면 히어로 높이와 섹션 이동 위치가 이 값을 쓴다 */
+  --home-hub-bar-h:calc(var(--home-hub-chips-h) + var(--home-hub-strip) + 1px);
+}
 .home-hub-chips{
   position:sticky;
   top:var(--header-total-h);
   z-index:900;
   display:flex;
-  height:var(--home-hub-chips-h);
+  height:var(--home-hub-bar-h);
   /* 아래 선과 추천 섹션 윗선이 한 줄로 겹치게 1px 끌어올린다 */
   margin:0 0 -1px;
   /* 칸 채움식 — 칸이 줄 높이·화면 폭을 다 쓰고, 현재 칸은 칸 전체를 진갈색으로 채운다.
@@ -1018,19 +1024,16 @@ body.owned-page .site-header{
   .home-hub-chip{ font-size:11.5px; }
 }
 body:has(.home-hub-chips.is-stuck) .site-header{ border-bottom-color:transparent; }
-/* 첫 화면(붙기 전)에는 경계선을 칩 줄 위(히어로와 칩 줄 사이)에 두어 헤더 아래 선과 같은 선이 히어로 위아래를 감싼다.
-   칸 채움(「홈」)이 덮지 않도록 선은 칸 위에 그린다. 아래 선은 테두리 자리째 빼서 「홈」 칸 갈색이 화면 맨 아래까지 닿게 하고,
-   스크롤해 헤더 밑에 붙으면(is-stuck) 위 선 대신 아래 선이 나온다. */
-.home-hub-chips:not(.is-stuck){ border-bottom:0; }
-.home-hub-chips:not(.is-stuck)::before{
-  content:"";
-  position:absolute;
-  inset:0 0 auto;
-  z-index:2;
-  height:1px;
-  /* 헤더 아래 선(베이지 바탕 위 반투명 선)과 같은 색이 진갈색 칸 위에서도 나오도록 불투명하게 섞는다 */
-  background:color-mix(in srgb, rgb(223,199,161) 45%, var(--bg));
-  pointer-events:none;
+/* 베이지 띠는 첫 화면(붙기 전)에는 칩 줄 위 — 히어로와 칩 줄 사이 — 에 두고(선 → 띠 → 칸, 헤더 아래의 거울),
+   「홈」 칸 아래로는 띠·선 없이 갈색 칸이 첫 화면 맨 아래에 닿는다. 「홈」 칸은 칸 높이 안에서 글자 위아래 갈색이 같다.
+   스크롤해 헤더 밑에 붙으면(is-stuck) 띠가 칸 아래로 옮겨 칸 → 띠 → 선 순서로 다음 섹션 띠와 사이를 둔다. 전체 높이는 같다. */
+.home-hub-chips:not(.is-stuck){
+  padding-top:var(--home-hub-strip);
+  border-top:1px solid rgba(223,199,161,0.45);
+  border-bottom:0;
+}
+.home-hub-chips.is-stuck{
+  padding-bottom:var(--home-hub-strip);
 }
 @media(min-width:720px){
   .home-hub-chips{ padding-left:max(12px, calc((100% - 760px) / 2)); padding-right:max(12px, calc((100% - 760px) / 2)); }
@@ -1040,7 +1043,7 @@ body:has(.home-hub-chips.is-stuck) .site-header{ border-bottom-color:transparent
 #space,
 #recommend,
 #recent-play,
-#meeting{ scroll-margin-top:calc(var(--home-hub-chips-h) - 1px); }
+#meeting{ scroll-margin-top:calc(var(--home-hub-bar-h) - 1px); }
 @media(min-width:720px){
   .hero-title-sub{ font-size:clamp(18px,2.5vw,26px); }
   .hero-title-brand{ font-size:clamp(52px,7vw,72px); }
@@ -10386,7 +10389,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   .hero{
     padding-left:56px;
     padding-right:56px;
-    min-height:calc(100svh - var(--header-total-h) - var(--home-hub-chips-h)); /* 칩 줄 아래 선이 첫 화면 맨 아래에 오게 */
+    min-height:calc(100svh - var(--header-total-h) - var(--home-hub-bar-h)); /* 칩 줄 끝이 첫 화면 맨 아래에 오게 */
   }
 
   /* ── owned-games: max-width 방식 → full-width+padding 방식으로 전환 (헤더와 정렬) ── */
@@ -10543,7 +10546,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
   /* ── 메인 히어로: PC에서 뷰포트 - 헤더 높이 ── */
   .hero{
-    min-height:calc(100svh - var(--header-total-h) - var(--home-hub-chips-h)); /* 칩 줄 아래 선이 첫 화면 맨 아래에 오게 */
+    min-height:calc(100svh - var(--header-total-h) - var(--home-hub-bar-h)); /* 칩 줄 끝이 첫 화면 맨 아래에 오게 */
   }
 
   /* ── 추천 배너: 사람 얼굴 보이도록 position 조정 ── */
