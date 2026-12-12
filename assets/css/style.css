@@ -395,65 +395,91 @@ textarea{
   font-weight:900;
 }
 
-/* 모바일 메뉴: 하위 항목을 가로로 늘어놓고 세로 바(|)로 구분한다.
-   줄이 바뀐 첫 항목의 구분선은 margin-left:-1px + overflow:hidden으로 가린다. */
+/* 모바일 메뉴: 칸 채움식 격자(허브 칩 줄과 같은 문법). 모서리 없음.
+   첫 줄은 「홈 | 코티지를 만든 이유」 두 칸, 나머지는 한 줄 한 칸이다(HTML 순서는 PC 메뉴와 같고 order로만 옮긴다).
+   가로 선은 줄마다가 아니라 묶음마다 — ① 홈·만든 이유 ② 게임 찾기·플레이 기록 ③ 동호회 모임 ④ 공간 이용 ⑤ 로그인.
+   현재 항목은 칸 전체를 진갈색으로 채운다. 펼친 하위 메뉴는 베이지 바탕 2칸 격자다. */
 @media(max-width:719px){
-  /* 폭은 가장 긴 하위 줄(모임 플래너 | 모임원 프로필)이 두 칸씩 들어가는 만큼만 둔다(Pretendard 기준 최소 약 194px + 여유) */
   .header-menu,
   body.owned-page .header-menu{
-    width:198px;
-    padding:12px 8px;
-    gap:2px;
+    /* 「코티지를 만든 이유」가 「홈」 옆 칸에 한 줄로 들어가는 폭 */
+    width:216px;
+    padding:0;
+    gap:0;
+    border-radius:0;
+    overflow:hidden;
+  }
+  .header-menu.active,
+  body.owned-page .header-menu.active{
+    display:grid;
+    grid-template-columns:auto 1fr;
+  }
+  .header-menu > *{
+    grid-column:1 / -1;
+    order:3;
+    box-sizing:border-box;
+  }
+  .header-menu > a,
+  .menu-group-header,
+  .menu-solo{
+    width:100%;
+    margin:0;
+    padding:12px 14px;
+    border-radius:0;
+  }
+  .header-menu > a.menu-home-link{
+    grid-column:1;
+    order:1;
+    padding-right:18px;
+  }
+  .header-menu > a.menu-link-home:not(.menu-home-link){
+    grid-column:2;
+    order:2;
+    border-left:1px solid var(--line);
+  }
+  /* 묶음 끝의 가로 선 */
+  .header-menu > a.menu-home-link,
+  .header-menu > a.menu-link-home:not(.menu-home-link),
+  .menu-solo[data-menu-hub="records"],
+  .menu-group[data-menu-hub="club"]{
+    border-bottom:1px solid var(--line);
   }
   .menu-group.is-open > .menu-group-header{
-    color:#7b4a26;
+    color:var(--ink);
   }
   .menu-group-body{
-    flex-direction:row;
-    flex-wrap:wrap;
-    gap:6px 0;
-    overflow:hidden;
-    padding:2px 0 0;
-    margin:0 0 8px 10px;
+    padding:0;
+    margin:0;
+    gap:0;
+    background:var(--bg);
+    border-top:1px solid var(--line);
+  }
+  /* 게임 찾기 하위 메뉴가 펼쳐지면 플레이 기록과 선으로 나눈다 */
+  .menu-group[data-menu-hub="game"].is-open > .menu-group-body{
+    border-bottom:1px solid var(--line);
+  }
+  .menu-group.is-open > .menu-group-body{
+    display:grid;
+    grid-template-columns:1fr 1fr;
   }
   .header-menu .menu-group-body a{
     width:auto;
-    margin-left:-1px;
-    padding:3px 8px;
-    border-left:1px solid #d6c2a2;
+    margin:0;
+    padding:10px 14px;
     border-radius:0;
-    font-size:13.5px;
+    font-size:13px;
     line-height:1.35;
     white-space:nowrap;
   }
-  .header-menu .menu-group-body a.is-current{
-    border-left-color:transparent;
-    border-radius:8px;
+  .header-menu .menu-group-body a:nth-child(odd){
+    border-right:1px solid var(--line);
   }
-  .header-menu .menu-group-body a.is-current + a{
-    border-left-color:transparent;
+  .header-menu .menu-group-body a:nth-child(n+3){
+    border-top:1px solid var(--line);
   }
+  /* 플레이 기록 보기 · 남기기 — 둘 중 하나가 현재면 줄 전체를 채우고 고른 쪽만 또렷하게 */
   .menu-solo{
     position:relative;
-    width:100%;
-    padding:9px 10px;
-  }
-  /* 위쪽 줄 안쪽 여백을 줄여 메뉴를 촘촘하게(줄 높이·좌우 모두) */
-  .header-menu > a,
-  .menu-group-header,
-  .menu-login-area .menu-kakao-login-btn{
-    padding:9px 10px;
-  }
-  /* 「홈」이 현재일 때는 글자만 감싸는 채움(모서리 8px, 다른 현재 항목과 같음).
-     안쪽 여백 + 바깥 여백이 다른 줄의 안쪽 여백(9px 10px)과 같아 글자 위치·줄 높이가 그대로다. */
-  .header-menu a.menu-home-link.is-current{
-    width:auto;
-    padding:4px 8px;
-    margin:5px 0 5px 2px;
-  }
-  /* 하위 메뉴 항목은 막대가 항목 사이 세로 바 자리를 대신한다 */
-  .header-menu .menu-group-body a.preview-active{
-    border-left-color:transparent;
   }
   .header-menu .menu-solo a{
     width:auto;
@@ -466,16 +492,30 @@ textarea{
   .header-menu .menu-solo a:hover{
     background:none;
   }
-  .header-menu .menu-solo a.is-current{
-    margin-left:-8px;
-    padding:3px 8px;
+  .menu-solo:has(a.is-current){
+    background:var(--brown-deep);
   }
-  /* 「남기기」가 현재일 때는 채움이 가운뎃점에 붙지 않게 덜 당긴다 */
-  .header-menu .menu-solo a + .menu-solo-dot + a.is-current{
-    margin-left:-4px;
+  .header-menu .menu-solo:has(a.is-current) a{
+    color:rgba(255,255,255,0.6);
+  }
+  .header-menu .menu-solo a.is-current{
+    background:none !important;
+    color:#fff !important;
+  }
+  .menu-solo:has(a.is-current) .menu-solo-dot{
+    color:rgba(255,255,255,0.5);
   }
   .menu-solo-dot{
     margin:0 8px;
+  }
+  /* 공간 이용 묶음 끝 선은 로그인 칸 윗선이 맡는다(뒤쪽 공통 규칙보다 앞서게 .header-menu를 붙인다) */
+  .header-menu .menu-login-area{
+    margin-top:0;
+    padding-top:0;
+    border-top:1px solid var(--line);
+  }
+  .menu-login-area .menu-kakao-login-btn{
+    padding:12px 14px;
   }
 }
 
@@ -600,20 +640,20 @@ body.owned-page .site-header{
     position:absolute;
     top:calc(var(--header-total-h) - 8px);
     right:16px;
-    width:198px;
+    width:216px;
     display:none;
     flex-direction:column;
     align-items:flex-start;
-    gap:2px;
-    padding:12px 8px;
+    gap:0;
+    padding:0;
     border:1px solid rgba(223,199,161,0.7);
-    border-radius:20px;
+    border-radius:0;
     background:var(--paper);
     box-shadow:0 14px 28px rgba(40,30,18,0.12);
     z-index:1001;
   }
   body.owned-page .header-menu.active{
-    display:flex;
+    display:grid;
   }
 }
 
