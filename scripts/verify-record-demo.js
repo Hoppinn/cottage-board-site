@@ -1481,6 +1481,18 @@ async function main() {
     const back = await flingRecentPlay(300);
     assert.ok(Math.abs(back.index) < 0.01 && back.min >= -0.01, JSON.stringify(back));
     await page.locator('#recentPlayBody [data-fling-copy]').evaluateAll(cards => cards.forEach(card => card.remove()));
+    // 카드 위에서 세로로 끌면 카드는 그대로이고 페이지가 스크롤된다.
+    const beforeY = await page.evaluate(() => window.scrollY);
+    const vbox = await page.locator('#recentPlayBody').boundingBox();
+    const vstart = { x: Math.round(vbox.x + vbox.width / 2), y: Math.round(vbox.y + 60) };
+    const vertical = await context.newCDPSession(page);
+    await vertical.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [vstart] });
+    for (let i = 1; i <= 5; i++) await vertical.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: vstart.x + i, y: vstart.y - i * 30 }] });
+    await vertical.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await vertical.detach();
+    await page.waitForTimeout(300);
+    assert.ok(await page.evaluate(() => window.scrollY) > beforeY + 50);
+    assert.equal(await page.locator('#recentPlayBody').evaluate(body => body.scrollLeft), 0);
     await page.locator('#recentPlayNext').click();
     await fittedRecentPlay();
     const secondCard = page.locator('#recentPlayBody .pr-rec-row[data-id="801"]');
