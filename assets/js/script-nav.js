@@ -197,7 +197,7 @@ function resetMenuGroups(){
 
   const currentLink = document.querySelector('.header-menu a.is-current');
   if(currentLink){
-    currentLink.style.setProperty('background', '#7a4828', 'important');
+    currentLink.style.setProperty('background', 'var(--brown-deep)', 'important');
     currentLink.style.setProperty('color', '#fff', 'important');
     currentLink.style.setProperty('font-weight', '900', 'important');
     currentLink.style.setProperty('border-radius', '8px', 'important');
@@ -242,7 +242,7 @@ function refreshMenuActive() {
         l.style.removeProperty('border-radius');
       }
     });
-    currentLink.style.setProperty('background', '#7a4828', 'important');
+    currentLink.style.setProperty('background', 'var(--brown-deep)', 'important');
     currentLink.style.setProperty('color', '#fff', 'important');
     currentLink.style.setProperty('font-weight', '900', 'important');
     currentLink.style.setProperty('border-radius', '8px', 'important');
