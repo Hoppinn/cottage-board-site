@@ -1548,20 +1548,50 @@ const refreshRecentPlayNavigation = (() => {
   }
   let drag = null;
   let suppressClick = false;
-  let snapRestoreTimer = 0;
-  function restoreSnap() {
-    clearTimeout(snapRestoreTimer);
-    body.removeEventListener('scrollend', restoreSnap);
-    body.style.scrollSnapType = '';
+  let glideFrame = 0;
+  function stopGlide() {
+    if (!glideFrame) return false;
+    cancelAnimationFrame(glideFrame);
+    glideFrame = 0;
+    return true;
+  }
+  // 손을 뗀 순간의 손가락 속도로 출발해 감속만 하며 목표 카드에 멈춘다. 브라우저의
+  // smooth 스크롤은 0에서 다시 가속해 "가속하다 브레이크 걸리는" 느낌이 났다(2026-12-12 사용자 지적).
+  // 위치는 3차 Hermite 곡선(시작 속도 v0, 끝 속도 0)이고, v0·T가 거리의 2배를 넘지 않게
+  // 시간을 잡아 목표를 지나치지 않는다.
+  function glideTo(left, velocity) {
+    stopGlide();
+    const from = body.scrollLeft;
+    const distance = left - from;
+    if (Math.abs(distance) < 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      body.scrollLeft = left;
+      body.style.scrollSnapType = '';
+      return;
+    }
+    let v0 = velocity * distance > 0 ? velocity : 0;
+    const duration = v0 ? Math.min(Math.max(2 * Math.abs(distance / v0), 160), 420) : 320;
+    v0 = Math.sign(v0) * Math.min(Math.abs(v0), 2 * Math.abs(distance) / duration);
+    const startTime = performance.now();
+    const frame = now => {
+      const t = Math.min((now - startTime) / duration, 1);
+      const t2 = t * t, t3 = t2 * t;
+      body.scrollLeft = from + (t3 - 2 * t2 + t) * duration * v0 + (3 * t2 - 2 * t3) * distance;
+      if (t < 1) { glideFrame = requestAnimationFrame(frame); return; }
+      glideFrame = 0;
+      body.style.scrollSnapType = '';
+    };
+    glideFrame = requestAnimationFrame(frame);
   }
   body.addEventListener('touchstart', event => {
     const step = cardStep();
     if (event.touches.length !== 1 || !step) { drag = null; return; }
     const touch = event.touches[0];
+    // 미끄러지는 중에 다시 잡으면 그 자리에서 멈추고 거기서부터 끈다.
+    const interrupted = stopGlide();
     drag = {
-      x: touch.clientX, y: touch.clientY, axis: null, step,
+      x: touch.clientX, y: touch.clientY, axis: null, step, interrupted,
       from: Math.round(body.scrollLeft / step), startLeft: body.scrollLeft,
-      lastX: touch.clientX, lastTime: event.timeStamp, velocity: 0,
+      lastX: touch.clientX, lastTime: event.timeStamp, lastWallTime: performance.now(), velocity: 0,
     };
   }, { passive: true });
   function innerScrollerCanMove(target, dx) {
@@ -1591,29 +1621,37 @@ const refreshRecentPlayNavigation = (() => {
     if (drag.axis !== 'x') return;
     if (event.cancelable) event.preventDefault();
     const elapsed = event.timeStamp - drag.lastTime;
-    if (elapsed > 0) drag.velocity = (touch.clientX - drag.lastX) / elapsed;
+    if (elapsed > 0) {
+      const sample = (touch.clientX - drag.lastX) / elapsed;
+      drag.velocity = drag.velocity ? drag.velocity * 0.4 + sample * 0.6 : sample;
+    }
     drag.lastX = touch.clientX;
     drag.lastTime = event.timeStamp;
+    drag.lastWallTime = performance.now();
     const max = body.scrollWidth - body.clientWidth;
     body.scrollLeft = Math.min(Math.max(drag.startLeft - dx, 0), max);
   }, { passive: false });
   function endDrag() {
     const current = drag;
     drag = null;
-    if (current?.axis !== 'x') return;
+    if (!current) return;
+    if (current.axis !== 'x') {
+      // 미끄러지던 카드를 잡았다 놓기만 했으면 가장 가까운 카드로 마저 붙인다.
+      if (current.interrupted) glideTo(Math.round(body.scrollLeft / current.step) * current.step, 0);
+      return;
+    }
     suppressClick = true;
     setTimeout(() => { suppressClick = false; }, 0);
+    // 손을 떼기 직전 잠시 멈췄다면 관성 없이 놓은 것으로 본다.
+    if (performance.now() - current.lastWallTime > 80) current.velocity = 0;
     const moved = current.startLeft - body.scrollLeft;
     const flung = Math.abs(current.velocity) > 0.3 && Math.abs(moved) > 20;
     let direction = 0;
     if (Math.abs(moved) > current.step * 0.2 || flung) direction = (flung ? -current.velocity : -moved) > 0 ? 1 : -1;
     const last = body.children.length - 1;
     const target = Math.min(Math.max(current.from + direction, 0), last);
-    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    clearTimeout(snapRestoreTimer);
-    body.addEventListener('scrollend', restoreSnap);
-    snapRestoreTimer = setTimeout(restoreSnap, 700);
-    body.scrollTo({ left: target * current.step, behavior });
+    // 손가락 속도(px/ms)는 스크롤 방향과 반대 부호다.
+    glideTo(target * current.step, -current.velocity);
   }
   body.addEventListener('touchend', endDrag, { passive: true });
   body.addEventListener('touchcancel', endDrag, { passive: true });
@@ -1631,6 +1669,7 @@ const refreshRecentPlayNavigation = (() => {
   }
 
   function moveCard(direction) {
+    if (stopGlide()) body.style.scrollSnapType = '';
     const step = cardStep();
     if (!step) return;
     const target = Math.round(body.scrollLeft / step) + direction;
@@ -1645,7 +1684,8 @@ const refreshRecentPlayNavigation = (() => {
 
   return recordId => {
     drag = null;
-    restoreSnap();
+    stopGlide();
+    body.style.scrollSnapType = '';
     controls.hidden = body.children.length < 2;
     cardResize.disconnect();
     for (const card of body.children) cardResize.observe(card);
