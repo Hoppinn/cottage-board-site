@@ -1465,7 +1465,8 @@ async function main() {
         window.__glide = [];
         body.addEventListener('touchend', () => {
           const sample = () => {
-            window.__glide.push(body.scrollLeft);
+            // 화면에 보이는 위치(스크롤 + transform)를 소수 픽셀까지 잰다.
+            window.__glide.push(body.getBoundingClientRect().left - body.firstElementChild.getBoundingClientRect().left);
             if (window.__glide.length < 40) requestAnimationFrame(sample);
           };
           requestAnimationFrame(sample);
@@ -1483,11 +1484,13 @@ async function main() {
         const step = body.children[1].offsetLeft - body.children[0].offsetLeft;
         const steps = window.__glide.slice(1).map((left, i) => Math.abs(left - window.__glide[i]));
         const speedUp = Math.max(0, ...steps.slice(1).map((d, i) => d - steps[i]));
-        return { index: body.scrollLeft / step, max: +body.dataset.maxLeft / step, min: +body.dataset.minLeft / step, speedUp, firstStep: steps[0] };
+        return { index: body.scrollLeft / step, max: +body.dataset.maxLeft / step, min: +body.dataset.minLeft / step, speedUp, firstStep: steps[0],
+          // 끝무렵에도 1px보다 작게 움직여야 정수 픽셀로 뚝뚝 끊기지 않는다.
+          subPixel: steps.some(d => d > 0 && Math.abs(d - Math.round(d)) > 0.05) };
       });
     };
     const forward = await flingRecentPlay(-300);
-    assert.ok(Math.abs(forward.index - 1) < 0.01 && forward.max <= 1.01 && forward.speedUp <= 1 && forward.firstStep > 5, JSON.stringify(forward));
+    assert.ok(Math.abs(forward.index - 1) < 0.01 && forward.max <= 1.01 && forward.speedUp <= 1 && forward.firstStep > 5 && forward.subPixel, JSON.stringify(forward));
     assert.equal(await page.locator('#recordIframeModal.is-open').count(), 0);
     const back = await flingRecentPlay(300);
     assert.ok(Math.abs(back.index) < 0.01 && back.min >= -0.01 && back.speedUp <= 1, JSON.stringify(back));

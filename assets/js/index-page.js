@@ -1525,8 +1525,11 @@ const refreshRecentPlayNavigation = (() => {
 
   // 화면에 걸친 카드 중 가장 높은 카드에 높이를 맞춘다 — 멈춰 있을 때는 현재 카드 높이만 쓴다.
   const cardResize = new ResizeObserver(() => fitHeight());
+  // 미끄러지는 중에는 scrollLeft가 이미 목표 카드에 있고 transform으로 보이는 위치를 옮긴다.
+  // 그동안의 높이 계산은 화면에 보이는 위치(glideLeft)를 기준으로 한다.
+  let glideLeft = null;
   function fitHeight() {
-    const left = body.scrollLeft;
+    const left = glideLeft ?? body.scrollLeft;
     const right = left + body.clientWidth;
     const first = body.firstElementChild;
     let height = 0;
@@ -1551,16 +1554,26 @@ const refreshRecentPlayNavigation = (() => {
   let drag = null;
   let suppressClick = false;
   let glideFrame = 0;
+  function setGlideOffset(offset) {
+    for (const card of body.children) card.style.transform = offset ? `translate3d(${offset}px,0,0)` : '';
+  }
+  // 미끄러지던 카드를 잡으면 보이던 자리를 실제 스크롤 위치로 옮기고 transform을 지운다.
   function stopGlide() {
     if (!glideFrame) return false;
     cancelAnimationFrame(glideFrame);
     glideFrame = 0;
+    const visible = glideLeft;
+    glideLeft = null;
+    setGlideOffset(0);
+    if (visible != null) body.scrollLeft = visible;
     return true;
   }
   // 손을 뗀 순간의 손가락 속도로 출발해 감속만 하며 목표 카드에 멈춘다. 브라우저의
   // smooth 스크롤은 0에서 다시 가속해 "가속하다 브레이크 걸리는" 느낌이 났다(2026-12-12 사용자 지적).
   // 위치는 3차 Hermite 곡선(시작 속도 v0, 끝 속도 0)이고, v0·T가 거리의 2배를 넘지 않게
-  // 시간을 잡아 목표를 지나치지 않는다.
+  // 시간을 잡아 목표를 지나치지 않는다. scrollLeft는 정수 픽셀로만 움직여 끝무렵 1px씩
+  // 뚝뚝 끊겼다(2026-12-12 사용자 지적) — 그래서 scrollLeft는 목표에 먼저 두고, 남은 거리를
+  // 카드의 transform(소수 픽셀)으로 줄여 간다.
   function glideTo(left, velocity) {
     stopGlide();
     const from = body.scrollLeft;
@@ -1574,13 +1587,24 @@ const refreshRecentPlayNavigation = (() => {
     const duration = v0 ? Math.min(Math.max(2 * Math.abs(distance / v0), 160), 420) : 320;
     v0 = Math.sign(v0) * Math.min(Math.abs(v0), 2 * Math.abs(distance) / duration);
     const startTime = performance.now();
+    glideLeft = from;
+    body.scrollLeft = left;
+    setGlideOffset(left - from);
     const frame = now => {
       const t = Math.min((now - startTime) / duration, 1);
       const t2 = t * t, t3 = t2 * t;
-      body.scrollLeft = from + (t3 - 2 * t2 + t) * duration * v0 + (3 * t2 - 2 * t3) * distance;
-      if (t < 1) { glideFrame = requestAnimationFrame(frame); return; }
+      glideLeft = from + (t3 - 2 * t2 + t) * duration * v0 + (3 * t2 - 2 * t3) * distance;
+      if (t < 1) {
+        setGlideOffset(left - glideLeft);
+        fitHeight();
+        glideFrame = requestAnimationFrame(frame);
+        return;
+      }
       glideFrame = 0;
+      glideLeft = null;
+      setGlideOffset(0);
       body.style.scrollSnapType = '';
+      fitHeight();
     };
     glideFrame = requestAnimationFrame(frame);
   }
