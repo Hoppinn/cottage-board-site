@@ -153,6 +153,14 @@ function closeMenuGroupBranch(group){
   group.querySelectorAll('.menu-group').forEach(child => setMenuGroupOpen(child, false));
 }
 
+// 메인에서 아무 섹션도 보고 있지 않을 때(첫 화면·히어로)는 「홈」에 같은 막대를 단다 — 칩 줄의 「홈」 채움과 같은 뜻.
+function markHomeMenuWhenTop(isIndex){
+  const homeLink = document.querySelector('.header-menu .menu-home-link');
+  if (!homeLink) return;
+  homeLink.classList.toggle('preview-active',
+    isIndex && !document.querySelector('.header-menu a.preview-active:not(.menu-home-link)'));
+}
+
 function resetMenuGroups(){
   // 잔류 inline style 및 preview-active 초기화
   document.querySelectorAll('.header-menu a').forEach(l => {
@@ -204,6 +212,7 @@ function resetMenuGroups(){
     recommendLink.classList.toggle('preview-active', isRecActive);
     if (isRecActive) openMenuGroupAncestors(recommendLink);
   }
+  markHomeMenuWhenTop(isIndex);
 
   const loginBtn = document.getElementById('kakaoLoginBtn');
   const userActions = document.getElementById('kakaoUserActions');
@@ -265,6 +274,7 @@ function refreshMenuActive() {
     recommendLink.classList.toggle('preview-active', isRecActive);
     if (isRecActive) openMenuGroupAncestors(recommendLink);
   }
+  markHomeMenuWhenTop(isIndex);
 
   // 현재 페이지 is-current 링크 — 그룹 유지 + 인라인 스타일 동기화
   const currentLink = document.querySelector('.header-menu a.is-current');
