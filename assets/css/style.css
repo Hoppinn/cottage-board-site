@@ -389,8 +389,11 @@ textarea{
 /* 모바일 메뉴: 하위 항목을 가로로 늘어놓고 세로 바(|)로 구분한다.
    줄이 바뀐 첫 항목의 구분선은 margin-left:-1px + overflow:hidden으로 가린다. */
 @media(max-width:719px){
+  /* 폭은 가장 긴 하위 줄(모임 플래너 | 모임원 프로필)이 두 칸씩 들어가는 만큼만 둔다 */
   .header-menu,
   body.owned-page .header-menu{
+    width:240px;
+    padding:14px 10px;
     gap:2px;
   }
   .menu-group.is-open > .menu-group-header{
@@ -569,12 +572,12 @@ body.owned-page .site-header{
     position:absolute;
     top:calc(var(--header-total-h) - 8px);
     right:16px;
-    width:276px;
+    width:240px;
     display:none;
     flex-direction:column;
     align-items:flex-start;
     gap:2px;
-    padding:16px;
+    padding:14px 10px;
     border:1px solid rgba(223,199,161,0.7);
     border-radius:20px;
     background:var(--paper-2);
