@@ -1815,13 +1815,12 @@ window.addEventListener('cottage-auth-changed', () => {
     if (hub === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
-  let frame = 0;
-  const update = () => {
-    frame = 0;
+  // 지금 허브 판정. 햄버거 메뉴(script-nav.js)도 window.getHomeHubCurrent로 같은 판정을 써서
+  // 칩 줄과 메뉴가 같은 지점에서 바뀐다.
+  const computeCurrent = () => {
     const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
     // 칩 줄이 헤더 밑에 붙기 전(첫 화면)과, 붙었어도 첫 섹션에 닿기 전에는 「홈」을 채운다.
     const stuck = bar.getBoundingClientRect().top <= headerH + 1;
-    bar.classList.toggle('is-stuck', stuck);
     let current = stuck ? pinned : 'home';
     if (!current && stuck) {
       const line = headerH + bar.offsetHeight + 24;
@@ -1834,6 +1833,15 @@ window.addEventListener('cottage-auth-changed', () => {
       if (atEnd && last && last[1].getBoundingClientRect().top < window.innerHeight) current = last[0];
     }
     if (!current) current = 'home';
+    return { stuck, current };
+  };
+  window.getHomeHubCurrent = () => computeCurrent().current;
+
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    const { stuck, current } = computeCurrent();
+    bar.classList.toggle('is-stuck', stuck);
     for (const chip of chips) {
       const on = chip.dataset.homeHub === current;
       chip.classList.toggle('is-current', on);
