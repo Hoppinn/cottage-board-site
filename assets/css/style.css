@@ -34,8 +34,8 @@
   --header-total-h:calc(var(--header-h) + var(--safe-top));
 
   --bg:#f7f0e3;
-  --paper:#fffdf8;
-  --paper-2:#fffaf0;
+  --paper:#fffaf0;
+  --paper-2:var(--paper);
   --cream:#fff8ea;
   --line:#e7dbc7;
   --line-strong:#dfc7a1;
@@ -57,11 +57,11 @@
   --selected-pill-text:#7a4828;
 
   --border:#e8e4dc;          /* 구분선·테두리 (var(--border) 93건 폴백 즉시 전환) */
-  --card-bg:#faf9f5;         /* 카드·섹션 배경 (var(--card-bg) 47건 폴백 즉시 전환) */
+  --card-bg:var(--paper);         /* 카드·섹션 배경 (var(--card-bg) 47건 폴백 즉시 전환) */
   --review-accent:#c8b49a;   /* 게임평·코멘트 왼쪽 강조선 */
   --line-soft:#ead8b8;       /* 중간 강도 구분선 */
   --text-dark:#3a3025;       /* 짙은 갈색 텍스트 (--ink보다 약간 밝은 변주) */
-  --bg-soft:#f5f0e8;         /* 연한 크림 배경 */
+  --bg-soft:var(--paper);         /* 연한 크림 배경 */
   --req-accent:#9e3a2a;      /* 요청 페이지 강조색 (붉은 갈색) */
 
   --overlay-z:2000;
@@ -460,7 +460,7 @@ textarea{
     top:30%;
     bottom:30%;
     width:1px;
-    background:#c9ad88;
+    background:var(--line);
   }
   /* 지금 있는 허브 = 칸 채움(칩 줄과 같은 판정. 메인에서는 script-nav가 스크롤에 따라 바꾼다) */
   .header-menu > a.menu-home-link.is-current,
@@ -478,10 +478,13 @@ textarea{
   .header-menu .menu-solo:has(a.is-current) + .menu-group > .menu-group-header::before{
     display:none;
   }
-  /* 다른 허브를 눌러 펼치면 그 칸은 아래 하위 메뉴 줄과 같은 베이지로 이어진다 */
+  /* 펼침은 밑줄로 표시하고 칸 채움은 현재 허브에만 쓴다. */
   .header-menu .menu-group.is-open:not(:has(a.is-current)) > .menu-group-header{
+    box-shadow:inset 0 -2px 0 var(--brown-deep);
+  }
+  .header-menu a:not(.is-current):hover,
+  .header-menu .menu-kakao-login-btn:is(:hover,:active){
     background:var(--bg);
-    color:var(--brown-deep);
   }
   /* 플레이 기록 칸 — 「플레이 기록」 하나만, 남기기는 페이지 탭으로 */
   .header-menu .menu-solo .menu-solo-verb,
@@ -509,7 +512,7 @@ textarea{
     margin:0;
     padding:0;
     gap:0;
-    background:var(--bg);
+    background:var(--paper);
     border-top:1px solid var(--line);
   }
   .header-menu .menu-group.is-open > .menu-group-body{
@@ -530,7 +533,7 @@ textarea{
     padding:0 8px;
     border-radius:0;
     background:none;
-    color:var(--muted);
+    color:var(--brown-deep);
     font-size:12.5px;
     font-weight:700;
     white-space:nowrap;
@@ -543,7 +546,7 @@ textarea{
     bottom:32%;
     width:1px;
     border-radius:0;
-    background:#d8c3a3;
+    background:var(--line);
   }
   .header-menu .menu-group-body a:first-child::before{ content:none; }
   /* 하위 메뉴 현재 항목도 첫 줄과 같은 칸 채움 */
@@ -582,6 +585,7 @@ textarea{
     gap:6px;
     border-radius:0;
     font-size:13px;
+    color:var(--brown-deep);
   }
   .menu-kakao-login-btn #kakaoProfileImg{
     width:22px;
@@ -593,7 +597,7 @@ textarea{
   }
   .menu-kakao-login-btn.is-logged-in .menu-login-board{
     margin:0;
-    color:var(--green);
+    color:var(--brown-deep);
     font-weight:900;
   }
   .header-menu .menu-login-area a.menu-admin-link{
@@ -607,7 +611,7 @@ textarea{
     padding:0 12px;
     font-size:13px;
     white-space:nowrap;
-    color:var(--green);
+    color:var(--brown-deep);
   }
   .header-menu .menu-login-area a.menu-admin-link::after{
     content:"";
@@ -616,7 +620,7 @@ textarea{
     top:32%;
     bottom:32%;
     width:1px;
-    background:#d8c3a3;
+    background:var(--line);
   }
   .header-menu .menu-kakao-user-actions{ display:none !important; }
 }
@@ -8809,7 +8813,7 @@ html:has(.home-band){ overflow-x:clip; }
    boundary above its logical parent. Do not replace it with pointer-events:none:
    a nested surface must not click through to its ancestor's close backdrop. */
 .record-iframe-backdrop-boundary{position:absolute;inset:0;z-index:0;background:transparent;}
-.record-iframe-panel{position:relative;width:100%;max-width:480px;height:88dvh;max-height:88dvh;background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;z-index:1;box-shadow:0 8px 32px rgba(0,0,0,0.18);transform:none;transition:none;}
+.record-iframe-panel{position:relative;width:100%;max-width:480px;height:88dvh;max-height:88dvh;background:var(--paper);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;z-index:1;box-shadow:0 8px 32px rgba(0,0,0,0.18);transform:none;transition:none;}
 .record-iframe-modal.is-suspended{pointer-events:none;}
 .record-iframe-close{position:absolute;top:10px;right:12px;background:none;border:none;font-size:18px;line-height:1;cursor:pointer;color:var(--ink);padding:4px;z-index:2;}
 .record-iframe-frame{width:100%;flex:1;border:none;opacity:0;transition:opacity 0.2s;}
@@ -8820,7 +8824,7 @@ html:has(.home-band){ overflow-x:clip; }
 body.embed-mode #introFormCard{margin-top:11px;}
 .board-wizard-modal{padding:0;}
 .board-wizard-frame{width:100%;height:100%;border:0;background:transparent;}
-.record-iframe-loader{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#fff;z-index:1;}
+.record-iframe-loader{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--paper);z-index:1;}
 .record-iframe-loader::after{content:'';width:28px;height:28px;border:3px solid #eee;border-top-color:var(--green);border-radius:50%;animation:ri-spin 0.7s linear infinite;}
 @keyframes ri-spin{to{transform:rotate(360deg);}}
 
@@ -9397,7 +9401,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
   padding: 7px 10px;
   font: inherit;
   font-size: 14px;
-  background: #fff;
+  background: var(--paper);
 }
 .pr-row-head .pr-game-name:focus-visible {
   outline: 2px solid var(--green);
@@ -9500,26 +9504,26 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 /* 접히면 헤더가 곧 카드다 — 네 모서리 전부 */
 .pr-session:not(.is-open) > .pr-session-hd { border-radius: 13px; }
 .pr-session-hd { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border: none; cursor:default; text-align: left; font-family: inherit; box-sizing:border-box; }
-.pr-session > .pr-session-hd { background: #3b4f3a; }
-.pr-session > .pr-session-hd:hover { background: #4a6149; }
+.pr-session > .pr-session-hd { background: var(--brown-deep); }
+.pr-session > .pr-session-hd:hover { background: var(--brown-deep-2); }
 .pr-session--bygame > .pr-session-hd { background: var(--bg); }
-.pr-session--bygame > .pr-session-hd:hover { background: #ece7dc; }
-.pr-session--bygame .pr-session-date { color: #2a3a28; }
-.pr-session--bygame .pr-session-summary { color: #7a9a78; background: rgba(59,79,58,0.06); }
-.pr-session--bygame .pr-session-arrow { color: #2a3a28; }
-.pr-session--bydate > .pr-session-hd { background: #3b4f3a; }
-.pr-session--bydate > .pr-session-hd:hover { background: #4a6149; }
+.pr-session--bygame > .pr-session-hd:hover { background: var(--bg); }
+.pr-session--bygame .pr-session-date { color: var(--brown-deep); }
+.pr-session--bygame .pr-session-summary { color: var(--muted); background: var(--paper); }
+.pr-session--bygame .pr-session-arrow { color: var(--brown-deep); }
+.pr-session--bydate > .pr-session-hd { background: var(--brown-deep); }
+.pr-session--bydate > .pr-session-hd:hover { background: var(--brown-deep-2); }
 .pr-month-body .pr-sub-summary,
 .pr-session--bydate .pr-sub-summary { display: block; font-size: 11px; font-weight: 400; color: #9a7a60; }
 .pr-month-body .pr-sub-hd,
-.pr-session--bydate .pr-sub-hd { padding-left: 28px; background: #fdfaf5; }
+.pr-session--bydate .pr-sub-hd { padding-left: 28px; background: var(--paper); }
 .pr-month-body .pr-sub-hd:hover,
 .pr-session--bydate .pr-sub-hd:hover { background: var(--bg-soft); }
 /* .pr-month-body(모임별 탭)만 .pr-sub-hd-row로 감싸져 있어 direct child 선택자가 다르다(2026-07-27) */
 .pr-month-body .pr-sub-session.is-open > .pr-sub-hd-row > .pr-sub-hd,
-.pr-session--bydate .pr-sub-session.is-open > .pr-sub-hd { background: #f8f3ec; box-shadow: none; position: relative; }
+.pr-session--bydate .pr-sub-session.is-open > .pr-sub-hd { background: var(--paper); box-shadow: none; position: relative; }
 .pr-month-body .pr-sub-session.is-open > .pr-sub-hd-row > .pr-sub-hd::before,
-.pr-session--bydate .pr-sub-session.is-open > .pr-sub-hd::before { content: ''; position: absolute; left: 8px; top: 0; bottom: -3px; width: 3px; background: #a06040; pointer-events: none; }
+.pr-session--bydate .pr-sub-session.is-open > .pr-sub-hd::before { content: ''; position: absolute; left: 8px; top: 0; bottom: -3px; width: 3px; background: var(--brown-deep); pointer-events: none; }
 .pr-month-body .pr-date-group-label,
 .pr-month-body .pr-player-header,
 .pr-session--bydate .pr-player-header { padding-left: 36px; }
@@ -9552,10 +9556,10 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
 .pr-month-session { border-top: 1px solid #e0dbd0; }
 .pr-month-session:first-child { border-top: none; }
-.pr-month-hd { width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 16px; background: #ede8de; border: none; cursor:default; text-align: left; font-family: inherit; box-sizing:border-box; }
-.pr-month-hd:hover { background: #e6e0d4; }
-.pr-month-session.is-open > .pr-month-hd { background: #e8e0d2; box-shadow: inset 3px 0 0 #b8825a; }
-.pr-month-label { font-size: 13px; font-weight: 600; color: #5a3820; flex-shrink: 0; }
+.pr-month-hd { width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 16px; background: var(--paper); border: none; cursor:default; text-align: left; font-family: inherit; box-sizing:border-box; }
+.pr-month-hd:hover { background: var(--bg); }
+.pr-month-session.is-open > .pr-month-hd { background: var(--bg); box-shadow: inset 3px 0 0 var(--brown-deep); }
+.pr-month-label { font-size: 13px; font-weight: 600; color: var(--brown-deep); flex-shrink: 0; }
 .pr-month-summary { font-size: 11px; color: #9a7a60; flex: 1; }
 .pr-month-toggle{color:var(--green);}
 .pr-month-session.is-open .pr-month-arrow { transform: rotate(180deg); }
@@ -9565,13 +9569,13 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-sub-session { border-top: 1px solid #e8e4dc; background: var(--bg); }
 .pr-sub-session:first-child { border-top: none; }
 .pr-sub-hd { width: 100%; display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: var(--bg); border: none; cursor:default; text-align: left; font-family: inherit; box-sizing:border-box; }
-.pr-sub-hd:hover { background: #ece7dc; }
+.pr-sub-hd:hover { background: var(--bg); }
 .pr-sub-session.is-open > .pr-sub-hd,
-.pr-sub-session.is-open > .pr-sub-hd-row > .pr-sub-hd { background: var(--bg-soft); box-shadow: inset 3px 0 0 #a06040; }
+.pr-sub-session.is-open > .pr-sub-hd-row > .pr-sub-hd { background: var(--bg-soft); box-shadow: inset 3px 0 0 var(--brown-deep); }
 .pr-sub-session.is-open { margin-bottom: 16px; }
-.pr-sub-date { font-size: 14px; font-weight: 600; color: #6b5040; flex-shrink: 0; }
+.pr-sub-date { font-size: 14px; font-weight: 600; color: var(--brown-deep); flex-shrink: 0; }
 .pr-sub-session.is-open > .pr-sub-hd .pr-sub-date,
-.pr-sub-session.is-open > .pr-sub-hd-row > .pr-sub-hd .pr-sub-date { color: #8a4028; }
+.pr-sub-session.is-open > .pr-sub-hd-row > .pr-sub-hd .pr-sub-date { color: var(--brown-deep); }
 /* 모임별 탭: 날짜 토글 옆에 캡션 ⋯를 두는 wrapper(2026-07-27, .pr-sub-hd는 <button>이라
    그 안에 또 다른 button을 못 넣는다 — 형제 요소로 분리). flex row로 폭을 나눠 가지면
    .pr-sub-hd가 원래 100%보다 좁아져 화살표가 안쪽으로 밀리는 회귀가 났다(같은 날 실측) —
@@ -9589,11 +9593,11 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-sub-session.is-open .pr-sub-body { display: block; }
 
 .pr-rec-row { display: flex; flex-direction: column; padding: 11px 16px; border-bottom: 1px solid #ece7de; gap: 0; }
-.pr-rec-row:not([data-ui-pressed]) { background: #fff; }
+.pr-rec-row:not([data-ui-pressed]) { background: var(--paper); }
 .pr-rec-row:last-child { border-bottom: none; }
-.pr-rec-row:hover:not([data-ui-pressed], [data-record-preview]) { background: #fdfaf6; }
+.pr-rec-row:hover:not([data-ui-pressed], [data-record-preview]) { background: var(--bg); }
 @media (hover: hover) {
-  .pr-rec-row[data-record-preview]:hover:not([data-ui-pressed], :has(button.pr-tag-who:hover)) { background: #fdfaf6; }
+  .pr-rec-row[data-record-preview]:hover:not([data-ui-pressed], :has(button.pr-tag-who:hover)) { background: var(--bg); }
 }
 .pr-rec-row-top { display: flex; align-items: flex-start; gap: 8px; }
 .pr-rec-main { flex: 1; min-width: 0; }
@@ -9611,8 +9615,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 /* 개별 게임평 ⋯ 메뉴(수정·삭제) — 작성자 본인·오너만 렌더됨(_linkedReviewHtml canManage) */
 .pr-rev-menu-wrap { position: absolute; top: 0; right: 0; }
 .pr-rev-menu-btn { border: 0; background: none; padding: 0 4px; cursor: pointer; color: var(--muted); font-size: 13px; line-height: 1.4; letter-spacing: 1px; border-radius: 6px; font-family: inherit; }
-.pr-rev-menu-btn:hover { background: #ece7dc; color: var(--text); }
-.pr-rev-menu { display: none; position: absolute; right: 0; top: 100%; background: #fff; border: 1px solid #e8e4dc; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); z-index: 20; min-width: 88px; overflow: hidden; }
+.pr-rev-menu-btn:hover { background: var(--bg); color: var(--text); }
+.pr-rev-menu { display: none; position: absolute; right: 0; top: 100%; background: var(--paper); border: 1px solid #e8e4dc; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); z-index: 20; min-width: 88px; overflow: hidden; }
 .pr-rev-menu-wrap.is-open .pr-rev-menu { display: flex; flex-direction: column; }
 .pr-rev-menu button { border: 0; background: none; padding: 8px 14px; text-align: left; cursor: pointer; font-size: 12px; color: var(--text); white-space: nowrap; font-family: inherit; }
 .pr-rev-menu button:hover { background: var(--bg-soft, #f5f0e8); }
@@ -9628,7 +9632,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-tag-who { background: #fdf0e8; }
 /* 사람 이름의 최종 표시는 아래 공통 token 계약이 담당한다. */
 .pr-tag-count-game { background: #627a6a !important; color: #fff !important; font-weight: 600 !important; }
-.pr-tag-time { background: #ede8e0; color: #6b5040; }
+.pr-tag-time { background: var(--bg); color: #6b5040; }
 .pr-tag-score { background: #f5ede4; color: #8a4a20; }
 .pr-rec-recorder {
   display:inline-flex;
@@ -9655,8 +9659,8 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-rec-caption-action:hover { background: var(--bg-soft); color: var(--text); }
 .pr-rec-more { position: relative; }
 .pr-rec-more-btn { background: none; border: none; cursor: pointer; padding: 2px 5px; font-size: 12px; color: var(--muted); border-radius: 6px; font-family: inherit; letter-spacing: 1px; }
-.pr-rec-more-btn:hover { background: #ece7dc; color: var(--text); }
-.pr-rec-more-menu { display: none; position: absolute; right: 0; top: 100%; background: #fff; border: 1px solid #e8e4dc; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); z-index: 20; min-width: 96px; overflow: hidden; }
+.pr-rec-more-btn:hover { background: var(--bg); color: var(--text); }
+.pr-rec-more-menu { display: none; position: absolute; right: 0; top: 100%; background: var(--paper); border: 1px solid #e8e4dc; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); z-index: 20; min-width: 96px; overflow: hidden; }
 .pr-rec-sheet-item { display: block; width: 100%; padding: 8px 14px; font-size: 13px; color: var(--text); text-decoration: none; box-sizing: border-box; border-bottom: 1px solid #f0ece4; background: none; border-left: none; border-right: none; border-top: none; text-align: left; font-family: inherit; cursor: pointer; }
 .pr-rec-sheet-item:hover { background: var(--bg-soft); }
 .pr-rec-more.is-open .pr-rec-more-menu { display: block; }
@@ -9665,7 +9669,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 .pr-rec-del:hover { background: #fdf0ed; }
 
 .pr-inline-edit { background: var(--bg); border-radius: 8px; padding: 10px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
-.pr-inline-edit input, .pr-inline-edit textarea { font-size: 12px; border: 1px solid var(--border); border-radius: 5px; padding: 4px 8px; width: 100%; box-sizing: border-box; background: #fff; }
+.pr-inline-edit input, .pr-inline-edit textarea { font-size: 12px; border: 1px solid var(--border); border-radius: 5px; padding: 4px 8px; width: 100%; box-sizing: border-box; background: var(--paper); }
 .pr-inline-edit textarea { resize: vertical; min-height: 50px; }
 .pr-inline-edit-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .pr-inline-save { font-size: 12px; background: var(--brown-deep); color: #fff; border: none; border-radius: 5px; padding: 4px 12px; cursor: pointer; }
@@ -9716,9 +9720,9 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
 
 .pr-game-group { border-top: 1px solid var(--border); }
 .pr-game-group:first-child { border-top: none; }
-.pr-game-group-hd { padding: 7px 14px; background: #ece7dc; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; border-left: 3px solid #a06040; }
+.pr-game-group-hd { padding: 7px 14px; background: var(--bg); display: flex; flex-wrap: wrap; gap: 5px; align-items: center; border-left: 3px solid var(--brown-deep); }
 .pr-game-group-moim { font-size: 11px; font-weight: 500; color: #9b8f84; background: none; padding: 0; border-radius: 0; width: 100%; margin-bottom: 2px; }
-.pr-game-group-hd .pr-rec-tag { background: #fff; color: #455a64; font-weight: 600; border: 1px solid #cfd8dc; }
+.pr-game-group-hd .pr-rec-tag { background: var(--paper); color: var(--brown-deep); font-weight: 600; border: 1px solid #cfd8dc; }
 .pr-rec-dateline { font-size: 13px; color: var(--text-info); display: block; margin-top: 2px; }
 .pr-rec-scoreline { font-size: 12px; color: var(--text-info); }
 .pr-rec-game-line { display: flex; align-items: center; gap: 8px; }
