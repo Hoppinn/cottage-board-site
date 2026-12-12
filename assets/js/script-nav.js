@@ -156,8 +156,8 @@ function closeMenuGroupBranch(group){
 // 메인 메뉴 표시 규칙: 채움(is-current) = 지금 있는 원본, 막대(preview-active) = 보고 있는 다른 페이지의 미리보기.
 // 지금 허브는 칩 줄과 같은 판정(index-page.js window.getHomeHubCurrent)을 써서 칩과 메뉴가 같은 지점에서 바뀐다.
 //   home → 「홈」 채움 / game → 「입문 코스」(또는 「인원으로 찾기」) 채움
-//   records·club → 「홈」 채움 + 「플레이 기록」 줄·「모임 플래너」 막대
-const HOME_PREVIEW_LINKS = { records: 'game-reviews.html', club: 'club-schedule.html' };
+//   info·records·club → 「홈」 채움 + 「가격·이용 규칙」·「플레이 기록」·「모임 플래너」 미리보기 표시
+const HOME_PREVIEW_LINKS = { info: 'price-rules.html', records: 'game-reviews.html', club: 'club-schedule.html' };
 function applyHomeHubMarks(){
   const hub = window.getHomeHubCurrent?.() || 'home';
   const recommendLink = getRecommendMenuLink();

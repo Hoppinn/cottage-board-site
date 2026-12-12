@@ -1598,6 +1598,12 @@ if (location.hash === '#recent-play') {
     scrollToHomeSection(document.getElementById('recent-play'), 'instant');
   });
 }
+// 하위 페이지 띠 경로 「‹ ⌂ 공간 이용」(index.html#space)도 글꼴이 자리 잡은 뒤 같은 위치로 맞춘다.
+if (location.hash === '#space') {
+  Promise.allSettled([document.fonts?.ready]).then(() => {
+    scrollToHomeSection(document.getElementById('space'), 'instant');
+  });
+}
 // 기록 추가/수정/삭제 후 재조회 — 같은 창에서 직접 호출된 경우(window 이벤트)와
 // record 모달이 iframe으로 열린 경우(message) 둘 다 온다. 아래 initRecordModal의
 // message 리스너에서도 같은 타입을 받아 한 번 더 호출하지만 초기화 순서가 갈릴 수 있어
@@ -1791,11 +1797,19 @@ window.addEventListener('cottage-auth-changed', () => {
    (#openRecommendModal·#heroRecordBtn·#heroMeetingBtn)를 그대로 써서 위 진입 함수와 클릭 이벤트를 공유한다.
 ========================= */
 
+// 공간 이용 섹션의 보유 게임 수 — 전체 게임 페이지(「○종의 게임이 기다리고 있어요」)와 같은 값을 쓴다.
+(function initSpaceGameCount() {
+  const el = document.getElementById('spaceGameCount');
+  const count = typeof window.getAllGamesArray === 'function' ? window.getAllGamesArray().length : 0;
+  if (el && count) el.textContent = String(count);
+})();
+
 (function initHomeHubChips() {
   const bar = document.getElementById('homeHubChips');
   if (!bar) return;
   const chips = [...bar.querySelectorAll('[data-home-hub]')];
   const targets = [
+    ['info', document.getElementById('space')],
     ['game', document.getElementById('recommend')],
     ['records', document.getElementById('recent-play')],
     ['club', document.getElementById('meeting')],
@@ -1809,8 +1823,9 @@ window.addEventListener('cottage-auth-changed', () => {
 
   bar.addEventListener('click', (event) => {
     const hub = event.target.closest('[data-home-hub]')?.dataset.homeHub;
-    if (hub && hub !== 'info') { pinned = hub; schedule(); }
+    if (hub) { pinned = hub; schedule(); }
     if (hub === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (hub === 'info') scrollToHomeSection(document.getElementById('space'));
   });
 
   // 지금 허브 판정. 햄버거 메뉴(script-nav.js)도 window.getHomeHubCurrent로 같은 판정을 써서
