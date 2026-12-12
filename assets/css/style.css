@@ -613,10 +613,11 @@ body.owned-page .site-header{
   content:"";
   position:absolute;
   /* 위로 7% 밀어 천장 형광등 일부를 잘라낸다. 아래 끝은 문구 덩어리 위 갈색 여백이 문구 아래 여백과
-     같아지는 자리다 — 휴대폰은 문구 덩어리 높이가 거의 같아 화면 높이와 무관하게 아래에서 220px, PC는 43%. */
+     같아 보이는 자리다 — 흐려지는 끝자락까지 갈색으로 읽히므로 잰 값보다 사진을 조금 더 내린다.
+     휴대폰은 문구 덩어리 높이가 거의 같아 화면 높이와 무관하게 아래에서 200px, PC는 40%. */
   top:-7%;
   right:0;
-  bottom:220px;
+  bottom:200px;
   left:0;
   /* 세로 화면에서는 사진 좌우가 잘린다 — 왼쪽으로 옮겨 앞줄 두 사람과 게임판이 함께 보이게 한다 */
   background:url('../images/main/photo-interior.jpg') 30% 62%/cover no-repeat;
@@ -808,7 +809,8 @@ body.owned-page .site-header{
   display:flex;
   gap:9px;
   height:var(--home-hub-chips-h);
-  margin:0 0 12px;
+  /* 아래 선과 추천 섹션 윗선이 한 줄로 겹치게 1px 끌어올린다 */
+  margin:0 0 -1px;
   /* 위를 3px 더 두어 칩 글자 위(히어로 끝·헤더 아래까지)와 아래(칩 줄 선까지) 간격을 같게 한다 */
   padding:9px 12px 6px;
   background:var(--bg);
@@ -859,8 +861,8 @@ body:has(.home-hub-chips.is-stuck) .site-header{ border-bottom-color:transparent
   .home-hub-chips{ padding-left:max(12px, calc((100% - 760px) / 2)); padding-right:max(12px, calc((100% - 760px) / 2)); }
 }
 /* 칩 줄로 이동하는 섹션은 헤더와 칩 줄 아래에서 시작한다(html scroll-padding-top이 헤더 몫).
-   추천 섹션은 띠 배경이라 칩 줄에 붙이고, 카드형 섹션은 8px 띄운다 — index-page.js scrollToHomeSection과 같은 값. */
-#recommend{ scroll-margin-top:var(--home-hub-chips-h); }
+   추천 섹션은 윗선이 칩 줄 아래 선과 한 줄로 겹치게 붙이고(1px 겹침), 카드형 섹션은 8px 띄운다 — index-page.js scrollToHomeSection과 같은 값. */
+#recommend{ scroll-margin-top:calc(var(--home-hub-chips-h) - 1px); }
 #recent-play,
 #meeting{ scroll-margin-top:calc(var(--home-hub-chips-h) + 8px); }
 @media(min-width:720px){
@@ -9860,7 +9862,7 @@ img[data-ui-pressed], .dd-game-hit[data-ui-pressed] { filter: brightness(.86); }
     padding-top:clamp(20px,2vw,28px);
   }
   .hero::before{
-    bottom:43%;
+    bottom:40%;
   }
 
   .hero-inner{
