@@ -395,19 +395,27 @@ textarea{
   font-weight:900;
 }
 
-/* 모바일 메뉴: 칸 채움식(허브 칩 줄과 같은 문법). 모서리 없음.
-   묶이는 개념끼리 한 줄 — 「홈 | 공간 이용」(이곳), 「게임 찾기 | 플레이 기록」(게임), 「동호회 모임」(모임), 로그인.
-   두 칸 줄은 왼쪽 칸이 글자 폭, 오른쪽 칸이 나머지를 채워 세로 선이 줄마다 따로 선다(줄바꿈 flex).
-   펼친 그룹의 하위 메뉴는 그 줄 바로 아래 한 줄(베이지 바탕 2칸 격자). HTML 순서는 PC 메뉴와 같고 order로 줄을 맞춘다.
-   가로 선은 줄(묶음)마다, 현재 항목은 칸 전체를 진갈색으로 채운다. */
+/* 모바일 메뉴: 가로 허브 줄(메인 히어로 허브 칩 줄과 같은 문법). 햄버거를 누르면 헤더 바로 밑에 화면 폭으로 붙어 뜬다.
+   첫 줄 — 홈 / 공간 이용 / 게임 찾기 / 플레이 기록 / 동호회 모임 5칸, 지금 있는 허브 칸을 진갈색으로 채운다.
+   둘째 줄 — 펼친 그룹의 하위 메뉴(베이지 바탕, 현재 항목도 칸 채움). 한 번에 한 그룹만 펼친다.
+   끝 줄 — 계정(오른쪽 끝에 붙음): 비로그인 「카카오 로그인」, 회원 「내 보드」, 관리자는 그 왼쪽에 「관리자 페이지」.
+   하위 메뉴가 없으면(홈·플레이 기록) 계정 줄이 둘째 줄이 된다. HTML은 PC 메뉴와 같고 그룹 껍데기만 display:contents로 푼다. */
 @media(max-width:719px){
   .header-menu,
   body.owned-page .header-menu{
-    width:216px;
+    position:fixed;
+    top:var(--header-total-h);
+    left:0;
+    right:0;
+    width:auto;
     padding:0;
     gap:0;
+    border:0;
+    border-top:1px solid var(--line);
     border-radius:0;
     overflow:hidden;
+    background:var(--paper);
+    box-shadow:0 12px 22px rgba(36,22,11,0.14);
   }
   .header-menu.active,
   body.owned-page .header-menu.active{
@@ -416,149 +424,201 @@ textarea{
     flex-wrap:wrap;
     align-items:stretch;
   }
-  .header-menu > *{
-    flex:0 0 100%;
-    order:5;
-    box-sizing:border-box;
-  }
-  .header-menu > a,
-  .menu-group-header,
-  .menu-solo{
-    width:100%;
-    margin:0;
-    padding:12px 14px;
-    border-radius:0;
-  }
-  /* 두 칸 줄의 그룹은 머리·하위 메뉴가 줄에 바로 놓이게 껍데기를 없앤다 */
-  .menu-group[data-menu-hub="info"],
-  .menu-group[data-menu-hub="game"]{
+  .header-menu .menu-group{
     display:contents;
   }
-  /* 첫 줄: 홈(글자 폭) | 공간 이용(나머지), 펼치면 그 아래 하위 메뉴 */
-  .header-menu > a.menu-home-link{
-    flex:0 0 auto;
-    width:auto;
-    order:1;
-    padding-right:18px;
-  }
-  .menu-group[data-menu-hub="info"] > .menu-group-header{
-    flex:1 0 auto;
-    width:auto;
-    order:1;
-    border-left:1px solid var(--line);
-  }
-  .menu-group[data-menu-hub="info"] > .menu-group-body{
-    flex:0 0 100%;
-    order:2;
-  }
-  /* 둘째 줄: 게임 찾기(글자 폭) | 플레이 기록(나머지), 펼치면 그 아래 하위 메뉴 */
-  .menu-group[data-menu-hub="game"] > .menu-group-header{
-    flex:0 0 auto;
-    width:auto;
-    order:3;
-    gap:10px;
-  }
-  .menu-solo[data-menu-hub="records"]{
-    flex:1 0 auto;
-    width:auto;
-    order:3;
-    border-left:1px solid var(--line);
-  }
-  .menu-group[data-menu-hub="game"] > .menu-group-body{
-    flex:0 0 100%;
-    order:4;
-  }
-  /* 모바일은 「플레이 기록」 한 칸 — 남기기는 플레이 기록 페이지의 탭으로 들어간다 */
-  .menu-solo[data-menu-hub="records"] .menu-solo-verb,
-  .menu-solo[data-menu-hub="records"] .menu-solo-dot,
-  .menu-solo[data-menu-hub="records"] a[data-menu-no-current]{
-    display:none;
-  }
-  /* 줄(묶음) 끝의 가로 선 — 하위 메뉴가 펼쳐지면 그 아래 끝이 맡는다(하위 메뉴 윗선은 줄 아래 선 역할) */
+  /* 첫 줄: 허브 5칸 */
   .header-menu > a.menu-home-link,
-  .menu-group[data-menu-hub="info"] > .menu-group-header,
-  .menu-group[data-menu-hub="game"] > .menu-group-header,
-  .menu-solo[data-menu-hub="records"],
-  .menu-group[data-menu-hub="info"].is-open > .menu-group-body,
-  .menu-group[data-menu-hub="game"].is-open > .menu-group-body{
-    border-bottom:1px solid var(--line);
-  }
-  .menu-group[data-menu-hub="info"].is-open > .menu-group-header,
-  .header-menu:has(.menu-group[data-menu-hub="info"].is-open) > a.menu-home-link,
-  .menu-group[data-menu-hub="game"].is-open > .menu-group-header,
-  .header-menu:has(.menu-group[data-menu-hub="game"].is-open) .menu-solo[data-menu-hub="records"]{
-    border-bottom:0;
-  }
-  .menu-group.is-open > .menu-group-header{
-    color:var(--ink);
-  }
-  .menu-group-body{
-    padding:0;
-    margin:0;
-    gap:0;
-    background:var(--bg);
-    border-top:1px solid var(--line);
-  }
-  .menu-group.is-open > .menu-group-body{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-  }
-  .header-menu .menu-group-body a{
+  .header-menu .menu-group-header,
+  .header-menu .menu-solo{
+    order:1;
+    position:relative;
+    flex:1 1 auto;
     width:auto;
+    min-width:0;
+    height:var(--home-hub-chips-h);
+    display:flex;
+    align-items:center;
+    justify-content:center;
     margin:0;
-    padding:10px 14px;
+    padding:0 4px;
+    border:0;
     border-radius:0;
-    font-size:13px;
-    line-height:1.35;
+    background:transparent;
+    color:var(--muted);
+    font-size:clamp(12.5px,3.5vw,14px);
+    font-weight:800;
     white-space:nowrap;
   }
-  .header-menu .menu-group-body a:nth-child(odd){
-    border-right:1px solid var(--line);
+  .header-menu > a.menu-home-link{ padding:0 16px; }
+  .header-menu .menu-group-arrow{ display:none; }
+  .header-menu .menu-group-header::before,
+  .header-menu .menu-solo::before{
+    content:"";
+    position:absolute;
+    left:0;
+    top:30%;
+    bottom:30%;
+    width:1px;
+    background:#c9ad88;
   }
-  .header-menu .menu-group-body a:nth-child(n+3){
-    border-top:1px solid var(--line);
+  /* 지금 있는 허브 = 칸 채움(칩 줄과 같은 판정. 메인에서는 script-nav가 스크롤에 따라 바꾼다) */
+  .header-menu > a.menu-home-link.is-current,
+  .header-menu .menu-group:has(a.is-current) > .menu-group-header,
+  .header-menu .menu-solo:has(a.is-current){
+    background:var(--brown-deep);
+    color:#fff;
   }
-  /* 플레이 기록 보기 · 남기기 — 둘 중 하나가 현재면 줄 전체를 채우고 고른 쪽만 또렷하게 */
-  .menu-solo{
-    position:relative;
+  /* 채운 칸 양옆 구분선은 감춘다 */
+  .header-menu .menu-group:has(a.is-current) > .menu-group-header::before,
+  .header-menu .menu-solo:has(a.is-current)::before,
+  .header-menu > a.menu-home-link.is-current + .menu-group > .menu-group-header::before,
+  .header-menu .menu-group:has(a.is-current) + .menu-group > .menu-group-header::before,
+  .header-menu .menu-group:has(a.is-current) + .menu-solo::before,
+  .header-menu .menu-solo:has(a.is-current) + .menu-group > .menu-group-header::before{
+    display:none;
+  }
+  /* 다른 허브를 눌러 펼치면 그 칸은 아래 하위 메뉴 줄과 같은 베이지로 이어진다 */
+  .header-menu .menu-group.is-open:not(:has(a.is-current)) > .menu-group-header{
+    background:var(--bg);
+    color:var(--ink);
+  }
+  /* 플레이 기록 칸 — 「플레이 기록」 하나만, 남기기는 페이지 탭으로 */
+  .header-menu .menu-solo .menu-solo-verb,
+  .header-menu .menu-solo .menu-solo-dot,
+  .header-menu .menu-solo a[data-menu-no-current]{
+    display:none;
   }
   .header-menu .menu-solo a{
     width:auto;
     padding:0;
     border-radius:0;
-    font-size:14px;
-    font-weight:900;
-    color:#1e2d21;
-  }
-  .header-menu .menu-solo a:hover{
-    background:none;
-  }
-  .menu-solo:has(a.is-current){
-    background:var(--brown-deep);
-  }
-  /* 남기기 탭이 현재여도(남기기 칸은 감춤) 「플레이 기록」 칸 전체가 현재다 */
-  .header-menu .menu-solo:has(a.is-current) a{
-    color:#fff !important;
-  }
-  .header-menu .menu-solo a.is-current{
     background:none !important;
-    color:#fff !important;
+    color:inherit !important;
+    font:inherit;
   }
-  .menu-solo:has(a.is-current) .menu-solo-dot{
-    color:rgba(255,255,255,0.5);
+  .header-menu .menu-solo::after{
+    content:"";
+    position:absolute;
+    inset:0;
   }
-  .menu-solo-dot{
-    margin:0 8px;
-  }
-  /* 공간 이용 묶음 끝 선은 로그인 칸 윗선이 맡는다(뒤쪽 공통 규칙보다 앞서게 .header-menu를 붙인다) */
-  .header-menu .menu-login-area{
-    margin-top:0;
-    padding-top:0;
+  /* 둘째 줄: 펼친 그룹의 하위 메뉴 */
+  .header-menu .menu-group-body{
+    order:2;
+    flex:0 0 100%;
+    margin:0;
+    padding:0;
+    gap:0;
+    background:var(--bg);
     border-top:1px solid var(--line);
   }
-  .menu-login-area .menu-kakao-login-btn{
-    padding:12px 14px;
+  .header-menu .menu-group.is-open > .menu-group-body{
+    display:flex;
+    flex-direction:row;
+    height:42px;
+    overflow-x:auto;
+    scrollbar-width:none;
   }
+  .header-menu .menu-group-body a{
+    position:relative;
+    flex:1 1 auto;
+    width:auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin:0;
+    padding:0 8px;
+    border-radius:0;
+    background:none;
+    color:var(--muted);
+    font-size:12.5px;
+    font-weight:700;
+    white-space:nowrap;
+  }
+  .header-menu .menu-group-body a + a::before{
+    content:"";
+    position:absolute;
+    left:0;
+    top:32%;
+    bottom:32%;
+    width:1px;
+    border-radius:0;
+    background:#d8c3a3;
+  }
+  .header-menu .menu-group-body a:first-child::before{ content:none; }
+  /* 하위 메뉴 현재 항목도 첫 줄과 같은 칸 채움 */
+  .header-menu .menu-group-body a.is-current{
+    background:var(--brown-deep);
+    color:#fff;
+    font-weight:900;
+  }
+  .header-menu .menu-group-body a.is-current::before,
+  .header-menu .menu-group-body a.is-current + a::before{
+    display:none;
+  }
+  /* 메인 스크롤 미리보기(보는 중)는 옅은 밑줄 */
+  .header-menu .menu-group-body a.preview-active,
+  .header-menu .menu-solo:has(a.preview-active){
+    box-shadow:inset 0 -2px 0 rgba(36,22,11,0.35);
+  }
+  /* 끝 줄: 계정 — 오른쪽 끝에 붙는다 */
+  .header-menu .menu-login-area{
+    order:3;
+    flex:0 0 100%;
+    width:auto;
+    display:flex;
+    flex-wrap:nowrap;
+    justify-content:flex-end;
+    align-items:center;
+    min-height:42px;
+    margin:0;
+    padding:0 4px;
+    border-top:1px solid var(--line);
+  }
+  .header-menu .menu-login-area .menu-kakao-login-btn{
+    flex:0 0 auto;
+    height:42px;
+    padding:0 12px;
+    gap:6px;
+    border-radius:0;
+    font-size:13px;
+  }
+  .menu-kakao-login-btn #kakaoProfileImg{
+    width:22px;
+    height:22px;
+  }
+  .menu-kakao-login-btn.is-logged-in #kakaoLoginText,
+  .menu-kakao-login-btn.is-logged-in .menu-login-arrow{
+    display:none !important;
+  }
+  .menu-kakao-login-btn.is-logged-in .menu-login-board{
+    margin:0;
+    color:var(--green);
+    font-weight:900;
+  }
+  .header-menu .menu-login-area a.menu-admin-link{
+    order:-1;
+    position:relative;
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    width:auto;
+    height:42px;
+    padding:0 12px;
+    font-size:13px;
+    white-space:nowrap;
+    color:var(--green);
+  }
+  .header-menu .menu-login-area a.menu-admin-link::after{
+    content:"";
+    position:absolute;
+    right:0;
+    top:32%;
+    bottom:32%;
+    width:1px;
+    background:#d8c3a3;
+  }
+  .header-menu .menu-kakao-user-actions{ display:none !important; }
 }
 
 /* 헤더 검색 패널 */
@@ -675,28 +735,6 @@ textarea{
 /* 전체게임 페이지에서도 모바일 메뉴 구조 강제 유지 */
 body.owned-page .site-header{
   grid-template-columns:clamp(82px,24vw,130px) 1fr auto;
-}
-
-@media(max-width:719px){
-  body.owned-page .header-menu{
-    position:absolute;
-    top:calc(var(--header-total-h) - 8px);
-    right:16px;
-    width:216px;
-    display:none;
-    flex-direction:column;
-    align-items:flex-start;
-    gap:0;
-    padding:0;
-    border:1px solid rgba(223,199,161,0.7);
-    border-radius:0;
-    background:var(--paper);
-    box-shadow:0 14px 28px rgba(40,30,18,0.12);
-    z-index:1001;
-  }
-  body.owned-page .header-menu.active{
-    display:flex;
-  }
 }
 
 /* =========================
