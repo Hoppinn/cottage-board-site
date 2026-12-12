@@ -274,6 +274,15 @@
   </div>
   <nav class="header-menu" id="mobileMenu">
     <a href="${homeHref}" class="menu-link-home menu-home-link" data-menu-hub="home"${isIndex ? ` onclick="event.preventDefault();window.scrollTo({top:0,behavior:'smooth'});"` : ''}>홈</a>
+    <div class="menu-group" data-menu-hub="info">
+      <button class="menu-group-header" type="button">공간 이용 <span class="menu-group-arrow">›</span></button>
+      <div class="menu-group-body">
+        <a href="${p}info/about.html">만들어진 이유</a>
+        <a href="${p}info/price-rules.html">가격·이용 규칙</a>
+        <a href="${p}info/guide.html">홈페이지 기능</a>
+        <a href="${p}admin/requests.html">요청하기</a>
+      </div>
+    </div>
     <div class="menu-group" data-menu-hub="game">
       <button class="menu-group-header" type="button">게임 찾기 <span class="menu-group-arrow">›</span></button>
       <div class="menu-group-body">
@@ -292,15 +301,6 @@
         <a href="${p}club/club-intro.html">모임원 프로필</a>
         <a href="${p}club/club-history.html">모임 기록·사진</a>
         <a href="${p}club/club-rules.html">참여 안내</a>
-      </div>
-    </div>
-    <a href="${p}info/about.html" class="menu-link-home">코티지를 만든 이유</a>
-    <div class="menu-group" data-menu-hub="info">
-      <button class="menu-group-header" type="button">공간 이용 <span class="menu-group-arrow">›</span></button>
-      <div class="menu-group-body">
-        <a href="${p}info/price-rules.html">가격·이용 규칙</a>
-        <a href="${p}info/guide.html">홈페이지 기능</a>
-        <a href="${p}admin/requests.html">요청하기</a>
       </div>
     </div>
     <div class="menu-login-area">
