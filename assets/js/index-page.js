@@ -1536,13 +1536,93 @@ const refreshRecentPlayNavigation = (() => {
     if (body.scrollTop) body.scrollTop = 0;
   }
 
-  // 한 번 밀면 바로 옆 카드까지만 넘긴다 — 카드의 scroll-snap-stop: always(style.css)에 맡긴다.
-  // 관성 스크롤 중에 scrollLeft를 되돌리던 보정은 휴대폰에서 여러 장을 지나쳤다가 옆 카드로
-  // 돌아와 멈추게 해서 지웠다(2026-12-12 사용자 확인).
+  // 한 번 밀면 바로 옆 카드까지만 넘긴다. 브라우저 관성 스크롤을 쓴 뒤 위치를 되돌리던 방식은
+  // 휴대폰에서 여러 장을 지나쳤다가 옆 카드로 돌아와 멈췄다(2026-12-12 사용자 확인).
+  // 보정을 지우고 scroll-snap-stop: always만 둬도 지나쳤다. 그래서 가로로 끄는 터치는
+  // touchmove를 취소해 브라우저 스크롤을 막고 여기서 손가락을 따라 움직인 뒤, 놓으면 시작
+  // 카드의 앞뒤 한 장 안에서 목표 카드로 이동한다. CSS touch-action: pan-y로 막으면 카드 안
+  // 이름 탭의 click이 가끔 사라져(테스트 실측) 쓰지 않는다.
   function cardStep() {
     const [first, second] = body.children;
     return second ? second.offsetLeft - first.offsetLeft : 0;
   }
+  let drag = null;
+  let suppressClick = false;
+  let snapRestoreTimer = 0;
+  function restoreSnap() {
+    clearTimeout(snapRestoreTimer);
+    body.removeEventListener('scrollend', restoreSnap);
+    body.style.scrollSnapType = '';
+  }
+  body.addEventListener('touchstart', event => {
+    const step = cardStep();
+    if (event.touches.length !== 1 || !step) { drag = null; return; }
+    const touch = event.touches[0];
+    drag = {
+      x: touch.clientX, y: touch.clientY, axis: null, step,
+      from: Math.round(body.scrollLeft / step), startLeft: body.scrollLeft,
+      lastX: touch.clientX, lastTime: event.timeStamp, velocity: 0,
+    };
+  }, { passive: true });
+  function innerScrollerCanMove(target, dx) {
+    for (let el = target instanceof Element ? target : null; el && el !== body; el = el.parentElement) {
+      if (el.scrollWidth <= el.clientWidth + 1) continue;
+      if (!/(auto|scroll)/.test(getComputedStyle(el).overflowX)) continue;
+      return dx < 0 ? el.scrollLeft < el.scrollWidth - el.clientWidth - 1 : el.scrollLeft > 1;
+    }
+    return false;
+  }
+  body.addEventListener('touchmove', event => {
+    if (!drag || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - drag.x;
+    const dy = touch.clientY - drag.y;
+    if (!drag.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+        // 방향이 정해지기 전에도 가로가 우세하면 브라우저 가로 스크롤이 먼저 시작되지 않게 막는다.
+        if (Math.abs(dx) > Math.abs(dy) && !innerScrollerCanMove(event.target, dx) && event.cancelable) event.preventDefault();
+        return;
+      }
+      drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      // 카드 안 사진 줄처럼 가로로 더 넘어갈 수 있는 목록은 그 목록이 먼저 움직인다.
+      if (drag.axis === 'x' && innerScrollerCanMove(event.target, dx)) drag.axis = 'inner';
+      if (drag.axis === 'x') body.style.scrollSnapType = 'none';
+    }
+    if (drag.axis !== 'x') return;
+    if (event.cancelable) event.preventDefault();
+    const elapsed = event.timeStamp - drag.lastTime;
+    if (elapsed > 0) drag.velocity = (touch.clientX - drag.lastX) / elapsed;
+    drag.lastX = touch.clientX;
+    drag.lastTime = event.timeStamp;
+    const max = body.scrollWidth - body.clientWidth;
+    body.scrollLeft = Math.min(Math.max(drag.startLeft - dx, 0), max);
+  }, { passive: false });
+  function endDrag() {
+    const current = drag;
+    drag = null;
+    if (current?.axis !== 'x') return;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    const moved = current.startLeft - body.scrollLeft;
+    const flung = Math.abs(current.velocity) > 0.3 && Math.abs(moved) > 20;
+    let direction = 0;
+    if (Math.abs(moved) > current.step * 0.2 || flung) direction = (flung ? -current.velocity : -moved) > 0 ? 1 : -1;
+    const last = body.children.length - 1;
+    const target = Math.min(Math.max(current.from + direction, 0), last);
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    clearTimeout(snapRestoreTimer);
+    body.addEventListener('scrollend', restoreSnap);
+    snapRestoreTimer = setTimeout(restoreSnap, 700);
+    body.scrollTo({ left: target * current.step, behavior });
+  }
+  body.addEventListener('touchend', endDrag, { passive: true });
+  body.addEventListener('touchcancel', endDrag, { passive: true });
+  // 가로로 끈 뒤 손을 떼면 카드 클릭(기록·게임정보 열기)으로 이어지지 않게 한다.
+  body.addEventListener('click', event => {
+    if (!suppressClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   function updateNavigation() {
     prev.disabled = body.scrollLeft <= 1;
@@ -1564,6 +1644,8 @@ const refreshRecentPlayNavigation = (() => {
   new ResizeObserver(updateNavigation).observe(body);
 
   return recordId => {
+    drag = null;
+    restoreSnap();
     controls.hidden = body.children.length < 2;
     cardResize.disconnect();
     for (const card of body.children) cardResize.observe(card);
