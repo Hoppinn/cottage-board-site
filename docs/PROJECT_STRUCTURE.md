@@ -32,7 +32,7 @@
 |---|---|---|
 | `main` | 운영. 작업 브랜치만 PR로 들어온다. 병합이 곧 운영 배포다. | Vercel 운영 배포 |
 | `cloud-preview` | 고정 테스트 주소. `main`에 테스트 중인 변경을 얹은 상태다. `main`으로 직접 병합하지 않는다. | [고정 미리보기](https://cottage-board-site-git-cloud-preview-hoppinns-projects.vercel.app/) |
-| 작업 브랜치 | 변경 한 건. 최신 `origin/main`에서 시작한다. Claude Code·Codex 클라우드에서는 세션이 만든 브랜치를 쓴다. | Vercel이 브랜치마다 주소를 만들지만 공유 기준으로 쓰지 않는다 |
+| 작업 브랜치 | 변경 한 건. 최신 `origin/main`에서 시작한다. Claude Code·Codex 클라우드에서는 세션이 만든 브랜치를 쓴다. | `claude/*` 브랜치는 Vercel이 배포하지 않는다(`vercel.json`의 `git.deploymentEnabled`) — 2026-12-12 하루 배포 127건 중 97건이 작업 브랜치 push라 배포 한도에 걸렸다. 다른 작업 브랜치는 Vercel이 주소를 만들지만 공유 기준으로 쓰지 않는다 |
 
 고정 주소는 다음 계약 때문에 유지한다. 주소를 바꾸면 이 두 곳을 함께 고친다.
 
