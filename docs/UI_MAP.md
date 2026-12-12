@@ -6,6 +6,8 @@
 
 | 공식 화면명 | 사용자 진입점 | 실제 파일·함수 | 역할 |
 |---|---|---|---|
+| 홈 허브 칩 줄 | 홈 히어로 바로 아래 | `index.html`의 `#homeHubChips`, `assets/js/index-page.js`의 `initHomeHubChips()` | 홈·공간 이용·게임 찾기·플레이 기록·동호회 모임 순서로 표시한다. 스크롤하면 헤더 아래에 붙고 해당 섹션의 칩을 강조한다. 홈 칩은 맨 위로 이동한다. |
+| 홈 공간 이용 | 홈 허브 칩 줄의 「공간 이용」 또는 `/#space` | `index.html`의 `#space`, `index-page.js`의 `scrollToHomeSection()` | 요금·운영·보유 게임 수와 이용 규칙을 안내하고 만들어진 이유·찾아오는 길로 연결한다. |
 | 내 보드 | 헤더의 내 보드 | `assets/js/kakao-auth.js` `openProfilePanel()` | 로그인 회원의 보드 컨테이너 |
 | 내 프로필 보드 정본 | 내 보드 > 프로필 보드 | `openProfilePanel('taste')` / `profile-board.js`의 `CottageProfileBoard.renderBoard()` | 평소 플레이·모임 참여 페이스·게임 취향 3단·어려운 게임을 보여주는 상세본 |
 | 프로필 보드 미리보기 카드 | 내 보드 안 프로필 보드 카드 | `profile-board.js`의 `CottageProfileBoard.renderSummary()` | 모임원 목록 카드와 같은 핵심 프로필 요약: 자기소개·주 취향/난이도·참여 가능 빈도/때·게임 수. 차이는 내 보드 안 배치와 `프로필 보드 ›` 진입이다. |
