@@ -291,9 +291,8 @@ if (_recommendStackState?.frame === 'child' && _recommendStackState.kind === 're
 // CSS scroll-margin과 같이 칩 줄의 베이지 띠까지 포함한다.
 function homeSectionScrollTop(section){
   const headerH = document.querySelector('.site-header')?.offsetHeight || 0;
-  const chips = document.getElementById('homeHubChips');
-  const chipsBottom = headerH + (chips?.offsetHeight || 0);
-  return section.getBoundingClientRect().top + window.scrollY - chipsBottom;
+  const sectionOffset = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+  return section.getBoundingClientRect().top + window.scrollY - headerH - sectionOffset;
 }
 
 function scrollToHomeSection(section, behavior = 'smooth'){
