@@ -1,5 +1,8 @@
 {
   "regions": ["icn1"],
+  "git": {
+    "deploymentEnabled": { "claude/*": false }
+  },
   "headers": [
     {
       "source": "/(index.html)?",
