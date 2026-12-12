@@ -750,8 +750,8 @@ body.owned-page .site-header{
   min-height:calc(100svh - var(--header-total-h) - var(--home-hub-chips-h));
   margin:var(--header-total-h) 0 0;
   /* 문구 덩어리는 사진 아래 갈색 영역 안에서 위·아래·좌우 여백이 비슷하게 보이도록 둔다.
-     아래 여백은 휴대폰 문구 좌우 여백(약 31~63px)에 맞춘 값이다. */
-  padding:clamp(24px,6vw,40px) var(--page-x) clamp(36px,11vw,48px);
+     첫 화면의 칩 줄도 진갈색이라 문구 아래로 칩 줄까지 갈색이 이어지므로, 아래 여백은 그만큼 줄인다. */
+  padding:clamp(24px,6vw,40px) var(--page-x) clamp(14px,4vw,22px);
   display:flex;
   align-items:center;
   /* 사진 아래 문구 자리의 바탕 — 사진 끝이 이 색으로 스며든다 */
@@ -1021,6 +1021,16 @@ body:has(.home-hub-chips.is-stuck) .site-header{ border-bottom-color:transparent
 /* 첫 화면(붙기 전)에는 경계선을 칩 줄 위(히어로와 칩 줄 사이)에 두어 헤더 아래 선과 같은 선이 히어로 위아래를 감싼다.
    칸 채움(「홈」)이 덮지 않도록 선은 칸 위에 그린다. 붙은 동안은 위 선을 빼고 아래 선만 남긴다. */
 .home-hub-chips:not(.is-stuck){ border-bottom-color:transparent; }
+/* 첫 화면(붙기 전)의 칩 줄은 히어로와 같은 진갈색 — 히어로와 칩 줄 사이 베이지 선만 경계로 남는다.
+   현재 칸(「홈」)은 한 단계 밝은 갈색으로 채우고, 붙으면 지금처럼 베이지 줄 + 진갈색 채움으로 돌아간다. */
+.home-hub-chips{ transition:background-color .2s ease; }
+.home-hub-chips:not(.is-stuck){ background:var(--brown-deep); }
+.home-hub-chips:not(.is-stuck) .home-hub-chip{ color:var(--brown-deep-sub); }
+.home-hub-chips:not(.is-stuck) .home-hub-chip + .home-hub-chip::before{ background:color-mix(in srgb, var(--brown-deep-sub) 30%, transparent); }
+.home-hub-chips:not(.is-stuck) .home-hub-chip.is-current{ background:var(--brown-deep-2); color:#fff; }
+@media(hover:hover){
+  .home-hub-chips:not(.is-stuck) .home-hub-chip:not(.is-current):hover{ background:var(--brown-deep-2); color:#fff; }
+}
 .home-hub-chips:not(.is-stuck)::before{
   content:"";
   position:absolute;
